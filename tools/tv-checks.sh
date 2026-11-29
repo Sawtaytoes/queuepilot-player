@@ -43,6 +43,8 @@ check household_smoke.py
 # Right after household_smoke.py, which leaves the fixture QueuePilot connected. layout_smoke.py
 # clears the app's data and opens the demo, so this check cannot run after it.
 check cold_start_smoke.py
+# After cold_start_smoke.py, which leaves the fixture QueuePilot connected.
+check remote_start_smoke.py
 check restyle_smoke.py
 check library_smoke.py
 check title_smoke.py
@@ -51,6 +53,8 @@ check playback_smoke.py
 check conversion_smoke.py
 check layout_smoke.py
 check layout_smoke.py --density-320
+# Last, so it covers every check's Plex reads and writes.
+check plex_mark_check.py
 if ((${#failed[@]})); then
   printf 'FAILED: %s\n' "${failed[@]}"
   exit 1

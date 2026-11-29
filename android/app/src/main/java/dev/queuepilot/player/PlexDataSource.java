@@ -41,7 +41,9 @@ final class PlexDataSource extends BaseDataSource {
         || !expected.getAuthority().equals(requested.getAuthority()))
       throw new IOException("Credential destination refused");
     uri = spec.uri;
-    connection = (HttpURLConnection) requested.toURL().openConnection();
+    connection =
+        (HttpURLConnection)
+            URI.create(PlexCatalog.marked(requested.toString())).toURL().openConnection();
     connection.setInstanceFollowRedirects(false);
     connection.setConnectTimeout(8000);
     connection.setReadTimeout(15000);

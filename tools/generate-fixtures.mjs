@@ -110,6 +110,13 @@ execFileSync("ffmpeg", [
   "-vf", "scale=640:360", "-c:v", "wmv2", "-b:v", "600k", "-c:a", "wmav2", "-b:a", "96k",
   "-y", resolve(output, "unplayable.wmv"),
 ]);
+// An MKV file with TrueHD audio, which Media3 opens but the TV can't decode: the video alone can
+// be ready while the conversion is decided.
+execFileSync("ffmpeg", [
+  "-hide_banner", "-loglevel", "error", "-i", resolve(output, "sample.mp4"),
+  "-c:v", "copy", "-c:a", "truehd", "-ar", "48000", "-strict", "-2",
+  "-y", resolve(output, "unsupported-audio.mkv"),
+]);
 await mkdir(resolve(output, "conversion"), { recursive: true });
 execFileSync("ffmpeg", [
   "-hide_banner", "-loglevel", "error", "-i", resolve(output, "sample.mp4"),

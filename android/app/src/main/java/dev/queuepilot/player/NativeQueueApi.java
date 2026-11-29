@@ -18,9 +18,16 @@ final class NativeQueueApi {
     final int status;
     final JSONObject body;
 
+    /**
+     * QueuePilot answered with a JSON body. A plain-text or empty answer, such as a proxy's or an
+     * older server's "404 Not Found", keeps its status but is not QueuePilot's refusal.
+     */
+    final boolean hasJsonBody;
+
     Failure(int status, String message, JSONObject body) {
       super(message);
       this.status = status;
+      this.hasJsonBody = body != null;
       this.body = body == null ? new JSONObject() : body;
     }
 
@@ -75,6 +82,8 @@ final class NativeQueueApi {
       int status = c.getResponseCode();
       try (var in = status < 400 ? c.getInputStream() : c.getErrorStream();
           var out = new java.io.ByteArrayOutputStream()) {
+        if (in == null && status >= 400)
+          throw new Failure(status, "QueuePilot is unavailable", null);
         if (in == null) throw new IllegalStateException("QueuePilot is unavailable");
         byte[] buffer = new byte[8192];
         int n;
@@ -83,14 +92,51 @@ final class NativeQueueApi {
             throw new IllegalStateException("Response too large");
           out.write(buffer, 0, n);
         }
-        JSONObject result = new JSONObject(out.toString(StandardCharsets.UTF_8.name()));
-        if (status >= 400)
+        String text = out.toString(StandardCharsets.UTF_8.name());
+        if (status >= 400) {
+          // A refusal keeps its status even when its body is not JSON: an older server, or a
+          // proxy, answers an unknown route with a plain "404 Not Found".
+          JSONObject refusal = errorBody(text);
           throw new Failure(
-              status, result.optString("error", "QueuePilot is unavailable"), result);
-        return result;
+              status,
+              refusal == null
+                  ? "QueuePilot is unavailable"
+                  : refusal.optString("error", "QueuePilot is unavailable"),
+              refusal);
+        }
+        return new JSONObject(text);
       }
     } finally {
       c.disconnect();
     }
+  }
+
+  /** A refusal's JSON body, or null when the body is plain text or empty. */
+  static JSONObject errorBody(String text) {
+    try {
+      return new JSONObject(text);
+    } catch (org.json.JSONException notJson) {
+      return null;
+    }
+  }
+
+  /**
+   * The status the playback outbox acts on: a QueuePilot refusal's, or 0 (try again later) for a
+   * network error or an answer without a JSON body, which a proxy may send briefly during a
+   * deploy. Only a refusal from QueuePilot itself puts a session's events aside for review.
+   */
+  static int outboxStatus(Exception error) {
+    return error instanceof Failure failure && isRefusal(failure) ? failure.status : 0;
+  }
+
+  /**
+   * QueuePilot refuses an event with JSON that names the reason in {@code error}, and never with a
+   * 404 (an unknown session is a 403). Anything else, such as a proxy's JSON 404 while a route is
+   * briefly unavailable, is no refusal.
+   */
+  private static boolean isRefusal(Failure failure) {
+    return failure.hasJsonBody
+        && failure.status != 404
+        && !failure.body.optString("error").isEmpty();
   }
 }

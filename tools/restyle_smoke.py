@@ -68,7 +68,7 @@ def ring_at(node):
     row=rows[(y1+y2)//2];pixel=tuple(row[(x1+1)*step:(x1+1)*step+3])
     return all(abs(a-b)<=18 for a,b in zip(pixel,RING)),pixel
 import xml.etree.ElementTree as ET
-_request=urllib.request.Request(FIXTURE+'/library/sections/2/all',headers={'X-Plex-Token':'fixture-ada'})
+_request=urllib.request.Request(FIXTURE+'/library/sections/2/all',headers={'X-Plex-Token':'fixture-ada','X-Fixture-Check':'1'})
 FILMS=[v.get('title') for v in ET.fromstring(urllib.request.urlopen(_request,timeout=5).read()).iter('Video')]
 def films_columns():
     """Open the invented Films library and count the posters in its first row."""

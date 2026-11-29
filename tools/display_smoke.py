@@ -15,7 +15,7 @@ s.adb('shell','wm','size','1920x1080' if is_shield else 'reset');s.adb('shell','
 width,height=map(int,re.findall(r'(\d+)x(\d+)',s.adb('shell','wm','size').decode())[-1])
 label='320dpi' if is_shield else 'native'
 
-request=urllib.request.Request('http://127.0.0.1:9010/library/sections/2/all',headers={'X-Plex-Token':'fixture-ada'})
+request=urllib.request.Request('http://127.0.0.1:9010/library/sections/2/all',headers={'X-Plex-Token':'fixture-ada','X-Fixture-Check':'1'})
 films=[v.get('title') for v in ET.fromstring(urllib.request.urlopen(request,timeout=5).read()).iter('Video')]
 long_title=films[0];long_summary=next(v.get('summary') for v in ET.fromstring(urllib.request.urlopen(request,timeout=5).read()).iter('Video'))
 

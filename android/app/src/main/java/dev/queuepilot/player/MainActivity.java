@@ -1,5 +1,6 @@
 package dev.queuepilot.player;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -60,11 +61,36 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   ExoPlayer player;
   PlayerView playerView;
   volatile int generation;
+  /**
+   * True from a queue start until its first item reaches the player or fails, the TV PIN panel
+   * included. Leaving the app meanwhile cancels the start, so a queue never starts playing
+   * behind another app.
+   */
+  boolean isStartingQueue;
+  /**
+   * Counts queue starts. Two queue cards pressed on one screen share a generation, so a start's
+   * plan is installed only while it is the newest start.
+   */
+  int queueStart;
+  /**
+   * Counts the times the app left the foreground. An answer that was asked for in an earlier
+   * visit is not applied, even when the app is back in front.
+   */
+  int foregroundVisit;
+
+  /** Between onStart and onStop. A player made while the app is behind another one waits paused. */
+  boolean isInForeground;
+
   int mainWidth;
   private boolean fixture;
   Screen current;
   JSONObject nativePlan;
   int nativeIndex;
+  /**
+   * The queue item this TV last reported playing, {@code {sessionId, index}}, which a remote start
+   * names as on screen (RemoteQueueStart.onScreen). Kept while a later start is still pending.
+   */
+  JSONObject lastShown;
   long nativeSequence;
   final ExecutorService progressNetwork = Executors.newSingleThreadExecutor();
 
@@ -271,6 +297,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (profile != null || prefs().getBoolean("preview", false)) home();
     else if (!account.optString("token").isEmpty()) profilePicker.openOwnProfile();
     else render(new Screen("welcome"));
+    // A recreated activity gets its first intent back; that start already happened.
+    if (state == null) remoteQueueStart.handle(getIntent());
+  }
+
+  final RemoteQueueStart remoteQueueStart = new RemoteQueueStart(this);
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    remoteQueueStart.handle(intent);
   }
 
   final ProfilePicker profilePicker = new ProfilePicker(this);
@@ -336,6 +373,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   void reset() {
     closePanels();
     generation++;
+    isStartingQueue = false;
     handler.removeCallbacksAndMessages(null);
     queueRetry = null;
     playerScreen.releasePlayer();
@@ -1642,6 +1680,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   @Override
+  protected void onStart() {
+    super.onStart();
+    isInForeground = true;
+  }
+
+  @Override
   protected void onResume() {
     super.onResume();
     // The caption style may have been changed in Android's settings meanwhile.
@@ -1653,6 +1697,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override
   protected void onStop() {
     super.onStop();
+    isInForeground = false;
+    foregroundVisit++;
     // An unlock lasts until the app leaves the foreground (decision 2026-10-23). A sitting that
     // already started keeps playing: its session key, not the unlock, authorizes it.
     NativeQueueApi.unlockToken = "";
@@ -1662,6 +1708,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       playbackReports.awaitSavedEvents();
       rewind.pause();
       player.pause();
+    }
+    if (isStartingQueue) {
+      // The start has not reached the player yet (the session, the TV PIN, the catalog, or the
+      // first item's metadata). Home is a new screen, so every answer it still waits for is
+      // dropped, and nothing starts playing behind the app the person went to. Once the first
+      // item reaches the player, the start is a sitting, which the pause above covers.
+      android.util.Log.i(QUEUE_LOG, "Pending queue start cancelled: the app left the screen");
+      home();
+      nativePlan = null;
     }
   }
 

@@ -3,7 +3,7 @@
 with library chips, sorts, letters, search, and the Include in All option; emulator only.
 
 Run after title_smoke.py, signed in as the fixture account. Every library is invented
-(tools/fixture_server.py): Series, Films, Archive, and Demos, which has a folder tree."""
+(tools/fixture_server.py and tools/fixture_library.py): Series, Films, Archive, and Demos, which has a folder tree."""
 import smoke as s
 import json,re,time,urllib.request
 import xml.etree.ElementTree as ET
@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 FIXTURE='http://127.0.0.1:9010'
 def get(path):return json.load(urllib.request.urlopen(FIXTURE+path,timeout=5))
 def section(key):
-    request=urllib.request.Request(FIXTURE+f'/library/sections/{key}/all',headers={'X-Plex-Token':'fixture-ada'})
+    request=urllib.request.Request(FIXTURE+f'/library/sections/{key}/all',headers={'X-Plex-Token':'fixture-ada','X-Fixture-Check':'1'})
     root=ET.fromstring(urllib.request.urlopen(request,timeout=5).read())
     return [v.get('title') for v in list(root.iter('Video'))+list(root.iter('Directory'))]
 def newest():
@@ -19,7 +19,7 @@ def newest():
     found=[]
     for key,name in (('1','Series'),('2','Films'),('3','Archive')):
         # The paged listing, as the app reads it, carries each title's addedAt.
-        request=urllib.request.Request(FIXTURE+f'/library/sections/{key}/all?X-Plex-Container-Start=0',headers={'X-Plex-Token':'fixture-ada'})
+        request=urllib.request.Request(FIXTURE+f'/library/sections/{key}/all?X-Plex-Container-Start=0',headers={'X-Plex-Token':'fixture-ada','X-Fixture-Check':'1'})
         root=ET.fromstring(urllib.request.urlopen(request,timeout=5).read())
         found+=[(int(v.get('addedAt') or 0),v.get('title'),name) for v in list(root.iter('Video'))+list(root.iter('Directory'))]
     found.sort(reverse=True)

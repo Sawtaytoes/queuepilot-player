@@ -188,8 +188,16 @@ final class PlayerScreen {
 
           @Override
           public void onPlaybackStateChanged(int state) {
-            if (state == Player.STATE_READY)
-              host.playbackReports.reportPlayback(host.player.getPlayWhenReady() ? "playing" : "paused");
+            if (state == Player.STATE_READY) {
+              boolean isPlaying = host.player.getPlayWhenReady();
+              // The emulator checks read this to tell a ready player from one still buffering.
+              android.util.Log.i(
+                  MainActivity.QUEUE_LOG,
+                  "Player ready, "
+                      + (isPlaying ? "playing" : "paused")
+                      + (host.conversionPlayback.conversion != null ? ", converted" : ", direct"));
+              host.playbackReports.reportPlayback(isPlaying ? "playing" : "paused");
+            }
             if (state == Player.STATE_ENDED) {
               host.playbackReports.reportPlayback("ended");
               if (host.nativePlan != null && !host.advancing) {
@@ -229,7 +237,9 @@ final class PlayerScreen {
             .build());
     if (host.playbackTracks != null) host.playbackTracks.prepare(host.player);
     host.player.prepare();
-    host.player.play();
+    // An item whose answer came after the person left the app (the next queue item, a converted
+    // stream, a start) waits paused; leaving pauses any player that already plays (onStop).
+    if (host.isInForeground) host.player.play();
     host.playerView.requestFocus();
     final ExoPlayer observedPlayer = host.player;
     host.handler.postDelayed(

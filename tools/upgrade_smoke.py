@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""A release build installs over a debug install and keeps its sign-in and settings; emulator only.
+"""A release build installs over the TVs' install and keeps its sign-in and settings; emulator only.
 
-    python3 tools/upgrade_smoke.py <debug APK the TVs have now> <release APK>
+    python3 tools/upgrade_smoke.py <APK the TVs have now> <release APK>
 
 Run it through `queuepilot-test run`, which holds the shared emulator's lock and restores the
-person's session afterward. The TVs had debug builds through 0.5.9. The release build is
-signed with the same key, so `adb install -r` replaces the app in place and Android keeps its
-data: the encrypted Plex tokens, the chosen profile, and the settings. This check signs in
-with the debug build, changes a setting, installs the release build over it, and confirms the
-app is still signed in, can still decrypt its tokens to load a library, and keeps the setting.
-It leaves the release build installed.
+person's session afterward. Debug and release builds are signed with the same key, so
+`adb install -r` replaces the app in place and Android keeps its data: the encrypted Plex
+tokens, the chosen profile, and the settings. This check signs in with the older build, changes
+a setting, installs the release build over it, and confirms the app is still signed in, can
+still decrypt its tokens to load a library, and keeps the setting. It leaves the release build
+installed.
+
+The older build may be a debug or a release build. A release build's files cannot be read
+(smoke.app_file), so the check then skips the file reads before the upgrade and relies on the
+screens, as it already does after the upgrade.
 """
 import re
 import subprocess
@@ -35,6 +39,7 @@ def package():
     return {
         'is_debuggable': bool(flags) and 'DEBUGGABLE' in flags.group(1).split(),
         'version': re.search(r'versionName=(\S+)', out).group(1),
+        'version_code': int(re.search(r'versionCode=(\d+)', out).group(1)),
         'first_install': re.search(r'firstInstallTime=(.+)', out).group(1).strip(),
         'last_update': re.search(r'lastUpdateTime=(.+)', out).group(1).strip(),
     }
@@ -65,16 +70,18 @@ def main():
     old_apk, new_apk = sys.argv[1:3]
     hardware = s.adb('shell', 'getprop', 'ro.hardware').decode().strip()
     assert hardware in ('ranchu', 'goldfish'), 'This test must never target a physical TV'
+    # Run by itself, outside tv-checks.sh, so nothing else has installed the inspector yet.
+    s.ensure_inspector()
     s.adb('shell', 'wm', 'size', 'reset')
     s.adb('shell', 'wm', 'density', 'reset')
 
-    # The TV as it is today: a debug build, signed in, with a setting changed.
+    # The TV as it is today: signed in, with a setting changed.
     # Uninstall first, so the old build installs even when the new one has a higher version.
     s.post('_online')
     subprocess.run(['adb', '-s', s.SERIAL, 'uninstall', s.PACKAGE], capture_output=True, timeout=120)
     install(old_apk)
     before = package()
-    assert before['is_debuggable'], f'{old_apk} is not a debug build: {before}'
+    old_kind = 'debug' if before['is_debuggable'] else 'release'
     s.launch()
     wait_for('Your people. Your queues.')
     s.click('Explore the demo')
@@ -97,18 +104,27 @@ def main():
     wait_for('Make everything smaller')
     s.choose_display_size(SIZE)
     wait_for(f'Display size · {SIZE}%')
-    state = s.app_file('shared_prefs/state.xml')
-    secrets = s.app_file('shared_prefs/secrets.xml')
-    assert f'name="display-size" value="{SIZE}"' in state, state
-    assert 'ciphertext' in secrets
+    if before['is_debuggable']:
+        state = s.app_file('shared_prefs/state.xml')
+        secrets = s.app_file('shared_prefs/secrets.xml')
+        assert f'name="display-size" value="{SIZE}"' in state, state
+        assert 'ciphertext' in secrets
+    else:
+        print('SKIP: the old release build\'s saved state cannot be read; the screens show it',
+              flush=True)
     s.adb('shell', 'am', 'force-stop', s.PACKAGE)
 
     # The upgrade.
     install(new_apk)
     after = package()
-    print(f'Upgrade: {before["version"]} debug -> {after["version"]} '
+    print(f'Upgrade: {before["version"]} ({before["version_code"]}) {old_kind} -> '
+          f'{after["version"]} ({after["version_code"]}) '
           f'{"debug" if after["is_debuggable"] else "release"}', flush=True)
     assert not after['is_debuggable'], f'{new_apk} is debuggable: {after}'
+    # `adb install -r` also accepts the same versionCode, so a release that forgot to raise it
+    # would pass without this.
+    assert after['version_code'] > before['version_code'], \
+        f'The new build must have a higher versionCode: {before} -> {after}'
     assert after['first_install'] == before['first_install'], (before, after)
     # The release build's files cannot be read (smoke.app_file), so the screens below show that
     # the saved state and tokens survived: still signed in, a library loads, and the size stays.
@@ -133,7 +149,7 @@ def main():
     assert display_size() == f'Display size · {SIZE}%', 'The upgrade lost the Display size'
     crashes = s.adb('logcat', '-d', '-b', 'crash').decode()
     assert 'FATAL EXCEPTION' not in crashes, crashes
-    print('PASS: the release build installs over the debug build in place; it stays signed in, '
+    print(f'PASS: the release build installs over the {old_kind} build in place; it stays signed in, '
           'decrypts its tokens to load a library, and keeps the Display size')
 
 

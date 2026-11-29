@@ -9,8 +9,24 @@
  <!-- Subtitle size and background opens Android's caption settings when the device has them. -->
  <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent><intent><action android:name="android.settings.CAPTIONING_SETTINGS"/></intent></queries>
  <application android:label="QueuePilot" android:theme="@style/AppTheme" android:allowBackup="false" android:dataExtractionRules="@xml/backup_rules" android:usesCleartextTraffic="true" android:supportsRtl="true" android:icon="@android:drawable/ic_media_play" android:banner="@drawable/banner">
-  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode">
+  <!-- One instance only (singleTask). A card start opens the activity through the alias below,
+       and a later intent to MainActivity, such as the launcher's, differs from that task's first
+       one, so in the standard mode Android stacked a second activity on the first. Each holds
+       its own player and media session, and the second session crashed the app (its ID must be
+       unique). -->
+  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
   </activity>
+  <!-- A queue started by an NFC card, the chooser, or the remote: QueuePilot's server sends the
+       queue id over ADB, and the app starts it as a press on its queue card would. The server
+       checks for this filter, so a build without it is never sent a start. Only holders of DUMP
+       (the ADB shell and the system) may send it, so no other app on the TV can start a queue. -->
+  <activity-alias android:name=".TicketedRemoteStart" android:targetActivity=".MainActivity" android:exported="true" android:permission="android.permission.DUMP">
+   <!-- START_TICKET: this build sends the start's ticket back to the server that sent it, and the
+        server starts only a build that declares it. The alias is named TicketedRemoteStart, not
+        an earlier preview's RemoteStart, because the server's launch names it: a preview has no
+        such component, so it never takes a start that it would play without the ticket. -->
+   <intent-filter><action android:name="dev.queuepilot.player.action.START_QUEUE"/><category android:name="android.intent.category.DEFAULT"/><category android:name="dev.queuepilot.player.category.START_TICKET"/></intent-filter>
+  </activity-alias>
  </application>
 </manifest>

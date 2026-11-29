@@ -127,19 +127,11 @@ def launch(stats):
     s.adb('shell','am','start','-n',COMPONENT,'--ez','fixture','true','--ez','playback-stats','true' if stats else 'false')
     wait_text('What are we watching?')
 
-def ensure_inspector():
-    """Install the emulator-only UI inspector, as tv-checks.sh does, when it is missing."""
-    if b'dev.queuepilot.inspector' in s.adb('shell','pm','list','packages','dev.queuepilot.inspector'):return
-    import os,subprocess
-    source=os.environ['QUEUEPILOT_TEST_SOURCE'];fixtures=os.environ['FIXTURE_ROOT']
-    subprocess.check_call(['bash',source+'/tools/ui-inspector/build.sh',fixtures+'/inspector-build'])
-    s.adb('install','-r',fixtures+'/inspector-build/inspector.apk')
-
 def main():
     hardware=s.adb('shell','getprop','ro.hardware').decode().strip()
     assert hardware in ('ranchu','goldfish'),'The probe must never target a physical TV'
     s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')
-    ensure_inspector()
+    s.ensure_inspector()
     sign_in()
     size=len(open('/fixtures/sample.mp4','rb').read())
     # 1. The readout and its numbers.

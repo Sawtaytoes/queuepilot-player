@@ -24,13 +24,33 @@ final class NativeQueuePlayback {
    * item {@code {entryKey, ratingKey, plexServer?, mode}}; earlier unwatched items stay unwatched.
    */
   void startNativeQueue(JSONObject queue, JSONObject start) {
+    startNativeQueue(queue, start, null);
+  }
+
+  /**
+   * {@code ticket} is the one-time ticket a remote start brought (RemoteQueueStart), or null for
+   * a start made on the TV. A ticketed start goes to {@code /api/native/remote-starts}, which only
+   * the QueuePilot server that sent the ticket accepts; another server refuses it (409) or has no
+   * such route (404), so a card read by one server never plays another's queue of the same id.
+   */
+  void startNativeQueue(JSONObject queue, JSONObject start, String ticket) {
+    startNativeQueue(queue, start, ticket, null);
+  }
+
+  /**
+   * {@code onScreen} is {@code {sessionId, index}} of the item this TV last played before a
+   * remote start, or null. The server leaves that film out of a rewatch queue's draw even when
+   * the TV's playing report for it never arrived, so a second scan does not start it again.
+   */
+  void startNativeQueue(JSONObject queue, JSONObject start, String ticket, JSONObject onScreen) {
     if (host.profile == null) {
       host.message("Connect Plex", "Sign in with Plex before starting a queue.");
       return;
     }
     String origin = host.prefs().getString("queue-origin", "");
     host.status.setText("Preparing your queue…");
-    int request = host.generation;
+    int request = host.generation, attempt = ++host.queueStart;
+    host.isStartingQueue = true;
     host.network.execute(
         () -> {
           try {
@@ -38,13 +58,23 @@ final class NativeQueuePlayback {
             host.progressNetwork.submit(host.playbackReports::flushNativeEvents).get();
             JSONObject body = new JSONObject().put("setId", queue.getString("id"));
             if (start != null) body.put("start", start);
+            if (ticket != null) body.put("ticket", ticket);
+            if (ticket != null && onScreen != null) body.put("onScreen", onScreen);
             JSONObject plan =
                 NativeQueueApi.request(
-                    origin, "/api/native/sessions", body, "X-Plex-Profile-Token", proof);
+                    origin,
+                    ticket == null ? "/api/native/sessions" : "/api/native/remote-starts",
+                    body,
+                    "X-Plex-Profile-Token",
+                    proof);
             plan.put("profileProof", proof);
             host.runOnUiThread(
                 () -> {
-                  if (request != host.generation) return;
+                  if (request != host.generation || attempt != host.queueStart) {
+                    // The emulator check waits for this line: a newer start replaced this one.
+                    android.util.Log.i(MainActivity.QUEUE_LOG, "Queue start answer dropped");
+                    return;
+                  }
                   host.nativePlan = plan;
                   host.nativeQueue = queue;
                   // Remembered so a library title on the same server can name its poster too.
@@ -61,9 +91,30 @@ final class NativeQueuePlayback {
           } catch (Exception error) {
             host.runOnUiThread(
                 () -> {
-                  if (request != host.generation) return;
-                  if (host.tvPinPanel.askPinIfLocked(error, () -> startNativeQueue(queue, start))) return;
+                  if (request != host.generation || attempt != host.queueStart) return;
+                  host.isStartingQueue = false;
+                  if (host.tvPinPanel.askPinIfLocked(
+                      error,
+                      () -> startNativeQueue(queue, start, ticket, onScreen),
+                      () -> {
+                        if (attempt == host.queueStart) host.isStartingQueue = false;
+                      })) {
+                    // Still pending while the TV PIN is asked: leaving the app closes the panel
+                    // and cancels the start (MainActivity.onStop), so a PIN entered after the
+                    // person returns never starts it. Cancel or Back ends it here.
+                    host.isStartingQueue = true;
+                    return;
+                  }
                   host.status.setText("This queue couldn't start.");
+                  if (ticket != null
+                      && error instanceof NativeQueueApi.Failure failure
+                      && failure.status == 404) {
+                    host.message(
+                        "Queue playback",
+                        "This TV's QueuePilot server cannot take a start from a card. Update"
+                            + " it, or start the queue on the TV.");
+                    return;
+                  }
                   host.message("Queue playback", error.getMessage());
                 });
           }
@@ -130,8 +181,9 @@ final class NativeQueuePlayback {
       return;
     }
     JSONObject item = items.optJSONObject(host.nativeIndex);
-    host.queueLoader.saveQueueSnapshot(item);
-    int request = host.generation;
+    int request = host.generation, attempt = host.queueStart;
+    // The plan this item belongs to: a newer start replaces it, and this item never plays.
+    JSONObject plan = host.nativePlan;
     String defaultOrigin = host.server(), defaultToken = host.token();
     // A JSON null reads as the text "null" through optString, so test for it first.
     String itemServer =
@@ -218,7 +270,9 @@ final class NativeQueuePlayback {
             String artworkUri = isQueueHome ? host.playbackLauncher.queueThumbUri(entry) : "";
             host.runOnUiThread(
                 () -> {
-                  if (request != host.generation) return;
+                  if (request != host.generation
+                      || attempt != host.queueStart
+                      || host.nativePlan != plan) return;
                   host.playingEntry = entry;
                   host.playingArtwork = artwork;
                   host.playingArtworkUri = artworkUri;
@@ -230,6 +284,11 @@ final class NativeQueuePlayback {
                       item.has("sectionEndMs") && !item.isNull("sectionEndMs")
                           ? item.optLong("sectionEndMs")
                           : -1;
+                  // The item plays now: Home offers its queue to resume. A start the person left
+                  // before this point never replaces the queue they were watching.
+                  host.queueLoader.saveQueueSnapshot(item);
+                  // startPlayer starts a new screen, which ends the pending start: from here it is
+                  // a sitting, which leaving the app pauses (MainActivity.onStop).
                   host.playerScreen.startPlayer(
                       PlexCatalog.url(mediaOrigin, entry.part()),
                       mediaToken,
@@ -241,7 +300,10 @@ final class NativeQueuePlayback {
           } catch (Exception error) {
             host.runOnUiThread(
                 () -> {
-                  if (request == host.generation) {
+                  if (request == host.generation
+                      && attempt == host.queueStart
+                      && host.nativePlan == plan) {
+                    host.isStartingQueue = false;
                     host.playbackReports.reportPlayback("error");
                     host.message("Queue playback", error.getMessage());
                   }

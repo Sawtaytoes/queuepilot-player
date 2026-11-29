@@ -70,15 +70,17 @@ APK are restored afterward. If the environment was stopped, the run starts it an
 `QUEUEPILOT_TEST_CONTAINER` names the container when it is not the TrueNAS app default.
 
 Before a release APK goes to a TV, `tools/upgrade_smoke.py` confirms that it installs over the
-debug build the TVs have and keeps the sign-in and settings. Build that debug APK from the
-commit the TVs run, in its own worktree, then run:
+build the TVs have and keeps the sign-in and settings. The older build may be a release build
+(pass the released APK, the artifact for that version) or a debug build (build it from the
+commit the TV runs, in its own worktree). The check installs
+the emulator's UI inspector itself when it is missing, as `tools/tv-checks.sh` does. Then run:
 
 ```sh
 docker exec ix-queuepilot-test-queuepilot-test-1 queuepilot-test run \
   --source /source/.worktrees/my-branch \
   --apk /source/.worktrees/my-branch/android/app/build/outputs/apk/release/app-release.apk \
   --label 'my-branch upgrade' -- python3 -u /source/.worktrees/my-branch/tools/upgrade_smoke.py \
-  /source/.worktrees/tv-build/android/app/build/outputs/apk/debug/app-debug.apk \
+  /artifacts/queuepilot-lab-0.6.3.apk \
   /source/.worktrees/my-branch/android/app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -288,7 +290,9 @@ same parameters for `decision` and `start.m3u8`, no `offset`, and no token in th
 `stop` with the same session on leaving; Stop so I can fix the file, with no conversion; the Stop
 and Convert on the server settings; Plex's refusal text; and a queue that plays as Grace converting
 with Grace's grant, reporting to its own QueuePilot session (the fixture tags each event with its
-queue) and sending no Plex timeline of its own. `tools/generate-fixtures.mjs` makes both fixtures.
+queue) and sending no Plex timeline of its own. `tools/generate-fixtures.mjs` makes both fixtures,
+and `unsupported-audio.mkv` (TrueHD audio, which Media3 opens but the emulator can't decode), which
+`tools/remote_start_smoke.py` uses for Home while a conversion is decided.
 
 ## Performance probe
 

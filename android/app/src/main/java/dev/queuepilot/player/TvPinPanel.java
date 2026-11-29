@@ -29,9 +29,14 @@ final class TvPinPanel {
    * {@code retry}. Returns false for every other error, which the caller reports as before.
    */
   boolean askPinIfLocked(Exception error, Runnable retry) {
+    return askPinIfLocked(error, retry, null);
+  }
+
+  /** As above; {@code cancelled} runs when the person closes the panel with Cancel or Back. */
+  boolean askPinIfLocked(Exception error, Runnable retry, Runnable cancelled) {
     if (!(error instanceof NativeQueueApi.Failure failure) || !failure.isLocked()) return false;
     NativeQueueApi.unlockToken = "";
-    askTvPin(retry);
+    askTvPin(retry, cancelled);
     return true;
   }
 
@@ -40,6 +45,10 @@ final class TvPinPanel {
    * number keys. A correct PIN keeps locked queues open until the app leaves the foreground.
    */
   void askTvPin(Runnable unlocked) {
+    askTvPin(unlocked, null);
+  }
+
+  void askTvPin(Runnable unlocked, Runnable cancelled) {
     String origin = host.prefs().getString("queue-origin", "");
     if (host.profile == null || origin.isEmpty()) {
       host.message("Locked queue", "Connect Plex and your QueuePilot server to enter the TV PIN.");
@@ -65,9 +74,20 @@ final class TvPinPanel {
             .setMessage("This queue is locked on the TV. Enter the QueuePilot TV PIN to open it.")
             .setView(form)
             .setPositiveButton("Unlock", null)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel", cancelled == null ? null : (d, which) -> cancelled.run())
             .create();
+    if (cancelled != null) dialog.setOnCancelListener(d -> cancelled.run());
     boolean[] isBusy = {false};
+    // The unlock applies only to the screen and visit that asked for it. A new screen (another
+    // start, or Home) closes this panel, and an answer for a PIN sent before the app left the TV
+    // is dropped, even if the app is back in front when it arrives.
+    int request = host.generation;
+    int[] visit = {host.foregroundVisit};
+    java.util.function.BooleanSupplier isCurrent =
+        () ->
+            request == host.generation
+                && dialog.isShowing()
+                && visit[0] == host.foregroundVisit;
     Runnable update =
         () -> {
           StringBuilder display = new StringBuilder();
@@ -87,6 +107,7 @@ final class TvPinPanel {
           String value = pin.toString();
           pin.setLength(0);
           isBusy[0] = true;
+          visit[0] = host.foregroundVisit;
           update.run();
           say.accept("Checking the PIN…");
           host.network.execute(
@@ -99,9 +120,19 @@ final class TvPinPanel {
                           new JSONObject().put("pin", value),
                           "X-Plex-Profile-Token",
                           host.profileProof());
-                  NativeQueueApi.unlockToken = result.optString("unlockToken");
+                  String unlockToken = result.optString("unlockToken");
                   host.runOnUiThread(
                       () -> {
+                        if (!isCurrent.getAsBoolean()) {
+                          // The emulator check waits for this line: an unlock that arrived late.
+                          android.util.Log.i(
+                              MainActivity.QUEUE_LOG, "TV PIN answer dropped: unlocked");
+                          isBusy[0] = false;
+                          update.run();
+                          say.accept("Enter the PIN again.");
+                          return;
+                        }
+                        NativeQueueApi.unlockToken = unlockToken;
                         dialog.dismiss();
                         unlocked.run();
                       });
@@ -110,6 +141,11 @@ final class TvPinPanel {
                       () -> {
                         isBusy[0] = false;
                         update.run();
+                        if (!isCurrent.getAsBoolean()) {
+                          android.util.Log.i(MainActivity.QUEUE_LOG, "TV PIN answer dropped: refused");
+                          say.accept("Enter the PIN again.");
+                          return;
+                        }
                         if (!(error instanceof NativeQueueApi.Failure failure)) {
                           say.accept("QueuePilot couldn't check the PIN. " + error.getMessage());
                           return;

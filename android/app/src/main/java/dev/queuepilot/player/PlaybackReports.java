@@ -40,6 +40,9 @@ final class PlaybackReports {
     String origin = host.playingOrigin, secret = host.playingToken, key = host.playingEntry.key();
     JSONObject plan = host.nativePlan;
     if (plan != null) {
+      // An item counts as shown once it plays, not while it buffers or waits behind Home.
+      if ("playing".equals(state))
+        host.lastShown = RemoteQueueStart.onScreen(plan, host.nativeIndex);
       try {
         JSONObject event =
             new JSONObject()
@@ -175,10 +178,7 @@ final class PlaybackReports {
                           "X-Native-Session-Key",
                           record.optString("sessionKey"),
                           record.optString("profileProof")),
-                  error ->
-                      error instanceof NativeQueueApi.Failure
-                          ? ((NativeQueueApi.Failure) error).status
-                          : 0);
+                  NativeQueueApi::outboxStatus);
     } catch (Exception unreadable) {
       return;
     }

@@ -102,14 +102,6 @@ def sign_in():
         s.adb('shell','input','keyevent','4');s.click('Connect');time.sleep(2)
     s.click('Home');wait_text('What are we watching?');time.sleep(3)
 
-def ensure_inspector():
-    """Install the emulator-only UI inspector, as tv-checks.sh does, when it is missing."""
-    if b'dev.queuepilot.inspector' in s.adb('shell','pm','list','packages','dev.queuepilot.inspector'):return
-    import os,subprocess
-    source=os.environ['QUEUEPILOT_TEST_SOURCE'];fixtures=os.environ['FIXTURE_ROOT']
-    subprocess.check_call(['bash',source+'/tools/ui-inspector/build.sh',fixtures+'/inspector-build'])
-    s.adb('install','-r',fixtures+'/inspector-build/inspector.apk')
-
 def measure(label,quick):
     result={'label':label}
     sign_in()
@@ -184,7 +176,7 @@ def main():
     parser.add_argument('--strict-only',action='store_true',help='sign in and run only the StrictMode pass')
     args=parser.parse_args()
     s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset');s.adb('logcat','-b','crash','-c')
-    ensure_inspector()
+    s.ensure_inspector()
     if args.strict_only:
         sign_in();found=strict_pass();print(json.dumps(found,indent=1))
         print('PASS: StrictMode pass finished; the log is /fixtures/perf-strictmode.txt');return

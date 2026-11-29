@@ -59,6 +59,7 @@ jobs:
           python3 tools/stats_probe_test.py
           python3 tools/smoke_rewind_test.py
           python3 tools/move_check_test.py
+          python3 tools/activity_records_test.py
           python3 test-environment/turnqueue_test.py
           timeout 120 python3 test-environment/run_test.py
           python3 tools/theme_check.py

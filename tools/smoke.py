@@ -4,6 +4,18 @@ import subprocess,time,re,xml.etree.ElementTree as ET,urllib.request,json
 from pathlib import Path
 SERIAL='emulator-5554'
 PACKAGE='dev.queuepilot.player.prototype'
+def activity_records(dump,package=PACKAGE):
+    """Each activity record of `package` in `dumpsys activity -a activities`, as its text block.
+    The record's component names the package exactly, so a package whose name ends with this one
+    is another app's."""
+    component=re.compile(r'(?<![\w.])'+re.escape(package)+r'/')
+    return [block for block in re.split(r'\n\s*\* Hist #',dump)[1:] if component.search(block.split('\n',1)[0])]
+def record_state(block):
+    """The lifecycle state an activity record reports on its own state line (`state=`, or
+    `mState=` on later Android versions), or None. No other line counts: an intent's extras can
+    carry any text."""
+    found=re.search(r'(?m)^\s*m?[sS]tate=([A-Z_]+)\b',block)
+    return found.group(1) if found else None
 def adb(*args):return subprocess.check_output(['adb','-s',SERIAL,*args],stderr=subprocess.STDOUT,timeout=30)
 def app_file(name):
     """A file in the app's data directory, or None for a release build. run-as reads only a
@@ -24,6 +36,14 @@ def dump():
     match=re.search(r'INSTRUMENTATION_RESULT: xml=(.*)',result)
     if not match: raise AssertionError('UI hierarchy unavailable: '+result)
     return ET.fromstring(match.group(1))
+def ensure_inspector():
+    """Install the emulator-only UI inspector, as tv-checks.sh does, when it is missing. A check run
+    by itself through `queuepilot-test run` has no inspector until this installs it."""
+    if b'dev.queuepilot.inspector' in adb('shell','pm','list','packages','dev.queuepilot.inspector'):return
+    import os
+    source=os.environ['QUEUEPILOT_TEST_SOURCE'];fixtures=os.environ['FIXTURE_ROOT']
+    subprocess.check_call(['bash',source+'/tools/ui-inspector/build.sh',fixtures+'/inspector-build'])
+    adb('install','-r',fixtures+'/inspector-build/inspector.apk')
 def screen(recovered=0):
     """The app's screen. When the TV launcher has come to the front, see return_from_launcher."""
     root=dump()
@@ -261,6 +281,9 @@ def main():
     assert any(r['path']=='/video/sample.mp4' and r['profile']=='ada' for r in requests)
     assert any(r['profile']=='grace' for r in requests)
     assert all(r['profile']!='unknown' for r in requests),'No Plex account token may be sent to a media server'
+    # QueuePilot's server skips log lines with this mark, so the app never reads as the Plex app.
+    unmarked=[r['path'] for r in requests if not r['isMarked'] and not r.get('isCheck')]
+    assert not unmarked,'Every request to a Plex server carries queuepilot-client=tv: '+repr(unmarked[:5])
     crashes=adb('logcat','-d','-b','crash').decode();assert 'FATAL EXCEPTION' not in crashes,crashes
     print('PASS: queue-first UI, D-pad navigation, code expiry/cancel, sign-in straight to Home, profile PIN enforcement, server discovery, encrypted tokens, direct playback/cast, back navigation, cached profile/library access, and demo order persistence')
 if __name__=='__main__':main()

@@ -17,10 +17,10 @@ width,height=map(int,re.findall(r'(\d+)x(\d+)',s.adb('shell','wm','size').decode
 def get(path):return json.load(urllib.request.urlopen(FIXTURE+path,timeout=5))
 def post(path):s.post(path)
 def archive(sort):
-    request=urllib.request.Request(FIXTURE+'/library/sections/3/all?sort='+sort,headers={'X-Plex-Token':'fixture-ada'})
+    request=urllib.request.Request(FIXTURE+'/library/sections/3/all?sort='+sort,headers={'X-Plex-Token':'fixture-ada','X-Fixture-Check':'1'})
     return [v.get('title') for v in ET.fromstring(urllib.request.urlopen(request,timeout=5).read()).iter('Video')]
 def letters():
-    request=urllib.request.Request(FIXTURE+'/library/sections/3/firstCharacter',headers={'X-Plex-Token':'fixture-ada'})
+    request=urllib.request.Request(FIXTURE+'/library/sections/3/firstCharacter',headers={'X-Plex-Token':'fixture-ada','X-Fixture-Check':'1'})
     return [(d.get('key'),int(d.get('size'))) for d in ET.fromstring(urllib.request.urlopen(request,timeout=5).read()).iter('Directory')]
 def nodes():return list(s.screen().iter('node'))
 def texts():return [n.get('text','') for n in nodes()]

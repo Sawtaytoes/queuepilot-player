@@ -3,7 +3,7 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-import json, os, time
+import json, os, threading, time
 ROOT = Path(os.environ.get('FIXTURE_ROOT','/fixtures'))
 requests = []
 offline = False
@@ -12,11 +12,25 @@ pins = {}
 next_pin = 0
 expire_next = False
 native_events=[]
+# The conversion decision answers only while this is set: _hold_decision clears it and
+# _release_decision sets it, so a check can act while the decision is outstanding.
+decision_gate=threading.Event();decision_gate.set()
+# Held, a correct PIN's answer waits (POST /_hold_unlock) until /_release_unlock or /_online.
+unlock_gate=threading.Event();unlock_gate.set()
+# Held, the next session request's answer waits (POST /_hold_next_session) until /_release_session.
+held_session={'is_next':False,'lock':threading.Lock()};session_gate=threading.Event();session_gate.set()
 native_sessions={}
 # Like the engine, a new session for a queue starts where its previous session stopped.
 native_resume={}
 SHOW_FIELDS={'102':'grandparentTitle="Orbit Nine" parentIndex="1" parentTitle="Season 1" grandparentThumb="/art/show-orbit.jpg"','103':'grandparentTitle="Harbor Lights" parentIndex="2" parentTitle="Season 2" grandparentThumb="/art/show-harbor.jpg"'}
 native_offline=False
+# Seconds a new queue session waits before it answers: a slow server, for remote_start_smoke.py.
+session_delay={'seconds':0}
+# A QueuePilot server from before card starts in the TV app: it has no /api/native/remote-starts.
+remote_route={'is_missing':False}
+# The start tickets that already started a session.
+used_tickets=set()
+session_lock=threading.Lock()
 video_fixture='sample.mp4'
 # The video's pace in bits per second, or 0 for full speed: POST /_video_kbps/<n>.
 video_bps=0
@@ -42,8 +56,9 @@ CHAPTERS=''.join(f'<Chapter id="{80+i}" index="{i+1}" tag="{tag}" startTimeOffse
 conversion_refused=False
 CONVERSION='/video/:/transcode/universal'
 def plex_media():
-    """The episode's Media element: plain for sample.mp4, with Plex streams for tracks.mkv, and
-    a WMV file's facts for unplayable.wmv."""
+    """The episode's Media element: plain for sample.mp4, with Plex streams for tracks.mkv, a WMV
+    file's facts for unplayable.wmv, and TrueHD audio for unsupported-audio.mkv."""
+    if video_fixture=='unsupported-audio.mkv':return '<Media container="mkv" videoCodec="h264" audioCodec="truehd"><Part id="1102" container="mkv" key="/video/sample.mp4"/></Media>'
     if video_fixture=='unplayable.wmv':return '<Media container="asf" videoCodec="wmv2" audioCodec="wmav2"><Part id="1102" container="asf" key="/video/sample.mp4"/></Media>'
     if not plex_tracks:return '<Media><Part id="1102" indexes="sd" key="/video/sample.mp4"/></Media>'
     def sel(kind,ident):return ' selected="1"' if stream_choice.get(kind)==ident else ''
@@ -94,51 +109,7 @@ def bif():
 def films():
     from xml.sax.saxutils import quoteattr
     return '<MediaContainer>'+''.join(f'<Video ratingKey="{key}" type="movie" title={quoteattr(title)} summary={quoteattr(summary)} year="2024" thumb="/art/poster.jpg"/>' for key,title,summary in FILMS)+'</MediaContainer>'
-# The Archive library (section 3): a few hundred invented films across the alphabet, with
-# added, release, rating and last-watched values in orders unlike the title order, so every
-# sort, every page and every letter jump has a different answer. No letter X; four titles
-# start with a digit and file under "#".
-ARCHIVE_WORDS={'A':'Amber','B':'Bright','C':'Copper','D':'Distant','E':'Emerald','F':'Frozen','G':'Golden','H':'Hollow','I':'Iron','J':'Jade','K':'Kindred','L':'Lunar','M':'Midnight','N':'Northern','O':'Open','P':'Painted','Q':'Quiet','R':'Rusted','S':'Silver','T':'Tidal','U':'Upper','V':'Velvet','W':'Winter','Y':'Yellow','Z':'Zero'}
-ARCHIVE_NOUNS=['Harbor','Signal','Garden','Station','River','Lantern','Orchard','Canyon','Meadow','Bridge','Comet','Island','Forest','Tower','Valley','Engine','Atlas','Beacon']
-def _archive():
-    titles=['3 Rivers','7 Bridges','9 Lanterns','12 Comets']
-    for letter,word in ARCHIVE_WORDS.items():
-        titles+=[f'{word} {noun}' for noun in ARCHIVE_NOUNS[:(ord(letter)*7)%13+6]]
-    films=[]
-    for i,title in enumerate(titles):
-        films.append({'key':str(5000+i),'title':title,'addedAt':1700000000+((i*37)%len(titles))*3600,
-            'originallyAvailableAt':f'{1980+(i*11)%45}-{(i%12)+1:02d}-{(i%27)+1:02d}','audienceRating':f'{((i*13)%90)/10+1:.1f}',
-            'lastViewedAt':1750000000+i*600 if i%5==0 else None})
-    return films
-ARCHIVE=_archive()
-def title_sort(title):return title[4:] if title.startswith('The ') else title
-def first_character(title):
-    c=title_sort(title)[:1].upper()
-    return c if c.isalpha() else '#'
-SORTS={'titleSort':lambda f:(title_sort(f['title']).casefold(),False),'addedAt:desc':lambda f:(f.get('addedAt') or 0,True),
-    'originallyAvailableAt:desc':lambda f:(f.get('originallyAvailableAt') or '',True),'audienceRating:desc':lambda f:(float(f.get('audienceRating') or 0),True),
-    'lastViewedAt:desc':lambda f:(f.get('lastViewedAt') or 0,True)}
-def sorted_items(items,sort):
-    if not sort:return items
-    key=SORTS[sort];reverse=key(items[0])[1] if items else False
-    return sorted(items,key=lambda f:key(f)[0],reverse=reverse)
-def film_xml(f):
-    from xml.sax.saxutils import quoteattr
-    extra=''.join(f' {k}="{f[k]}"' for k in ('addedAt','originallyAvailableAt','audienceRating','lastViewedAt') if f.get(k))
-    return f'<Video ratingKey="{f["key"]}" type="movie" title={quoteattr(f["title"])} summary={quoteattr(f.get("summary","An invented film for the browsing fixture."))} year="2024" thumb="/art/poster.jpg"{extra}/>'
-SECTION_SHOWS=[{'key':'100','title':'Orbit Nine'},{'key':'200','title':'Harbor Lights'}]
-def show_xml(f):return f'<Directory ratingKey="{f["key"]}" key="/library/metadata/{f["key"]}/children" type="show" title="{f["title"]}" thumb="/art/poster.jpg"/>'
-# Demos (section 4): a few test clips, organized in folders. Its folder view has nested folders.
-DEMOS=[{'key':'4001','title':'Bass Sweep','addedAt':1690000000},{'key':'4002','title':'Channel Check','addedAt':1690000100},
-    {'key':'4003','title':'Color Bars','addedAt':1690000200},{'key':'4004','title':'Motion Test','addedAt':1690000300}]
-def demo(key):return next(f for f in DEMOS if f['key']==key)
-def folder_xml(parent,title):return f'<Directory key="/library/sections/4/folder?parent={parent}" title="{title}"/>'
-FOLDERS={'':[folder_xml(41,'Audio'),folder_xml(42,'Video')],'41':[folder_xml(43,'Surround'),film_xml(demo('4001'))],
-    '43':[film_xml(demo('4002'))],'42':[film_xml(demo('4003')),film_xml(demo('4004'))]}
-# Newly added episodes, newest first: three of Orbit Nine and one of Harbor Lights.
-NEW_EPISODES=[('106','Orbit Nine','100','12',1760000300),('105','Orbit Nine','100','11',1760000200),('103','Harbor Lights','200','3',1760000150),('104','Orbit Nine','100','10',1760000100)]
-def new_episodes_xml():
-    return '<MediaContainer>'+''.join(f'<Video ratingKey="{k}" grandparentRatingKey="{show}" grandparentTitle="{title}" grandparentThumb="/art/poster.jpg" type="episode" index="{i}" parentIndex="1" title="Episode {i}" addedAt="{added}" thumb="/art/poster.jpg"/>' for k,title,show,i,added in NEW_EPISODES)+'</MediaContainer>'
+from fixture_library import ARCHIVE, DEMOS, FOLDERS, SECTION_SHOWS, demo, film_xml, first_character, new_episodes_xml, show_xml, sorted_items
 def section_items(section):
     if section=='1':return SECTION_SHOWS,show_xml
     if section=='2':return [{'key':str(k),'title':t,'summary':d,'addedAt':1700000000+k*1000} for k,t,d in FILMS],film_xml
@@ -265,8 +236,14 @@ def refuse_locked(handler,set_id):
     if set_id in LOCKED and not is_unlocked(handler):
         handler.respond(json.dumps({'error':'This queue is locked. Enter the TV PIN to open it.','isLocked':True}),'application/json',423);return True
     return False
-def note_call(handler,path):
-    native_calls.append({'path':path,'proof':handler.headers.get('X-Plex-Profile-Token',''),'device':handler.headers.get('X-QueuePilot-Device',''),'hasUnlock':bool(handler.headers.get('X-QueuePilot-Unlock',''))})
+# The ticket another QueuePilot server would have sent: this fixture server refuses it, as a real
+# server refuses a ticket it did not send (remote_start_smoke.py).
+FOREIGN_TICKET='00000000-0000-4000-8000-00000000f0e1'
+def note_call(handler,path,set_id=None,remote_start=None,is_held=False,on_screen=None):
+    # Complete before it is listed: a check reading the list never sees a call half-recorded.
+    call={'isHeld':is_held,'onScreen':on_screen,'path':path,'setId':set_id,'remoteStart':remote_start,'proof':handler.headers.get('X-Plex-Profile-Token',''),'device':handler.headers.get('X-QueuePilot-Device',''),'hasUnlock':bool(handler.headers.get('X-QueuePilot-Unlock',''))}
+    native_calls.append(call)
+    return call
 def grants(set_id):
     # The queue profile's server-scoped grant, as the real server hands it with a new session.
     return [{'serverId':'fixture-server','baseUrl':'http://10.0.2.2:9010','token':'fixture-'+PLAYS_AS.get(set_id,'Ada').lower()}]
@@ -288,14 +265,23 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/_unnamed_tracks': video_fixture='tracks.mp4';self.respond('ok');return
         if path=='/_markers': markers=True;self.respond('ok');return
         if path=='/_unplayable': video_fixture='unplayable.wmv';self.respond('ok');return
+        # A file Media3 opens whose audio this TV can't decode: the video alone can be ready.
+        if path=='/_unsupported_audio': video_fixture='unsupported-audio.mkv';self.respond('ok');return
+        if path=='/_hold_decision':decision_gate.clear();self.respond('ok');return
+        if path=='/_release_decision':decision_gate.set();self.respond('ok');return
+        if path=='/_hold_next_session':held_session['is_next']=True;session_gate.clear();self.respond('ok');return
+        if path=='/_release_session':held_session['is_next']=False;session_gate.set();self.respond('ok');return
+        if path in ('/_hold_unlock','/_release_unlock'):(unlock_gate.clear() if path=='/_hold_unlock' else unlock_gate.set());self.respond('ok');return
         if path=='/_conversion_refused': conversion_refused=True;self.respond('ok');return
         if path.startswith('/_plex_tracks/'):
             plex_tracks=path.split('/')[-1];stream_choice=dict(STREAM_CHOICES[plex_tracks]);video_fixture='tracks.mkv';stream_saves.clear();self.respond('ok');return
-        if path=='/_online': conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;self.respond('ok');return
+        if path=='/_online': decision_gate.set();unlock_gate.set();session_gate.set();held_session['is_next']=False;conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;self.respond('ok');return
         if path=='/_no_extras':hide_extras=True;self.respond('ok');return
         if path=='/_shuffled_lineup':shuffled.add('ada-watch');self.respond('ok');return
         if path=='/_long_next_title':long_next.add('ada-watch');self.respond('ok');return
-        if path=='/_native_reset':shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);self.respond('ok');return
+        if path=='/_native_reset':shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);session_delay['seconds']=0;remote_route['is_missing']=False;used_tickets.clear();self.respond('ok');return
+        if path=='/_no_remote_starts':remote_route['is_missing']=True;self.respond('ok');return
+        if path.startswith('/_session_delay/'):session_delay['seconds']=float(path.split('/')[-1]);self.respond('ok');return
         if path=='/_unlock_reset':unlocks.clear();unlock_state.update(wrong=0,until=0.0);self.respond('ok');return
         if path=='/_native_offline':native_offline=True;self.respond('ok');return
         if path=='/_cloud_offline': cloud_offline=True;self.respond('ok');return
@@ -307,7 +293,14 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/native/'):
             if native_offline:self.respond(json.dumps({'error':'QueuePilot is unavailable'}),'application/json',503);return
             value=json.loads(body or '{}')
-            note_call(self,path)
+            # A card's start: the same session, on its own route, with the server's ticket.
+            route=path
+            # As an older QueuePilot server answers an unknown route: plain text, not JSON.
+            if path=='/api/native/remote-starts' and remote_route['is_missing']:self.respond('404 Not Found','text/plain',404);return
+            if path=='/api/native/remote-starts':path='/api/native/sessions'
+            # The hold goes to the first session request, marked on its call before the call is listed.
+            with held_session['lock']:is_held=path=='/api/native/sessions' and held_session['is_next'];held_session['is_next']=held_session['is_next'] and not is_held
+            call=note_call(self,path,value.get('setId') if isinstance(value,dict) else None,value.get('ticket') if route!=path else None,is_held,value.get('onScreen') if route!=path else None)
             if path=='/api/native/unlock':
                 if not is_native_profile(self):self.respond(json.dumps({'error':'This TV is not signed in to this Plex Home'}),'application/json',403);return
                 device=self.headers.get('X-QueuePilot-Device','')
@@ -321,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.respond(json.dumps({'error':'Too many wrong PINs. Wait, then try again.','retryAfterSeconds':60}),'application/json',429);return
                     left=5-unlock_state['wrong']
                     self.respond(json.dumps({'error':f'That PIN is not correct. {left} tries left.','attemptsLeft':left}),'application/json',403);return
-                unlock_state['wrong']=0;token='fixture-unlock-'+str(len(unlocks)+1);unlocks[token]=device
+                unlock_gate.wait(60);unlock_state['wrong']=0;token='fixture-unlock-'+str(len(unlocks)+1);unlocks[token]=device
                 self.respond(json.dumps({'unlockToken':token,'expiresAt':int(time.time()*1000)+4*3600000}),'application/json');return
             if path.startswith('/api/native/queues/') and path.endswith('/items'):
                 if not is_native_profile(self):self.respond(json.dumps({'error':'This TV is not signed in to this Plex Home'}),'application/json',403);return
@@ -347,28 +340,38 @@ class Handler(BaseHTTPRequestHandler):
                 queue_marks[(set_id,value['ratingKey'])]=bool(value.get('isWatched'))
                 self.respond(json.dumps({'entryKey':value['entryKey'],'ratingKey':value['ratingKey'],'state':'watched' if value.get('isWatched') else 'unwatched'}),'application/json');return
             if path=='/api/native/sessions':
-                if not is_native_profile(self):self.respond(json.dumps({'error':'This TV is not signed in to this Plex Home'}),'application/json',403);return
-                if refuse_locked(self,value.get('setId')):return
-                plays_as=PLAYS_AS.get(value.get('setId'),'Ada')
-                start=value.get('start')
-                if start is not None:
-                    full=full_queue(value['setId'])
-                    if not full or full['kind']!='picks':self.respond(json.dumps({'error':'Only a Picks queue starts from a chosen item'}),'application/json',409);return
-                    entry=next((e for e in full['entries'] if e['entryKey']==start.get('entryKey')),None)
-                    picked=next((i for i in (entry or {}).get('items',[]) if i['ratingKey']==start.get('ratingKey')),None)
-                    if picked is None:self.respond(json.dumps({'error':'That item is not in this entry'}),'application/json',404);return
-                    native_starts.append({'setId':value['setId'],'start':start})
-                    chosen=[picked]+([i for i in entry['items'] if i['position']>picked['position'] and i['state']!='watched'] if start.get('mode')=='continue' else [])
+                time.sleep(session_delay['seconds'])
+                if call['isHeld']:session_gate.wait(60)
+                # One request at a time, so a ticket's check and its session are one step, as the server's claim is.
+                with session_lock:
+                    # As the server, each ticket starts one session: a second use is refused as a foreign one.
+                    if route!=path and (value.get('ticket') in (None,FOREIGN_TICKET) or value.get('ticket') in used_tickets):self.respond(json.dumps({'error':'This start came from another QueuePilot server, or it expired. Start the queue again.','isForeignStart':True}),'application/json',409);return
+                    if not is_native_profile(self):self.respond(json.dumps({'error':'This TV is not signed in to this Plex Home'}),'application/json',403);return
+                    if refuse_locked(self,value.get('setId')):return
+                    plays_as=PLAYS_AS.get(value.get('setId'),'Ada')
+                    start=value.get('start')
+                    if start is not None:
+                        full=full_queue(value['setId'])
+                        if not full or full['kind']!='picks':self.respond(json.dumps({'error':'Only a Picks queue starts from a chosen item'}),'application/json',409);return
+                        entry=next((e for e in full['entries'] if e['entryKey']==start.get('entryKey')),None)
+                        picked=next((i for i in (entry or {}).get('items',[]) if i['ratingKey']==start.get('ratingKey')),None)
+                        if picked is None:self.respond(json.dumps({'error':'That item is not in this entry'}),'application/json',404);return
+                        native_starts.append({'setId':value['setId'],'start':start})
+                        chosen=[picked]+([i for i in entry['items'] if i['position']>picked['position'] and i['state']!='watched'] if start.get('mode')=='continue' else [])
+                        ident='native-fixture-'+str(len(native_sessions)+1)
+                        plan={'id':ident,'sessionKey':'fixture-session-key','setId':value['setId'],'profileUuid':plays_as.lower(),'profileName':plays_as,'languages':PROFILE_LANGUAGES.get(plays_as),'homeServerId':'fixture-server','grants':grants(value['setId']),'sequence':0,'cursor':0,'expiresAt':int(time.time()*1000)+86400000,'refill':False,'target':len(chosen),'handed':len(chosen),
+                            'items':[{'ratingKey':i['ratingKey'],'positionKey':f"{n}:home:{i['ratingKey']}",'resumeMs':0,'type':i['type'],'title':i['title'],'show':i['show'],'season':i['season'],'episode':i['episode']} for n,i in enumerate(chosen)]}
+                        native_sessions[ident]=plan;call['sessionId']=ident
+                        if route!=path:used_tickets.add(value['ticket'])
+                        self.respond(json.dumps(plan),'application/json');return
                     ident='native-fixture-'+str(len(native_sessions)+1)
-                    plan={'id':ident,'sessionKey':'fixture-session-key','setId':value['setId'],'profileUuid':plays_as.lower(),'profileName':plays_as,'languages':PROFILE_LANGUAGES.get(plays_as),'homeServerId':'fixture-server','grants':grants(value['setId']),'sequence':0,'cursor':0,'expiresAt':int(time.time()*1000)+86400000,'refill':False,'target':len(chosen),'handed':len(chosen),
-                        'items':[{'ratingKey':i['ratingKey'],'positionKey':f"{n}:home:{i['ratingKey']}",'resumeMs':0,'type':i['type'],'title':i['title'],'show':i['show'],'season':i['season'],'episode':i['episode']} for n,i in enumerate(chosen)]}
-                    native_sessions[ident]=plan;self.respond(json.dumps(plan),'application/json');return
-                ident='native-fixture-'+str(len(native_sessions)+1)
-                plan={'id':ident,'sessionKey':'fixture-session-key','setId':value['setId'],'profileUuid':plays_as.lower(),'profileName':plays_as,'languages':PROFILE_LANGUAGES.get(plays_as),'homeServerId':'fixture-server','grants':grants(value['setId']),'sequence':0,'cursor':0,'expiresAt':int(time.time()*1000)+86400000,'refill':False,'target':2,'handed':2,'items':[{'ratingKey':'102','positionKey':'0:home:102','resumeMs':4000,'type':'episode','title':'The signal','show':'Orbit Nine','season':1,'episode':9},{'ratingKey':'103','positionKey':'1:home:103','resumeMs':0,'type':'episode','title':'The return','show':'Harbor Lights','season':2,'episode':3}]}
-                plan['cursor']=native_resume.get(value['setId'],0)
-                native_sessions[ident]=plan;self.respond(json.dumps(plan),'application/json');return
+                    plan={'id':ident,'sessionKey':'fixture-session-key','setId':value['setId'],'profileUuid':plays_as.lower(),'profileName':plays_as,'languages':PROFILE_LANGUAGES.get(plays_as),'homeServerId':'fixture-server','grants':grants(value['setId']),'sequence':0,'cursor':0,'expiresAt':int(time.time()*1000)+86400000,'refill':False,'target':2,'handed':2,'items':[{'ratingKey':'102','positionKey':'0:home:102','resumeMs':4000,'type':'episode','title':'The signal','show':'Orbit Nine','season':1,'episode':9},{'ratingKey':'103','positionKey':'1:home:103','resumeMs':0,'type':'episode','title':'The return','show':'Harbor Lights','season':2,'episode':3}]}
+                    plan['cursor']=native_resume.get(value['setId'],0)
+                    native_sessions[ident]=plan;call['sessionId']=ident
+                    if route!=path:used_tickets.add(value['ticket'])
+                    self.respond(json.dumps(plan),'application/json');return
             ident=path.split('/')[4];plan=native_sessions.get(ident)
-            if not plan or self.headers.get('X-Native-Session-Key')!='fixture-session-key':self.respond('{}','application/json',403);return
+            if not plan or self.headers.get('X-Native-Session-Key')!='fixture-session-key':self.respond(json.dumps({'error':'Native session authorization failed'}),'application/json',403);return
             if path.endswith('/continue'):
                 if plan['cursor']==len(plan['items']):self.respond(json.dumps({'complete':True}),'application/json');return
                 self.respond(json.dumps({'error':'The current lineup has not finished'}),'application/json',409);return
@@ -376,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
                 if any(e['id']==value['id'] for e in native_events):self.respond(json.dumps({'ok':True,'duplicate':True,'cursor':plan['cursor']}),'application/json');return
                 if value['sequence']<=plan['sequence'] or value['index']!=plan['cursor']:
                     self.respond(json.dumps({'error':'Stale or out-of-order event'}),'application/json',409);return
-                native_events.append(dict(value,setId=plan['setId']));plan['sequence']=value['sequence']
+                native_events.append(dict(value,setId=plan['setId'],sessionId=ident));plan['sequence']=value['sequence']
                 if value['state'] in ('ended','skip','section-end'):plan['cursor']+=1
                 native_resume[plan['setId']]=plan['cursor'] if plan['cursor']<len(plan['items']) else 0
                 self.respond(json.dumps({'ok':True,'cursor':plan['cursor']}),'application/json');return
@@ -450,7 +453,8 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/_requests': self.respond(json.dumps(requests),'application/json');return
         if path=='/api/sets': self.respond(json.dumps({'sets':[{'id':'demo-watching','label':'Ada · Watching','activity':'watching'}]}),'application/json');return
         token=self.headers.get('X-Plex-Token','')
-        requests.append({'path':path,'query':parse_qs(parsed.query),'range':self.headers.get('Range',''),'profile':'ada' if token=='fixture-ada' else 'grace' if token=='fixture-grace' else 'morgan' if token=='fixture-morgan' else 'unknown'})
+        # A check script's own read names itself with X-Fixture-Check; plex_mark_check.py checks every other request.
+        requests.append({'path':path,'query':parse_qs(parsed.query),'isMarked':parse_qs(parsed.query).get('queuepilot-client')==['tv'],'isCheck':self.headers.get('X-Fixture-Check')=='1','range':self.headers.get('Range',''),'profile':'ada' if token=='fixture-ada' else 'grace' if token=='fixture-grace' else 'morgan' if token=='fixture-morgan' else 'unknown'})
         if token not in ('fixture-ada','fixture-grace','fixture-morgan'):self.respond('denied',code=401);return
         if offline:self.respond('unavailable',code=503);return
         if path=='/:/timeline':self.respond('<MediaContainer/>');return
@@ -521,6 +525,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/photo/:/transcode':
             width=int(parse_qs(parsed.query).get('width',['240'])[0]);art=parse_qs(parsed.query).get('url',[''])[0];name=art.split('/')[-1] if art in ('/art/nadia.jpg','/art/omar.jpg',EXTERNAL_PORTRAIT) else ('high.jpg' if width>240 else 'low.jpg');data=(ROOT/name).read_bytes();self.respond(data,'image/jpeg');return
         if path==CONVERSION+'/decision':
+            decision_gate.wait(60)
             if conversion_refused:self.respond('<MediaContainer size="0" generalDecisionCode="2000" generalDecisionText="Conversion is turned off on this server." transcodeDecisionCode="2000"/>');return
             self.respond('<MediaContainer size="1" generalDecisionCode="1001" generalDecisionText="Direct play not available; Conversion OK." transcodeDecisionCode="1001" transcodeDecisionText="Video and audio are being converted." mdeDecisionCode="1001"/>');return
         if path==CONVERSION+'/start.m3u8':
@@ -560,6 +565,8 @@ def do_PUT(self):
     """PUT /library/parts/<id>: Plex saves the profile's audio and subtitle choice for the part."""
     parsed=urlparse(self.path);path=parsed.path;query=parse_qs(parsed.query);token=self.headers.get('X-Plex-Token','')
     profile={'fixture-ada':'ada','fixture-grace':'grace','fixture-morgan':'morgan'}.get(token,'unknown')
+    # Recorded with the reads, so plex_mark_check.py sees the writes' mark too.
+    requests.append({'path':path,'query':query,'isMarked':query.get('queuepilot-client')==['tv'],'isCheck':self.headers.get('X-Fixture-Check')=='1','range':'','profile':profile,'method':'PUT'})
     if profile=='unknown':self.respond('denied',code=401);return
     if path!='/library/parts/1102':self.respond('missing',code=404);return
     stream_saves.append({'path':path,'query':query,'profile':profile})

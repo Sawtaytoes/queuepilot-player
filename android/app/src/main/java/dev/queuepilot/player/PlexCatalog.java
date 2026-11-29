@@ -161,8 +161,26 @@ final class PlexCatalog {
     return uri.toString();
   }
 
+  /**
+   * Marks every request this app sends to a Plex server. The Plex server writes a request's
+   * query into its log, with the profile of its token. QueuePilot's server reads that log to
+   * learn which profile the Plex app is signed into, and it skips lines with this mark, so a
+   * request from this app never reads as the Plex app. Decision: the QueuePilot server's
+   * 2026-11-28 record on card starts playing in QueuePilot TV.
+   */
+  static final String CLIENT_MARK = "queuepilot-client=tv";
+
+  /** {@code address} with {@link #CLIENT_MARK} added to its query. */
+  static String marked(String address) {
+    int fragment = address.indexOf('#');
+    String head = fragment < 0 ? address : address.substring(0, fragment);
+    String tail = fragment < 0 ? "" : address.substring(fragment);
+    return head + (head.contains("?") ? "&" : "?") + CLIENT_MARK + tail;
+  }
+
   static byte[] get(String address, String token, int limit) throws Exception {
-    HttpURLConnection connection = (HttpURLConnection) URI.create(address).toURL().openConnection();
+    HttpURLConnection connection =
+        (HttpURLConnection) URI.create(marked(address)).toURL().openConnection();
     connection.setConnectTimeout(8000);
     connection.setReadTimeout(15000);
     connection.setInstanceFollowRedirects(false);
@@ -189,7 +207,8 @@ final class PlexCatalog {
 
   /** A Plex {@code PUT} with no body, such as saving a part's chosen streams. */
   static void put(String address, String token) throws Exception {
-    HttpURLConnection connection = (HttpURLConnection) URI.create(address).toURL().openConnection();
+    HttpURLConnection connection =
+        (HttpURLConnection) URI.create(marked(address)).toURL().openConnection();
     connection.setConnectTimeout(8000);
     connection.setReadTimeout(15000);
     connection.setInstanceFollowRedirects(false);
