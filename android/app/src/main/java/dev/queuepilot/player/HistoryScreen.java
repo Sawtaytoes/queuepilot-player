@@ -271,7 +271,7 @@ final class HistoryScreen {
     return card;
   }
 
-  /** Continue the queue, play one item from the sitting again, or open the full queue. */
+  /** Continue the queue, play one item from the sitting again, or open the queue. */
   private void sittingPanel(JSONObject listed, JSONObject sitting, JSONObject queue, String span) {
     LinearLayout body = host.ui.column();
     TvPanel[] holder = new TvPanel[1];
@@ -310,7 +310,7 @@ final class HistoryScreen {
     }
     host.panelButton(
         body,
-        "Open the full queue",
+        "Open the queue",
         R.drawable.lucide_list_ordered,
         false,
         () -> {

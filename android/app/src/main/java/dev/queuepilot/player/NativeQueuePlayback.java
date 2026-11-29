@@ -5,7 +5,7 @@ import org.json.JSONObject;
 
 /**
  * Queue playback: a QueuePilot queue played item by item as its own Plex profile, and leaving
- * the player for the full queue.
+ * the player for the queue page.
  */
 @androidx.media3.common.util.UnstableApi
 final class NativeQueuePlayback {
@@ -265,7 +265,7 @@ final class NativeQueuePlayback {
     return null;
   }
 
-  /** Leaves playback for the playing queue's full list; Back returns to where playback began. */
+  /** Leaves playback for the playing queue's Up next; Back returns to where playback began. */
   void leaveForFullQueue(JSONObject queue) {
     if (host.player != null) host.playbackReports.reportPlayback("stopped");
     host.advancing = true;
@@ -273,6 +273,7 @@ final class NativeQueuePlayback {
     String id = queue.optString("id");
     host.knownQueues.put(id, queue);
     host.isWatchedShown = false;
+    host.fullQueueScreen.wholeQueueSetId = "";
     host.fullQueueFocus = host.playingEntry == null ? "" : host.playingEntry.key();
     Screen previous = host.history.peek();
     if (previous != null && previous.kind().equals("fullqueue") && previous.path().equals(id))

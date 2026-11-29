@@ -215,15 +215,27 @@ def full_queues():
             _entry(None,'Movies','lineup','provider',[_film(0,307,lineup=0,next_=True,owned=False),_film(1,308,lineup=1,owned=False),_film(2,309,lineup=2,owned=False)])]},
     }
 queue_marks={}
+# POST /_shuffled_lineup: Ada's episode queue draws a random-order lineup that moves between shows.
+shuffled=set();SHUFFLED_LINEUP={'103':0,'102':1,'2204':2,'2100':3,'2010':4}
+# POST /_long_next_title: the next item of Ada's episode queue has a title too long for Continue.
+long_next=set();LONG_TITLE='The signal that kept returning across the long dark between the outer stations'
 native_starts=[]
 history_requests=[]
 def full_queue(set_id):
     full=full_queues().get(set_id)
     if not full:return None
+    if set_id in shuffled:full.update(isLineupShuffled=True)
     for entry in full['entries']:
         for item in entry['items']:
+            if set_id in shuffled:item.update(lineupIndex=SHUFFLED_LINEUP.get(item['ratingKey']),isNext=item['ratingKey']=='103')
+            if set_id in long_next and item.get('isNext'):item.update(title=LONG_TITLE)
             mark=queue_marks.get((set_id,item['ratingKey']))
             if mark is not None:item.update(state='watched' if mark else 'unwatched',offsetMs=0)
+            # The engine leaves a watched item out of the lineup, so a mark takes it out here too.
+            if mark:item.update(lineupIndex=None,isNext=False)
+    # The lineup's count and end follow the items still in it.
+    items=[i for e in full['entries'] for i in e['items'] if i['lineupIndex'] is not None]
+    full['lineup']={'count':len(items),'endPosition':max((i['position'] for i in items),default=None)}
     return full
 def history(days):
     now=int(time.time()*1000);hour=3600000
@@ -281,7 +293,9 @@ class Handler(BaseHTTPRequestHandler):
             plex_tracks=path.split('/')[-1];stream_choice=dict(STREAM_CHOICES[plex_tracks]);video_fixture='tracks.mkv';stream_saves.clear();self.respond('ok');return
         if path=='/_online': conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;self.respond('ok');return
         if path=='/_no_extras':hide_extras=True;self.respond('ok');return
-        if path=='/_native_reset':native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);self.respond('ok');return
+        if path=='/_shuffled_lineup':shuffled.add('ada-watch');self.respond('ok');return
+        if path=='/_long_next_title':long_next.add('ada-watch');self.respond('ok');return
+        if path=='/_native_reset':shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);self.respond('ok');return
         if path=='/_unlock_reset':unlocks.clear();unlock_state.update(wrong=0,until=0.0);self.respond('ok');return
         if path=='/_native_offline':native_offline=True;self.respond('ok');return
         if path=='/_cloud_offline': cloud_offline=True;self.respond('ok');return

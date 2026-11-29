@@ -85,8 +85,8 @@ final class PlayerScreen {
       JSONObject playingQueue = host.nativeQueue;
       host.ui.action(
           actions,
-          "Full queue",
-          R.drawable.lucide_list_ordered,
+          "Up next",
+          R.drawable.lucide_list_start,
           () -> host.nativeQueuePlayback.leaveForFullQueue(playingQueue),
           false);
     }

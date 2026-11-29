@@ -205,7 +205,7 @@ final class QueueDetail {
     int count = lineup == null ? 0 : lineup.optInt("count");
     String line = count(count, "item");
     if (lineupMs > 0) line += " · about " + duration(lineupMs);
-    line += ". When they end, QueuePilot picks the next window.";
+    line += ". If the sitting goes on after them, QueuePilot picks what plays next.";
     if (full.optBoolean("isLineupShuffled"))
       line += " This queue plays in random order, so another sitting can draw different items.";
     return line;

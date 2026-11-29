@@ -51,6 +51,16 @@ def measure(prefix,value,expected):
     s.adb('shell','input','text',value);key(66)
     wait(lambda:any(t.startswith('Auto · ') for t in texts()) and 'Display size' in texts(),'the Display size panel again')
     wait_text(expected)
+def cancel_panel():
+    """Closes the panel with the remote: Down to Cancel, below the sizes, then OK. At 100% the
+    list keeps the selected size in view and Cancel is scrolled out of it, so a tap at Cancel's
+    reported place can miss; the remote scrolls Cancel into view as it takes focus."""
+    for _ in range(25):
+        focused=next((n for n in nodes() if n.get('focused')=='true'),None)
+        if focused is not None and (focused.get('text') or focused.get('content-desc'))=='Cancel':break
+        key(20)
+    else:raise AssertionError('Could not focus Cancel in the Display size panel')
+    key(23);wait(lambda:'Make everything smaller' not in texts(),'the Display size panel to close')
 def choose(label,expected_setting):
     open_panel();s.click(label);wait_text(expected_setting)
 def ring_at(node):
@@ -84,7 +94,7 @@ columns={}
 for mode,setting in (('auto','Display size · Auto · 65%'),('100','Display size · 100%')):
     if mode=='100':choose('100%',setting)
     assert size_label()==setting,(size_label(),setting)
-    open_panel();time.sleep(.6);s.shot(f'restyle-{mode}-settings-display-size');s.click('Cancel')
+    open_panel();time.sleep(.6);s.shot(f'restyle-{mode}-settings-display-size');cancel_panel()
     s.click('Home');s.contains('What are we watching?');key(22);time.sleep(1);s.shot(f'restyle-{mode}-home')
     s.click('Watching');wait_text('Your watching queues')
     if 'Clear' in texts():s.click('Clear')
@@ -96,12 +106,12 @@ for mode,setting in (('auto','Display size · Auto · 65%'),('100','Display size
     if focused is not None and focused.get('content-desc') not in RAIL and not focused.get('content-desc','').startswith('Switch profile'):
         is_ring,pixel=ring_at(focused);assert is_ring,(f'The focus ring is not the theme lime at {mode}',pixel,focused.get('content-desc'))
     s.shot(f'restyle-{mode}-queue-cards')
-    s.click('Full queue. Movies & Shows. Ada');wait_text('Orbit Nine · Season 1');time.sleep(.8)
+    s.click('Up next. Movies & Shows. Ada');wait_text('Show whole queue · 10 items');time.sleep(.8)
     s.shot(f'restyle-{mode}-full-queue')
-    s.click('7. Harbor Lights, S2 · E3 · The return. Not watched');s.click('Play only this item')
+    s.click('4. Harbor Lights, S2 · E3 · The return. Not watched');s.click('Play only this item')
     time.sleep(3);key(127);wait_text('S2 · E3 · The return');time.sleep(.8)
     s.shot(f'restyle-{mode}-player')
-    s.back();wait(lambda:'Hide 3 watched items' in texts() or 'Show 3 watched items' in texts(),'the full queue again')
+    s.back();wait_text('Show whole queue · 10 items')
     s.click('Home');s.contains('What are we watching?')
     columns[mode]=films_columns();s.shot(f'restyle-{mode}-films');s.click('Home')
 assert columns['auto']>columns['100'],('Auto at 65% must show more columns than 100%',columns)

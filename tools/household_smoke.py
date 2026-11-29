@@ -94,14 +94,14 @@ media=[r for r in requests_after(mark) if r['path'] in ('/library/metadata/102',
 assert media and all(r['profile']=='morgan' for r in media),media
 s.back();wait_text('Your watching queues')
 
-# The full queue of the unlocked queue opens while the app stays in the foreground.
-s.click('Full queue. Movies. Ada, Grace');wait_text('North of Tomorrow');s.shot('fullqueue-unlocked')
+# The queue page of the unlocked queue opens while the app stays in the foreground.
+s.click('Up next. Movies. Ada, Grace');wait_text('North of Tomorrow');s.shot('fullqueue-unlocked')
 s.back();wait_text('Your watching queues')
 
 # 5. The unlock ends when the app leaves the foreground: the PIN is asked again.
 s.adb('shell','input','keyevent','3');time.sleep(1.5);s.launch()
 s.click('Watching');wait_text('Your watching queues')
-s.click('Full queue. Movies. Ada, Grace');wait_text('Enter the TV PIN')
+s.click('Up next. Movies. Ada, Grace');wait_text('Enter the TV PIN')
 s.click('Cancel');wait_text('This queue is locked on the TV. Enter the TV PIN to open it.')
 s.shot('fullqueue-locked')
 s.back();wait_text('Your watching queues')

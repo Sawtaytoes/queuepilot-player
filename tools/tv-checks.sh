@@ -11,6 +11,13 @@ fixtures=${FIXTURE_ROOT:?Run this through queuepilot-test run}
 # restore did that.
 echo "Disabled packages before this run: $(adb -s emulator-5554 shell pm list packages -d | tr -d '\r' | tr '\n' ' ')"
 adb -s emulator-5554 shell pm disable-user --user 0 com.google.android.tvrecommendations
+# The emulator's clock falls behind across snapshot loads, and the fixture server dates its
+# invented history with this container's clock. When the two fall on different days, History
+# names the wrong day. Set the emulator to this container's time for this run (the shell holds
+# SET_TIME on this image); the run's snapshot restore returns the owner's session afterward.
+echo "Emulator clock before this run: $(adb -s emulator-5554 shell date -u | tr -d '\r'); container: $(date -u)"
+adb -s emulator-5554 shell cmd alarm set-time "$(date +%s%3N)"
+echo "Emulator clock now: $(adb -s emulator-5554 shell date -u | tr -d '\r')"
 # The launcher still shows its promotions with that package disabled, and this emulator image
 # lets neither the shell nor adbd as root disable the launcher's dialog activity
 # (docs/testing.md). smoke.screen() answers the launcher instead.

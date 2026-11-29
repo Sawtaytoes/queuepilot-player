@@ -13,8 +13,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * The items of a full queue: list rows and grid tiles with their watched, in-progress, and
- * next badges.
+ * The items of a queue page, Up next or the whole queue: list rows and grid tiles with their
+ * watched, in-progress, and next badges.
  */
 @androidx.media3.common.util.UnstableApi
 final class FullQueueItems {
@@ -42,16 +42,8 @@ final class FullQueueItems {
     JSONObject lineup = full.optJSONObject("lineup");
     int endPosition =
         lineup == null || lineup.isNull("endPosition") ? -1 : lineup.optInt("endPosition", -1);
-    long lineupMs = 0;
-    for (int e = 0; entries != null && e < entries.length(); e++) {
-      JSONArray items = entries.optJSONObject(e).optJSONArray("items");
-      for (int i = 0; items != null && i < items.length(); i++) {
-        JSONObject item = items.optJSONObject(i);
-        if (item.isNull("lineupIndex") || item.optString("state").equals("watched")) continue;
-        long duration = Math.max(0, item.optLong("durationMs", 0));
-        lineupMs += Math.max(0, duration - Math.max(0, item.optLong("offsetMs", 0)));
-      }
-    }
+    // The same estimate as Up next: every lineup item, each from where its playback starts.
+    long lineupMs = UpNext.remainingMs(UpNext.of(full));
     int columns = host.columns(5), width = host.itemWidth(columns);
     boolean isDividerPlaced = endPosition < 0;
     View focus = null, nextView = null;
@@ -99,7 +91,8 @@ final class FullQueueItems {
           row = null;
         }
         Runnable open = () -> host.itemPanel.queueItemPanel(full, entry, item, queue);
-        View view = isGrid ? queueTile(item, width, open) : queueRow(item, open);
+        int number = item.optInt("position") + 1;
+        View view = isGrid ? queueTile(item, number, width, open) : queueRow(item, number, open);
         if (isGrid) {
           if (row == null || inRow == columns) {
             if (row == null && drawn == 0 && !hasHeading) host.ui.gap(area, 22);
@@ -141,6 +134,61 @@ final class FullQueueItems {
     return focus != null ? focus : nextView;
   }
 
+  /**
+   * Draws Up next: tonight's lineup in play order, numbered in that order, with no entry headings
+   * because a shuffled lineup moves between entries. Returns the view to focus: the item chosen
+   * last, or the next item, or the first one.
+   */
+  View drawUpNext(JSONObject full, JSONObject queue, List<UpNext.Pick> picks, LinearLayout area) {
+    area.removeAllViews();
+    boolean isGrid = "grid".equals(full.optString("layout"));
+    host.ui.gap(area, 22);
+    LinearLayout heading = host.ui.row();
+    heading.setGravity(Gravity.BOTTOM);
+    TextView name = host.ui.title("Up next", 20);
+    name.setTag("up-next-heading");
+    heading.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+    heading.addView(
+        host.ui.text(UpNext.note(picks, full.optBoolean("isLineupShuffled")), 13, TvUi.MUTED));
+    area.addView(heading);
+    host.ui.gap(area, 12);
+    if (picks.isEmpty()) {
+      area.addView(host.ui.text(UpNext.emptyNote(full), 17, TvUi.MUTED));
+      return null;
+    }
+    int columns = host.columns(5), width = host.itemWidth(columns);
+    View focus = null, nextView = null, first = null;
+    LinearLayout row = null;
+    int inRow = 0, number = 0;
+    for (UpNext.Pick pick : picks) {
+      JSONObject item = pick.item();
+      Runnable open = () -> host.itemPanel.queueItemPanel(full, pick.entry(), item, queue);
+      number++;
+      View view = isGrid ? queueTile(item, number, width, open) : queueRow(item, number, open);
+      if (isGrid) {
+        if (row == null || inRow == columns) {
+          row = host.ui.row();
+          row.setTag("queue-grid-row");
+          area.addView(row);
+          host.ui.gap(area, 18);
+          inRow = 0;
+        }
+        row.addView(view);
+        inRow++;
+      } else {
+        area.addView(view, new LinearLayout.LayoutParams(-1, -2));
+        host.ui.gap(area, 8);
+      }
+      if (first == null) first = view;
+      if (item.optBoolean("isNext")) nextView = view;
+      if (focus == null
+          && !host.fullQueueFocus.isEmpty()
+          && host.fullQueueFocus.equals(QueueDetail.text(item, "ratingKey"))) focus = view;
+    }
+    area.addView(host.fullQueueScreen.lineupDivider(full, UpNext.remainingMs(picks)));
+    return focus != null ? focus : nextView != null ? nextView : first;
+  }
+
   /** The item's own picture from its server; items on another server keep the plain tile. */
   private void loadQueueArt(ImageView view, JSONObject item, int width) {
     if (host.profile == null) return;
@@ -153,9 +201,9 @@ final class FullQueueItems {
     if (!thumb.isEmpty()) host.loadArt(view, thumb, width);
   }
 
-  private static String itemDescription(JSONObject item) {
+  private static String itemDescription(JSONObject item, int number) {
     String section = QueueDetail.section(item);
-    return (item.optInt("position") + 1)
+    return number
         + ". "
         + QueueDetail.spoken(item)
         + ". "
@@ -197,15 +245,15 @@ final class FullQueueItems {
   }
 
   /** 1A: one row per item, with a small square-cornered picture. */
-  private View queueRow(JSONObject item, Runnable open) {
+  private View queueRow(JSONObject item, int number, Runnable open) {
     boolean isWatched = item.optString("state").equals("watched");
     boolean isNext = item.optBoolean("isNext");
     LinearLayout row = host.ui.row();
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.setPadding(host.dp(12), host.dp(10), host.dp(16), host.dp(10));
-    TextView number = host.ui.text(String.valueOf(item.optInt("position") + 1), 14, TvUi.MUTED);
-    number.setGravity(Gravity.CENTER);
-    row.addView(number, new LinearLayout.LayoutParams(host.dp(40), -2));
+    TextView numberText = host.ui.text(String.valueOf(number), 14, TvUi.MUTED);
+    numberText.setGravity(Gravity.CENTER);
+    row.addView(numberText, new LinearLayout.LayoutParams(host.dp(40), -2));
     ImageView image = new ImageView(host);
     image.setScaleType(ImageView.ScaleType.CENTER_CROP);
     image.setBackgroundColor(TvTheme.SURFACE_SUNKEN);
@@ -239,13 +287,13 @@ final class FullQueueItems {
       labels.setAlpha(.6f);
     }
     host.ui.focusable(row, open, isNext ? TvTheme.ACCENT_SURFACE : TvUi.PANEL);
-    row.setContentDescription(itemDescription(item));
+    row.setContentDescription(itemDescription(item, number));
     row.setTag("queue-item");
     return row;
   }
 
   /** 1B: a picture card per item; watched cards stay in place, dimmed. */
-  private View queueTile(JSONObject item, int width, Runnable open) {
+  private View queueTile(JSONObject item, int number, int width, Runnable open) {
     boolean isWatched = item.optString("state").equals("watched");
     boolean isMovie = !"episode".equals(item.optString("type"));
     LinearLayout card = host.ui.column();
@@ -256,13 +304,13 @@ final class FullQueueItems {
     image.setScaleType(ImageView.ScaleType.CENTER_CROP);
     frame.addView(image, new FrameLayout.LayoutParams(-1, -1));
     loadQueueArt(image, item, 720);
-    TextView number = host.ui.text(String.valueOf(item.optInt("position") + 1), 12, TvUi.WHITE);
-    number.setPadding(host.dp(7), host.dp(4), host.dp(7), host.dp(4));
-    number.setBackground(host.ui.shape(TvTheme.ART_LABEL, 0, 5));
+    TextView numberText = host.ui.text(String.valueOf(number), 12, TvUi.WHITE);
+    numberText.setPadding(host.dp(7), host.dp(4), host.dp(7), host.dp(4));
+    numberText.setBackground(host.ui.shape(TvTheme.ART_LABEL, 0, 5));
     FrameLayout.LayoutParams numberLayout =
         new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
     numberLayout.setMargins(host.dp(8), host.dp(8), 0, 0);
-    frame.addView(number, numberLayout);
+    frame.addView(numberText, numberLayout);
     card.addView(frame, new LinearLayout.LayoutParams(-1, host.dp(isMovie ? width * 3 / 2 : width * 9 / 16)));
     float progress = QueueDetail.progress(item);
     if (progress >= 0) {
@@ -290,7 +338,7 @@ final class FullQueueItems {
       labels.setAlpha(.6f);
     }
     host.ui.focusable(card, open, TvUi.BG, 0);
-    card.setContentDescription(itemDescription(item));
+    card.setContentDescription(itemDescription(item, number));
     card.setTag("queue-item");
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(host.dp(width), -2);
     lp.rightMargin = host.dp(14);

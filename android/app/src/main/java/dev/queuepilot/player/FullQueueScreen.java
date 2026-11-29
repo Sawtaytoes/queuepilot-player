@@ -3,28 +3,33 @@ package dev.queuepilot.player;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Full queue: the whole ordered queue from QueuePilot, as a list or an artwork grid, which the
- * server chooses from the content, with the end of tonight's lineup marked.
+ * The queue page. It opens on Up next: tonight's lineup in play order, the items QueuePilot plays
+ * next. One action shows the whole ordered queue instead, with the end of tonight's lineup marked.
+ * Both use the layout the server chose from the content: a list for episodes, an artwork grid for
+ * movies.
  */
 @androidx.media3.common.util.UnstableApi
 final class FullQueueScreen {
   private final MainActivity host;
 
+  /** The queue whose page shows the whole queue rather than Up next; empty for none. */
+  String wholeQueueSetId = "";
+
   FullQueueScreen(MainActivity host) {
     this.host = host;
   }
 
-  // Full queue: the whole ordered queue from QueuePilot, in the layout the server chose for its
-  // content (a list for episodes, an artwork grid for movies), with tonight's lineup marked.
-
+  /** Opens a queue's page on Up next. */
   void openFullQueue(JSONObject queue) {
     String id = queue.optString("id");
     host.knownQueues.put(id, queue);
     host.isWatchedShown = false;
+    wholeQueueSetId = "";
     host.fullQueueFocus = "";
     host.navigate(new Screen("fullqueue", id, queue.optString("title", "Movies & Shows"), null));
   }
@@ -68,9 +73,10 @@ final class FullQueueScreen {
     JSONObject queue = queueFor(setId, title);
     String audience = queue.has("people") ? host.queueCards.queueAudience(queue) : "";
     host.heading(audience.isEmpty() ? "Queue" : "Queue · " + audience, title);
-    host.status.setText("Loading the whole queue…");
+    host.status.setText("Loading the queue…");
     LinearLayout actions = host.ui.row();
-    host.content.addView(actions);
+    // As wide as its controls, so a weighted Continue shrinks only when they would not fit.
+    host.content.addView(actions, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout notes = host.ui.column();
     host.content.addView(notes);
     LinearLayout area = host.ui.column();
@@ -110,7 +116,7 @@ final class FullQueueScreen {
                     host.focusFirst(actions.getChildAt(0));
                     return;
                   }
-                  host.status.setText("The full queue couldn't load. " + error.getMessage());
+                  host.status.setText("The queue couldn't load. " + error.getMessage());
                   host.ui.action(
                       actions, "Try again", R.drawable.lucide_rotate_cw, () -> host.render(host.current), true);
                   host.focusFirst(actions.getChildAt(0));
@@ -125,8 +131,112 @@ final class FullQueueScreen {
       LinearLayout actions,
       LinearLayout notes,
       LinearLayout area) {
+    drawFullQueue(full, queue, actions, notes, area, false);
+  }
+
+  /** Draws the page; after a switch between Up next and the whole queue, the switch keeps focus. */
+  private void drawFullQueue(
+      JSONObject full,
+      JSONObject queue,
+      LinearLayout actions,
+      LinearLayout notes,
+      LinearLayout area,
+      boolean isSwitched) {
     QueueDetail.Summary summary = QueueDetail.summarize(full);
+    String setId = queue.optString("id");
+    List<UpNext.Pick> upNext = UpNext.of(full);
+    // A Rules queue has only its lineup, so it has nothing to switch to.
+    boolean hasWhole = UpNext.hasWholeQueue(full);
+    boolean isWhole = hasWhole && wholeQueueSetId.equals(setId);
+    notes.removeAllViews();
+    TextView switcher = isSwitched ? (TextView) actions.findViewWithTag("whole-queue-switch") : null;
+    View play;
+    if (switcher != null) {
+      // A switch keeps Continue and the switch itself in place, so the pointer and the focus stay
+      // on it; only the controls after it change.
+      while (actions.getChildCount() > 2) actions.removeViewAt(2);
+      play = actions.getChildAt(0);
+    } else {
+      actions.removeAllViews();
+      play = playButton(full, queue);
+      // Continue gives up width first: its title ends in an ellipsis, and the switch and the
+      // watched fold after it keep their whole labels at any Display size.
+      actions.addView(play, new LinearLayout.LayoutParams(-2, -2, 1f));
+      if (hasWhole) {
+        switcher =
+            host.ui.button(
+                "",
+                R.drawable.lucide_list_ordered,
+                () -> {
+                  wholeQueueSetId = wholeQueueSetId.equals(setId) ? "" : setId;
+                  drawFullQueue(full, queue, actions, notes, area, true);
+                  fadeIn(area);
+                },
+                false);
+        switcher.setTag("whole-queue-switch");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = host.dp(12);
+        actions.addView(switcher, lp);
+      }
+    }
+    if (switcher != null) switchLabel(switcher, isWhole, summary.items());
     host.status.setText(QueueDetail.summaryLine(summary));
+    boolean isGrid = "grid".equals(full.optString("layout"));
+    // Up next keeps the fold's space with an invisible fold, so the row has the same widths in
+    // both views and the switch does not move when it is pressed.
+    if (hasWhole && !isGrid && summary.watched() > 0) {
+      TextView[] fold = new TextView[1];
+      fold[0] =
+          host.ui.button(
+              "",
+              () -> {
+                host.isWatchedShown = !host.isWatchedShown;
+                foldLabel(fold[0], summary.watched());
+                host.fullQueueItems.drawFullQueueItems(full, queue, area);
+                fadeIn(area);
+              },
+              false);
+      foldLabel(fold[0], summary.watched());
+      if (!isWhole) {
+        fold[0].setVisibility(View.INVISIBLE);
+        fold[0].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+      }
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+      lp.leftMargin = host.dp(12);
+      actions.addView(fold[0], lp);
+    }
+    host.ui.gap(notes, 16);
+    LinearLayout chips = host.ui.row();
+    chip(chips, "Watched · " + summary.watched(), R.drawable.lucide_circle_check);
+    chip(chips, "Tonight · " + summary.lineup(), R.drawable.lucide_play);
+    chip(
+        chips,
+        "Later · " + Math.max(0, summary.items() - summary.watched() - summary.lineup()),
+        R.drawable.lucide_clock);
+    notes.addView(chips);
+    if (!full.optBoolean("isWholeQueue", true))
+      note(notes, "A Rules queue has no stored order, so this is its current lineup.");
+    String startReason = QueueDetail.startUnavailable(full);
+    if (startReason != null) note(notes, startReason);
+    if (isWhole && full.optBoolean("isTruncated"))
+      note(notes, "Showing the first " + summary.items() + " items of a longer queue.");
+    // The page opens at the viewer's place: the item chosen last, else the next item. Taking
+    // focus from touch also scrolls it into view after a pointer tap.
+    View target =
+        isWhole
+            ? host.fullQueueItems.drawFullQueueItems(full, queue, area)
+            : host.fullQueueItems.drawUpNext(full, queue, upNext, area);
+    // After a switch the switch never left the screen, so it keeps its focus.
+    if (isSwitched && switcher != null) return;
+    View focus = target == null ? play : target;
+    focus.post(
+        () -> {
+          if (focus.isAttachedToWindow()) focus.requestFocusFromTouch();
+        });
+  }
+
+  /** Continue: the queue's next item, or "Play queue" when the server named none. */
+  private TextView playButton(JSONObject full, JSONObject queue) {
     JSONObject next = null;
     JSONArray entries = full.optJSONArray("entries");
     for (int e = 0; next == null && entries != null && e < entries.length(); e++) {
@@ -153,47 +263,31 @@ final class FullQueueScreen {
     play.setContentDescription(
         next == null ? "Play queue" : "Continue. " + QueueDetail.spoken(next));
     play.setTag("full-queue-play");
-    actions.addView(play);
-    boolean isGrid = "grid".equals(full.optString("layout"));
-    if (!isGrid && summary.watched() > 0) {
-      TextView[] fold = new TextView[1];
-      fold[0] =
-          host.ui.button(
-              "",
-              () -> {
-                host.isWatchedShown = !host.isWatchedShown;
-                foldLabel(fold[0], summary.watched());
-                host.fullQueueItems.drawFullQueueItems(full, queue, area);
-              },
-              false);
-      foldLabel(fold[0], summary.watched());
-      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-      lp.leftMargin = host.dp(12);
-      actions.addView(fold[0], lp);
-    }
-    host.ui.gap(notes, 16);
-    LinearLayout chips = host.ui.row();
-    chip(chips, "Watched · " + summary.watched(), R.drawable.lucide_circle_check);
-    chip(chips, "Tonight · " + summary.lineup(), R.drawable.lucide_play);
-    chip(
-        chips,
-        "Later · " + Math.max(0, summary.items() - summary.watched() - summary.lineup()),
-        R.drawable.lucide_clock);
-    notes.addView(chips);
-    if (!full.optBoolean("isWholeQueue", true))
-      note(notes, "A Rules queue has no stored order, so this is its current lineup.");
-    String startReason = QueueDetail.startUnavailable(full);
-    if (startReason != null) note(notes, startReason);
-    if (full.optBoolean("isTruncated"))
-      note(notes, "Showing the first " + summary.items() + " items of a longer queue.");
-    // The page opens at the viewer's place: the item chosen last, else the next item. Taking
-    // focus from touch also scrolls it into view after a pointer tap.
-    View target = host.fullQueueItems.drawFullQueueItems(full, queue, area);
-    View focus = target == null ? play : target;
-    focus.post(
-        () -> {
-          if (focus.isAttachedToWindow()) focus.requestFocusFromTouch();
-        });
+    // A long title ends in an ellipsis; the row shrinks Continue when the controls after it need room.
+    play.setSingleLine(true);
+    play.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    play.setMaxWidth(host.dp(560));
+    return play;
+  }
+
+  /**
+   * Words the switch for the view it leads to. It is as wide as its longer label in both views,
+   * so its edges do not move under the pointer when it is pressed.
+   */
+  private void switchLabel(TextView switcher, boolean isWhole, int items) {
+    String toWhole = "Show whole queue · " + QueueDetail.count(items, "item");
+    String toUpNext = "Show up next only";
+    switcher.setText(isWhole ? toUpNext : toWhole);
+    host.ui.withIcon(switcher, isWhole ? R.drawable.lucide_list_start : R.drawable.lucide_list_ordered);
+    float text = Math.max(switcher.getPaint().measureText(toWhole), switcher.getPaint().measureText(toUpNext));
+    switcher.setMinWidth(
+        (int) Math.ceil(text) + switcher.getCompoundPaddingLeft() + switcher.getCompoundPaddingRight());
+  }
+
+  /** A redrawn list fades in, so the viewer sees that it changed. */
+  private static void fadeIn(View area) {
+    area.setAlpha(0f);
+    area.animate().alpha(1f).setDuration(180).start();
   }
 
   private void foldLabel(TextView fold, int watched) {

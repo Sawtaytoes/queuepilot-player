@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /**
  * Queue cards: each queue with its audience as faces and text, whom it plays as, its lock, and
- * its Full queue action, in the server's order.
+ * its Up next action, in the server's order.
  */
 @androidx.media3.common.util.UnstableApi
 final class QueueCards {
@@ -102,7 +102,7 @@ final class QueueCards {
     return first;
   }
 
-  /** A queue card with its "Full queue" action beneath it, as one column in a row or grid. */
+  /** A queue card with its "Up next" action beneath it, as one column in a row or grid. */
   private View withFullQueue(LinearLayout card, JSONObject queue) {
     LinearLayout column = host.ui.column();
     column.setLayoutParams(card.getLayoutParams());
@@ -116,10 +116,10 @@ final class QueueCards {
 
   TextView fullQueueButton(JSONObject queue) {
     TextView full =
-        host.ui.button("Full queue", R.drawable.lucide_list_ordered, () -> host.fullQueueScreen.openFullQueue(queue), false);
+        host.ui.button("Up next", R.drawable.lucide_list_start, () -> host.fullQueueScreen.openFullQueue(queue), false);
     // Titles repeat, so the spoken name carries the audience as the card does.
     full.setContentDescription(
-        "Full queue. "
+        "Up next. "
             + queue.optString("title", "Movies & Shows")
             + (queue.has("people") ? ". " + queueAudience(queue) : ""));
     return full;

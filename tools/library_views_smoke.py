@@ -99,7 +99,7 @@ for _ in range(10):
     key(19)
 else:raise AssertionError('Up on the rail never reached Home: '+rail_focus())
 key(20);assert rail_focus()=='Watching',('Down from Home is Watching',rail_focus())
-key(23);wait(lambda:any(d.startswith('Full queue.') for d in descs()),'the Watching screen')
+key(23);wait(lambda:any(d.startswith('Up next.') for d in descs()),'the Watching screen')
 s.click('Movies');s.open_library('Films')
 wait(lambda:(lambda n:n is not None and n.get('content-desc','')=='Recently added, Blue Hour')(focused_node()),'focus on the first Recently Added card after leaving by the rail')
 s.click('Series');s.open_library('Series');wait_text('Recently Added')

@@ -35,15 +35,19 @@ card. Back returns to the preceding screen. Libraries use square-cornered artwor
 and configuration dialogs use bounded widths. **Explore the demo** opens a fictional
 catalog for reviewing the same native layout without an account.
 
-Every queue card, the Home resume card, and the player's queue controls have a **Full queue**
-action. It lists the whole ordered queue from the QueuePilot engine, not only tonight's lineup.
-The server chooses the layout from the content: a list for a queue of mostly episodes, an
-artwork grid for a queue of mostly movies. Each item shows whether it is watched, in progress,
-or not watched, and the next item is marked. A line shows where tonight's lineup ends. The
-list opens at the next item with the watched items folded into one row; the grid keeps watched
+Every queue card, the Home resume card, and the player's queue controls have an **Up next**
+action. The queue page opens on **Up next**: the items QueuePilot plays next, in play order. It
+is tonight's lineup from the QueuePilot engine, in the engine's order, which is random for a
+shuffled queue. A show appears only as the episodes the lineup takes from it, never as its
+whole episode list, and watched items and later episodes are left out. **Show whole queue**
+lists the whole ordered queue instead, and **Show up next only** returns. The server chooses
+the layout from the content: a list for a queue of mostly episodes, an artwork grid for a queue
+of mostly movies. Each item shows whether it is watched, in progress, or not watched, and the
+next item is marked. A line shows where tonight's lineup ends. In the whole queue, the list
+opens at the next item with the watched items folded into one row; the grid keeps watched
 cards in place, dimmed, and flows the items of every entry into one wrapping grid: an entry
 gets a heading only when it holds more than one item, and the next item is marked by its own
-badge. Select an item for **Start here, then continue**, **Play only this
+badge. Select an item in either view for **Start here, then continue**, **Play only this
 item**, or **Mark watched** / **Mark unwatched**. Starting at an item never marks the earlier
 items watched. A Rules queue chooses its own order, so it lists its current lineup and offers
 no Start here. An item whose watched state the media server keeps cannot be marked from the
@@ -52,7 +56,7 @@ TV, and its panel says so.
 **History** on the rail shows every queue's watching by queue, then by sitting (a queue's plays
 less than 75 minutes apart), then what was watched in it. It includes plays in other apps only
 when a queue tracks them. A time recorded before exact times were kept reads "about". Select a
-sitting to continue its queue, play one of its items again, or open the full queue. Choose
+sitting to continue its queue, play one of its items again, or open the queue. Choose
 7, 30, 90, or 365 days. A locked queue's history is left out until the TV PIN is entered, and
 the screen says how many queues it left out.
 
@@ -163,7 +167,7 @@ tokens through `QueuePilotTvTheme.kt`. The typeface is Charcuterie's Outfit, bun
 Icons are [Lucide](https://lucide.dev) icons, vendored as Android vector drawables from
 the pinned `lucide-static` release under its ISC license (`tools/lucide/LICENSE`). They mark
 the rail, the player controls, Skip, the Settings rows, the queue card labels, and the title
-actions, the full queue and its item panel, and the history. Each one sits beside a text label
+actions, the queue page and its item panel, and the history. Each one sits beside a text label
 or carries a spoken name.
 
 Credentials and the profile roster are encrypted with Android Keystore. Previously connected
