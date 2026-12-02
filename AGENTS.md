@@ -20,7 +20,7 @@ replace a more specific service route, or remove required visual verification.
 
 Experimental native TV clients. Keep this repository suitable for publication: invented
 fixtures only, no household names, endpoints, credentials, or private watch history.
-Private deployment records belong to queuepilot-project-notes.
+Private deployment records stay in the private project notes, never in this repository.
 
 Read README.md before changing behavior. Preserve the existing QueuePilot engine as the
 authority for queue eligibility, selection, profile binding, and queue history. Do not
