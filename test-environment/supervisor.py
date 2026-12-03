@@ -270,7 +270,7 @@ class Environment:
         self.set_phase('starting', 'Android is booting')
         await self._wait_for_boot(deadline)
         if is_restoring:
-            await self._finish_restore()
+            await qptest.finish_owner_restore(self.console)
         self.set_phase('starting', 'Installing QueuePilot')
         await self.ensure_app()
         await adb('shell', 'am', 'start', '-n', f'{qptest.PACKAGE}/{qptest.ACTIVITY}', timeout=30, check=False)
@@ -456,6 +456,9 @@ class Environment:
             raise web.HTTPConflict(text='Hold the test lock before beginning a test')
         if self.test:
             raise web.HTTPConflict(text='A test is already active')
+        # A new snapshot would overwrite the owner's pending recovery snapshot.
+        if qptest.SESSION_PATH.exists():
+            raise web.HTTPConflict(text='The previous test session still needs to be restored')
         self.test = {'label': label[:120], 'startedAt': now(), 'status': 'starting'}
         # A test that had to start the emulator stops it again when it finishes.
         self.stop_after_test = self.state != 'running'
@@ -534,14 +537,8 @@ class Environment:
         deadline = time.monotonic() + 120
         await self._wait_for_adb(deadline)
         await self._wait_for_boot(deadline)
-        await self._finish_restore()
+        await qptest.finish_owner_restore(self.console)
         await self.ensure_app()
-
-    async def _finish_restore(self):
-        with contextlib.suppress(Exception):
-            await self.console.command(f'avd snapshot delete {qptest.TEST_SNAPSHOT}', timeout=300)
-        with contextlib.suppress(FileNotFoundError):
-            qptest.SESSION_PATH.unlink()
 
     # ----- input --------------------------------------------------------
     async def press(self, key):

@@ -1,0 +1,134 @@
+"""Owner snapshot recovery tests. All emulator, display, and ADB calls are faked."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+import qptest
+
+
+class HTTPConflict(Exception):
+    def __init__(self, *, text):
+        super().__init__(text)
+
+
+# The supervisor imports its HTTP handlers alongside the lifecycle code.
+# Provide the import-time decorator so these tests need only the standard library.
+with patch.dict('sys.modules', {'aiohttp': SimpleNamespace(
+    ClientSession=None, ClientTimeout=None, WSMsgType=None,
+    web=SimpleNamespace(middleware=lambda handler: handler, HTTPConflict=HTTPConflict),
+)}):
+    import supervisor
+
+
+LOAD = f'avd snapshot load {qptest.TEST_SNAPSHOT}'
+DELETE = f'avd snapshot delete {qptest.TEST_SNAPSHOT}'
+SET_TIME = ('adb', '-s', qptest.SERIAL, 'shell', 'cmd', 'alarm', 'set-time', '1700000000123')
+
+
+class OwnerRestoreTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.session = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'test-session.json'
+        self.enterContext(patch.object(qptest, 'STATE', self.session.parent))
+        self.enterContext(patch.object(qptest, 'SESSION_PATH', self.session))
+        self.enterContext(patch.object(qptest.time, 'time_ns', return_value=1_700_000_000_123_456_789))
+        self.enterContext(patch.object(qptest, 'prepare_directories'))
+        self.enterContext(patch.object(qptest, 'run', side_effect=self.command))
+        self.enterContext(patch.object(supervisor, 'adb', new=AsyncMock()))
+        self.enterContext(patch.object(supervisor, 'Path', return_value=SimpleNamespace(exists=lambda: True)))
+        self.enterContext(patch.object(supervisor.asyncio, 'open_connection', return_value=(None, Mock())))
+        self.lock_is_held = self.enterContext(patch.object(supervisor, 'lock_is_held', return_value=False))
+        self.env = supervisor.Environment()
+        self.env.started_at = supervisor.now()
+        self.env.set_phase = Mock()
+        self.env.console.command = AsyncMock(side_effect=self.console_command)
+        self.env._ensure_avd = AsyncMock()
+        self.env._spawn = AsyncMock()
+        self.env._wait_for_adb = AsyncMock(side_effect=lambda deadline: self.steps.append('ADB ready'))
+        self.env._wait_for_boot = AsyncMock(side_effect=lambda deadline: self.steps.append('Android ready'))
+        self.env.ensure_app = AsyncMock(side_effect=lambda: self.steps.append('ensure app'))
+        self.steps = []
+        self.snapshot_exists = True
+        self.clock_error = None
+        qptest.write_json(self.session, {'label': 'owner', 'snapshot': qptest.TEST_SNAPSHOT})
+
+    async def command(self, *arguments, **options):
+        if arguments == ('adb', 'start-server'):
+            return ''
+        self.assertEqual(arguments, SET_TIME)
+        self.assertTrue(options['check'])
+        self.assertTrue(self.session.is_file())
+        self.assertTrue(self.snapshot_exists)
+        self.steps.append('set-time')
+        if self.clock_error:
+            raise self.clock_error
+        return ''
+
+    async def console_command(self, line, **options):
+        self.steps.append(line)
+        if line == DELETE:
+            self.assertTrue(self.session.is_file())
+            self.snapshot_exists = False
+
+    def assert_session_preserved(self):
+        self.assertTrue(self.snapshot_exists)
+        self.assertEqual(qptest.read_json(self.session), {'label': 'owner', 'snapshot': qptest.TEST_SNAPSHOT})
+
+    async def test_in_place_restore_syncs_before_deleting_markers(self):
+        await self.env._restore_in_place()
+        self.assertEqual(self.steps, [LOAD, 'ADB ready', 'Android ready', 'set-time', DELETE, 'ensure app'])
+        self.assertFalse(self.snapshot_exists)
+        self.assertFalse(self.session.exists())
+
+    async def test_boot_restore_syncs_before_deleting_markers(self):
+        await self.env._start()
+        self.assertEqual(self.env._spawn.await_args.args[1][-3:],
+                         ['-snapshot', qptest.TEST_SNAPSHOT, '-no-snapshot-save'])
+        self.assertEqual(self.steps, ['ADB ready', 'Android ready', 'set-time', DELETE, 'ensure app'])
+        self.assertFalse(self.snapshot_exists)
+        self.assertFalse(self.session.exists())
+
+    async def test_cold_boot_does_not_sync_or_delete(self):
+        self.session.unlink()
+        await self.env._start()
+        self.assertEqual(self.env._spawn.await_args.args[1][-1], '-no-snapshot')
+        self.assertEqual(self.steps, ['ADB ready', 'Android ready', 'ensure app'])
+
+    async def test_failed_in_place_load_preserves_markers(self):
+        self.env.console.command.side_effect = RuntimeError('snapshot load failed')
+        with self.assertRaisesRegex(RuntimeError, 'snapshot load failed'):
+            await self.env._restore_in_place()
+        self.env.console.command.assert_awaited_once_with(LOAD, timeout=900)
+        self.assertEqual(self.steps, [])
+        self.assert_session_preserved()
+
+    async def test_failed_boot_readiness_preserves_markers(self):
+        self.env._wait_for_boot.side_effect = RuntimeError('Android did not finish booting')
+        with self.assertRaisesRegex(RuntimeError, 'Android did not finish booting'):
+            await self.env._start(is_restoring=True)
+        self.assertEqual(self.steps, ['ADB ready'])
+        self.assert_session_preserved()
+
+    async def test_clock_failure_preserves_markers_on_both_paths(self):
+        self.clock_error = RuntimeError('alarm set-time failed')
+        for restore in (self.env._restore_in_place, self.env._start):
+            with self.subTest(restore=restore.__name__):
+                self.steps.clear()
+                with self.assertRaisesRegex(RuntimeError, 'alarm set-time failed'):
+                    await restore()
+                self.assertEqual(self.steps[-3:], ['ADB ready', 'Android ready', 'set-time'])
+                self.assert_session_preserved()
+
+    async def test_later_test_cannot_overwrite_pending_recovery(self):
+        self.lock_is_held.return_value = True
+        with self.assertRaisesRegex(HTTPConflict, 'still needs to be restored'):
+            await self.env.begin_test('next test')
+        self.assertEqual(self.steps, [])
+        self.assertIsNone(self.env.test)
+        self.assert_session_preserved()
+
+
+if __name__ == '__main__':
+    unittest.main()

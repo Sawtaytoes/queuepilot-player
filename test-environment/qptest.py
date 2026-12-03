@@ -6,6 +6,7 @@ and the supervisor's internal API is a Unix socket.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -110,6 +111,16 @@ async def run(*command, timeout=120, check=True, env=None):
 
 async def adb(*arguments, timeout=120, check=True):
     return await run('adb', '-s', SERIAL, *arguments, timeout=timeout, check=check)
+
+
+async def finish_owner_restore(console):
+    """Synchronize the restored guest clock before clearing its recovery markers."""
+    now_ms = time.time_ns() // 1_000_000
+    await adb('shell', 'cmd', 'alarm', 'set-time', str(now_ms), timeout=30)
+    with contextlib.suppress(Exception):
+        await console.command(f'avd snapshot delete {TEST_SNAPSHOT}', timeout=300)
+    with contextlib.suppress(FileNotFoundError):
+        SESSION_PATH.unlink()
 
 
 async def installed_apk_sha256():
