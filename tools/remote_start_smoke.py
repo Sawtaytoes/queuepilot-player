@@ -92,27 +92,24 @@ def ready_log():
 def cancelled():
     log=app_log()
     return 'Pending queue start cancelled' in log
-def app_records():
-    """The app's activity records in `dumpsys activity`, one text block each."""
-    return s.activity_records(s.adb('shell','dumpsys','activity','-a','activities').decode(errors='replace'))
-def is_stopped():
-    records=app_records()
-    return bool(records) and all(s.record_state(block)=='STOPPED' for block in records)
 def behind_home():
     front=s.adb('shell','dumpsys','activity','activities').decode(errors='replace')
     resumed=[line.strip() for line in front.splitlines() if 'mResumedActivity' in line or 'topResumedActivity' in line]
     assert resumed and not any(s.PACKAGE+'/' in line for line in resumed),('The app stays behind Home',resumed)
     # Home resumes the launcher before Android stops the app; until onStop runs, a player that
     # becomes ready still plays, and onStop then pauses it. Wait for the stop.
-    for _ in range(40):
-        if is_stopped():return
-        time.sleep(.5)
-    raise AssertionError(('The app is stopped behind Home',[block[:1500] for block in app_records()]))
+    s.wait_stopped()
+PLAYBACK_SETTING="When a file can't play directly · "
+changed_setting=[]  # the setting's value before this check changed it, until it is set back
 def setting(label):
-    """Settings > Playback > When a file can't play directly, as conversion_smoke.py sets it."""
+    """Settings > Playback > When a file can't play directly, as conversion_smoke.py sets it.
+    The first change records the value it replaces, so restore() can set it back."""
     s.click('Settings');s.click('Playback')
-    s.click(next(n.get('content-desc') for n in s.screen().iter('node') if n.get('content-desc','').startswith("When a file can't play directly · ")))
-    s.click(label);s.contains("When a file can't play directly · "+label);s.back();s.back()
+    current=next(n.get('content-desc') for n in s.screen().iter('node') if n.get('content-desc','').startswith(PLAYBACK_SETTING))
+    if not changed_setting:changed_setting.append(current[len(PLAYBACK_SETTING):])
+    s.click(current)
+    s.click(label);s.contains(PLAYBACK_SETTING+label);s.back();s.back()
+    if label==changed_setting[0]:changed_setting.clear()
 def to_home():
     """Back to the app's Home from a player or a panel."""
     for _ in range(4):
@@ -129,9 +126,14 @@ def records():
     return [re.search(r'ActivityRecord\{(\w+)',line).group(1) for line in dump.splitlines() if 'ActivityRecord{' in line and s.PACKAGE+'/' in line and 'Hist' in line]
 
 def restore():
-    """A step that fails still leaves the fixture at full speed and online for the next check."""
+    """A step that fails still leaves the fixture at full speed and online for the next check, and
+    the playback setting as it found it (conversion_smoke.py requires Ask)."""
     try:s.post('_online');s.post('_native_reset')
     except Exception as error:print('Fixture restore failed:',error,flush=True)
+    if not changed_setting:return
+    print('Restoring the playback setting to',changed_setting[0],flush=True)
+    try:s.adb('shell','am','force-stop',s.PACKAGE);s.launch();to_home();setting(changed_setting[0])
+    except Exception as error:print('Setting restore failed; conversion_smoke.py will find it changed:',error,flush=True)
 atexit.register(restore)
 
 s.post('_online');s.post('_native_reset')
@@ -196,7 +198,7 @@ pause();playing('the locked remote start')
 
 # 4b. Leaving the app while the TV PIN is asked cancels the start: the panel is gone when the
 # person returns, and the answer to a PIN sent just before leaving neither unlocks nor starts.
-s.adb('shell','input','keyevent','3');time.sleep(1)  # the unlock lasts only while the app is in front
+s.adb('shell','input','keyevent','3');s.wait_stopped()  # the unlock lasts only while the app is in front
 count=len(sessions());unlocks=len([c for c in get('/_native_calls') if c['path']=='/api/native/unlock'])
 remote_start('movies-family')
 wait(lambda:'Enter the TV PIN' in texts() or None,'the TV PIN again')
@@ -379,6 +381,7 @@ assert not [e for e in get('/_native_events')[heard:] if e['state']=='playing'],
 assert not [r for r in get('/_requests')[before:] if r['path']=='/:/timeline'],'A queue item never reports straight to Plex'
 behind_home()
 s.post('_online')
-s.launch();to_home();setting('Ask')
+s.launch();to_home()
+if changed_setting:setting(changed_setting[0])
 s.post('_native_reset')
 print('PASS: remote start',flush=True)

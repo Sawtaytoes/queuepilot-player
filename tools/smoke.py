@@ -246,6 +246,15 @@ def wait_backgrounded(seconds=15):
         if lines and not is_in_front(lines):return
         time.sleep(.5)
     raise AssertionError('The app did not leave the screen after Home',lines)
+def wait_stopped(seconds=20):
+    """Android has stopped every activity of the app after Home, so its onStop ran (which ends the
+    TV unlock). On a busy emulator that can take longer than the launcher takes to appear."""
+    blocks=[]
+    for _ in range(seconds*2):
+        blocks=activity_records(adb('shell','dumpsys','activity','-a','activities').decode(errors='replace'))
+        if blocks and all(record_state(block)=='STOPPED' for block in blocks):return
+        time.sleep(.5)
+    raise AssertionError('Android did not stop the app after Home',[block[:1500] for block in blocks])
 def main():
     hardware=adb('shell','getprop','ro.hardware').decode().strip()
     assert hardware in ('ranchu','goldfish'),'This test must never target a physical TV'

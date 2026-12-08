@@ -4,6 +4,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 import json, os, threading, time
+import fixture_connections
 ROOT = Path(os.environ.get('FIXTURE_ROOT','/fixtures'))
 requests = []
 offline = False
@@ -250,7 +251,7 @@ def grants(set_id):
 
 users = [{'id':1,'uuid':'ada','title':'Ada','protected':False,'admin':True,'thumb':'/avatars/ada.jpg'}, {'id':2,'uuid':'grace','title':'Grace','protected':False,'thumb':'/avatars/grace.jpg'}, {'id':3,'uuid':'morgan','title':'Morgan','protected':True,'thumb':'/avatars/nadia.jpg'}]
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(fixture_connections.Connections, BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def respond(self, data, mime='application/xml', code=200):
         if isinstance(data,str): data=data.encode()
@@ -258,6 +259,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         global offline, cloud_offline, next_pin, expire_next, native_offline, video_fixture, markers, plex_tracks, stream_choice, conversion_refused, hide_extras, video_bps
         path=urlparse(self.path).path
+        # Read first, so a kept connection's next request never starts inside this one's body.
+        body=self.rfile.read(int(self.headers.get('Content-Length','0'))).decode()
         if path=='/_offline': offline=True; self.respond('ok');return
         if path=='/_ass': video_fixture='styled.mkv';self.respond('ok');return
         if path.startswith('/_video_kbps/'): video_bps=int(path.rsplit('/',1)[1])*1000;self.respond('ok');return
@@ -275,11 +278,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/_conversion_refused': conversion_refused=True;self.respond('ok');return
         if path.startswith('/_plex_tracks/'):
             plex_tracks=path.split('/')[-1];stream_choice=dict(STREAM_CHOICES[plex_tracks]);video_fixture='tracks.mkv';stream_saves.clear();self.respond('ok');return
-        if path=='/_online': decision_gate.set();unlock_gate.set();session_gate.set();held_session['is_next']=False;conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;self.respond('ok');return
+        if path=='/_online': fixture_connections.disarm();decision_gate.set();unlock_gate.set();session_gate.set();held_session['is_next']=False;conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;self.respond('ok');return
         if path=='/_no_extras':hide_extras=True;self.respond('ok');return
         if path=='/_shuffled_lineup':shuffled.add('ada-watch');self.respond('ok');return
         if path=='/_long_next_title':long_next.add('ada-watch');self.respond('ok');return
-        if path=='/_native_reset':shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);session_delay['seconds']=0;remote_route['is_missing']=False;used_tickets.clear();self.respond('ok');return
+        if path=='/_native_reset':fixture_connections.disarm(forget=True);shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);session_delay['seconds']=0;remote_route['is_missing']=False;used_tickets.clear();self.respond('ok');return
+        if path=='/_close_kept_session':fixture_connections.arm();self.respond('ok');return
         if path=='/_no_remote_starts':remote_route['is_missing']=True;self.respond('ok');return
         if path.startswith('/_session_delay/'):session_delay['seconds']=float(path.split('/')[-1]);self.respond('ok');return
         if path=='/_unlock_reset':unlocks.clear();unlock_state.update(wrong=0,until=0.0);self.respond('ok');return
@@ -289,9 +293,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/_claim':
             if pins: pins[max(pins)]['claimed']=True
             self.respond('ok');return
-        body=self.rfile.read(int(self.headers.get('Content-Length','0'))).decode()
         if path.startswith('/api/native/'):
             if native_offline:self.respond(json.dumps({'error':'QueuePilot is unavailable'}),'application/json',503);return
+            if path in ('/api/native/sessions','/api/native/remote-starts') and self.drops_kept(path):return
             value=json.loads(body or '{}')
             # A card's start: the same session, on its own route, with the server's ticket.
             route=path
@@ -404,6 +408,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/_stream_saves':self.respond(json.dumps(stream_saves),'application/json');return
         if path=='/_native_starts':self.respond(json.dumps(native_starts),'application/json');return
         if path=='/_native_calls':self.respond(json.dumps(native_calls),'application/json');return
+        if path=='/_kept_drops':self.respond(json.dumps(fixture_connections.drops()),'application/json');return
         if path=='/_history_requests':self.respond(json.dumps(history_requests),'application/json');return
         if path=='/_queue_adds':self.respond(json.dumps(queue_adds),'application/json');return
         if path=='/_queue_marks':self.respond(json.dumps([{'setId':k[0],'ratingKey':k[1],'isWatched':v} for k,v in queue_marks.items()]),'application/json');return

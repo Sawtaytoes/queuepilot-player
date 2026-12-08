@@ -48,7 +48,8 @@ final class PlexAccount {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-        connection.setFixedLengthStreamingMode(bytes.length);
+        // No streaming mode, so the client can send it again when a recycled connection dropped
+        // it, as NativeQueueApi.request explains.
         try (var out = connection.getOutputStream()) {
           out.write(bytes);
         }

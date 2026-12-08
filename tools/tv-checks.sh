@@ -45,6 +45,8 @@ check household_smoke.py
 check cold_start_smoke.py
 # After cold_start_smoke.py, which leaves the fixture QueuePilot connected.
 check remote_start_smoke.py
+# A queue start that the server's closing kept connection dropped is sent again (the same state).
+check kept_connection_smoke.py
 check restyle_smoke.py
 check library_smoke.py
 check title_smoke.py

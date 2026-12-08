@@ -74,7 +74,11 @@ final class NativeQueueApi {
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
         byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(bytes.length);
+        // No streaming mode, so the platform's HTTP client holds the body itself. A server closes
+        // a kept-alive connection when it has been idle, and a request sent as it closes fails
+        // with "unexpected end of stream". The client sends a request again on another connection
+        // when a recycled connection dropped it, but only a body it holds can be sent again.
+        // tools/kept_connection_smoke.py checks a queue start.
         try (var out = c.getOutputStream()) {
           out.write(bytes);
         }

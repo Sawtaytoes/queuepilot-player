@@ -99,7 +99,7 @@ s.click('Up next. Movies. Ada, Grace');wait_text('North of Tomorrow');s.shot('fu
 s.back();wait_text('Your watching queues')
 
 # 5. The unlock ends when the app leaves the foreground: the PIN is asked again.
-s.adb('shell','input','keyevent','3');time.sleep(1.5);s.launch()
+s.adb('shell','input','keyevent','3');s.wait_stopped();s.launch()
 s.click('Watching');wait_text('Your watching queues')
 s.click('Up next. Movies. Ada, Grace');wait_text('Enter the TV PIN')
 s.click('Cancel');wait_text('This queue is locked on the TV. Enter the TV PIN to open it.')

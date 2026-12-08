@@ -38,6 +38,11 @@ when updating to this version. The build container uses two CPUs, a 6 GiB memory
 at most two Gradle workers. It uses no library media or photographs.
 The fixture server returns Plex-shaped XML, scoped invented tokens, byte-range video
 responses, and a QueuePilot-shaped registry. Its request history deliberately omits tokens.
+It answers as HTTP/1.0, closes each connection after one answer, and says `Connection: close`.
+Without that header, Android's built-in HTTP client pools the connection and can send its next
+request into a socket the fixture already closed; on a busy emulator the app then reported
+`unexpected end of stream`, and `remote_start_smoke.py` failed now and then
+(`tools/fixture_connections.py`, tested by `tools/fixture_connections_test.py`).
 
 Run the emulator checks in QueuePilot Test, from the Docker host that runs it. Build the APKs
 in the checkout first:
@@ -65,7 +70,7 @@ blocks the browser remote. It then installs the checkout's APK, starts
 inspector build and install, then `smoke.py`, `native_smoke.py`, `panels_smoke.py`,
 `markers_smoke.py`, `labels_smoke.py`, `display_smoke.py` (density 240 and 320),
 `rail_smoke.py` (240 and 320), `details_smoke.py`, `queue_history_smoke.py`, `household_smoke.py`,
-`cold_start_smoke.py`, `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
+`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
 APK are restored afterward. If the environment was stopped, the run starts it and stops it again.
 `QUEUEPILOT_TEST_CONTAINER` names the container when it is not the TrueNAS app default.
 
@@ -298,6 +303,17 @@ with Grace's grant, reporting to its own QueuePilot session (the fixture tags ea
 queue) and sending no Plex timeline of its own. `tools/generate-fixtures.mjs` makes both fixtures,
 and `unsupported-audio.mkv` (TrueHD audio, which Media3 opens but the emulator can't decode), which
 `tools/remote_start_smoke.py` uses for Home while a conversion is decided.
+`remote_start_smoke.py` sets When a file can't play directly back to the value it found when it
+exits, also when a step fails, so a failure there does not make `conversion_smoke.py` fail too.
+
+`kept_connection_smoke.py` follows `remote_start_smoke.py`. A server closes a kept-alive connection
+after an idle time, and a request the TV sends as it closes fails. `POST /_close_kept_session`
+makes the fixture keep its connections open, then close the next queue start that arrives on a
+connection that already carried an answer, with no answer (`GET /_kept_drops` lists it). The check
+loads Home, sends a remote start, and expects the start to reach the fixture again on another
+connection, once, with its ticket, and to play with no error on the screen. The platform's client
+sends such a request again only when the app does not stream the request's body, so the app's
+POSTs do not use a streaming mode.
 
 ## Performance probe
 
