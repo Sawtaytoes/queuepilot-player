@@ -134,6 +134,11 @@ public class QueueDetailTest {
     assertEquals("Tuesday, October 20", QueueDetail.day(at(20, 22, 10), now, ZONE));
     assertEquals("today", QueueDetail.lastWatched(at(23, 20, 0), now, ZONE));
     assertEquals("Tuesday, October 20", QueueDetail.lastWatched(at(20, 22, 10), now, ZONE));
+    // Early on January 1, a sitting two days back is in the old year, so its year is named.
+    long newYear = ZonedDateTime.of(2027, 1, 1, 0, 30, 0, 0, ZONE).toInstant().toEpochMilli();
+    long lateDecember = ZonedDateTime.of(2026, 12, 30, 22, 30, 0, 0, ZONE).toInstant().toEpochMilli();
+    assertEquals("Wednesday, December 30, 2026", QueueDetail.lastWatched(lateDecember, newYear, ZONE));
+    assertEquals("Yesterday", QueueDetail.day(lateDecember + 86_400_000L, newYear, ZONE));
     assertEquals(
         "Today · 7:42 PM to 8:44 PM",
         QueueDetail.sittingSpan(at(23, 19, 42), at(23, 20, 44), false, now, ZONE));

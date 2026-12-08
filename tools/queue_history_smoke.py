@@ -7,6 +7,8 @@ connected (native_smoke.py connects it). Every queue, item and sitting is invent
 """
 import smoke as s
 import json,re,time,urllib.request
+from datetime import datetime,timedelta
+from zoneinfo import ZoneInfo
 
 FIXTURE='http://127.0.0.1:9010'
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
@@ -276,15 +278,43 @@ s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')
 set_size(100);s.click('Watching');wait_text('Your watching queues')
 
 # History (2B): queue, then sitting, then what was watched. It is reached from the rail.
+# History names days with the emulator's clock, in the emulator's time zone. The fixture dates its
+# sittings with this container's clock, at each request: they start 3, 27 and 52 hours before it,
+# and the Paper Moons queue was last watched 50 hours before it. tools/tv-checks.sh sets the
+# emulator to this clock, because a snapshot load sets the guest clock back. With the clocks apart,
+# History names other days, such as "last watched yesterday" for that queue.
+skew=int(s.adb('shell','date','+%s').decode().strip())-time.time()
+assert abs(skew)<120,f'The emulator clock is {skew:+.0f} s from the fixture clock, so History names the wrong days. Run the checks with tools/tv-checks.sh, which sets the emulator clock.'
+zone=ZoneInfo(s.adb('shell','getprop','persist.sys.timezone').decode().strip() or 'UTC')
+def day(at,now):
+    """QueueDetail.day: Today, Yesterday, or the weekday and date, with the year when it is not
+    this year (a sitting late in December, seen on January 1 or 2)."""
+    date=datetime.fromtimestamp(at,zone).date();today=datetime.fromtimestamp(now,zone).date()
+    if date==today:return 'Today'
+    if date==today-timedelta(days=1):return 'Yesterday'
+    return f'{date:%A, %B} {date.day}'+('' if date.year==today.year else f', {date.year}')
+def days(hours):
+    """Every label for the time this many hours before the fixture's clock. The fixture reads this
+    container's clock, and the app the emulator's (skew apart), each between the History click and
+    now; a few seconds more cover the one-second resolution of the skew. A label changes at most
+    once in each span, so the ends of the two spans give every label a midnight in them allows."""
+    fixtures=(asked-5,time.time()+5);apps=(asked+skew-5,time.time()+skew+5)
+    return {day(fixture-hours*3600,app) for fixture in fixtures for app in apps}
+asked=time.time()
 s.click('History');wait_text('3 sittings in 2 queues · Last 30 days')
 assert get('/_history_requests')[-1]=={'days':30}
 wait_text('Every queue · Watch history'.upper())
 wait_text('1 locked queue is not shown · Enter PIN')
-spans=[t for t in texts() if re.match(r'^(TODAY|YESTERDAY|[A-Z]+DAY, [A-Z]+ \d+) · (ABOUT )?\d+:\d\d [AP]M( TO \d+:\d\d [AP]M)?$',t)]
+spans=[m for m in map(re.compile(r'^([A-Z]+(?:, [A-Z]+ \d+(?:, \d{4})?)?) · (ABOUT )?\d+:\d\d [AP]M( TO \d+:\d\d [AP]M)?$').match,texts()) if m]
 assert len(spans)==3,[t for t in texts() if ' · ' in t]
-assert sum('ABOUT ' in t for t in spans)==1,'A play recorded before exact times says about'
+assert sum(bool(m.group(2)) for m in spans)==1,'A play recorded before exact times says about'
+# The sittings in screen order: Movies & Shows (3 and 27 hours ago), then Paper Moons' queue (52).
+for m,hours in zip(spans,(3,27,52)):
+    assert m.group(1) in {d.upper() for d in days(hours)},('Sitting',hours,'hours ago is named',m.group(0),'not',days(hours),'in',zone)
 wait_text('Orbit Nine · S1 · E9 · The signal · 62%');wait_text('Orbit Nine · S1 · E7 · Drift · Recorded by the queue')
-wait_text('Paper Moons');wait(lambda:[t for t in texts() if re.match(r'^1 sitting · last watched [A-Z][a-z]+day, [A-Z][a-z]+ \d+$',t)],'a weekday named in its own case');wait(lambda:any(t.endswith('times are approximate') for t in texts()),'the approximate footer')
+# 50 hours is always at least two calendar days ago, so it is named by its weekday, in its own case.
+assert not days(50)&{'Today','Yesterday'},days(50)
+wait_text('Paper Moons');wait(lambda:[t for t in texts() if t in {'1 sitting · last watched '+d for d in days(50)}],f'1 sitting · last watched {sorted(days(50))} ({zone})');wait(lambda:any(t.endswith('times are approximate') for t in texts()),'the approximate footer')
 order('Movies & Shows','Orbit Nine · S1 · E9 · The signal · 62%','Movies & Shows · 2','Paper Moons')
 assert not any('Plex' in t for t in texts()),'Source-neutral copy'
 s.shot('history')

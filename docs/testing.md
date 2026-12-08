@@ -175,7 +175,12 @@ row-breaking next marker), the Rules queue's missing Start here and its reason, 
 plays as Grace opening with no profile switch while Ada is chosen. Then History:
 `GET /api/native/history?days=30` grouped by queue and sitting, the "about" time of a play
 recorded before exact times, the count of locked queues left out, the sitting panel, and the
-7-day period.
+7-day period. The fixture dates its sittings a set number of hours before its own clock, and
+History names days with the emulator's clock in the emulator's time zone (GMT on the lab image).
+So the check first requires the two clocks to agree within two minutes; `tools/tv-checks.sh` sets
+the emulator clock, because a snapshot load sets it back. It then computes the exact day each
+sitting and the "last watched" line should name, including the year that a late-December sitting
+gets on January 1 or 2, so the result does not depend on the time of day or the date.
 
 `household_smoke.py` follows. Each fixture queue plays as a named profile, and one is locked on
 the TV with the invented PIN 1357. With Grace chosen, it plays Ada's queue with no profile
