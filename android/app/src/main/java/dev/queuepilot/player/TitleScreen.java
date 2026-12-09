@@ -276,7 +276,7 @@ final class TitleScreen {
                   host.titleNavigation.addWatchedButton(row, parent, facts);
                   if (parent.type().equals("show")) host.titleNavigation.addCollectionLink(row, parent);
                   header.addView(row);
-                  MainActivity.Grid shown = host.grid;
+                  LibraryGrid.Grid shown = host.libraryGrid.grid;
                   host.titleNavigation.restoreFocus(
                       () -> shown == null ? null : shown.cards.get(shown.start));
                   LinearLayout cast = host.ui.column();

@@ -165,7 +165,7 @@ final class SearchScreen {
     }
     host.status.setText("Searching for “" + trimmed + "”…");
     String origin = host.server(), secret = host.token(), id = host.activeId;
-    java.util.function.Predicate<String> included = host.includedLibraries();
+    java.util.function.Predicate<String> included = host.libraryScreen.includedLibraries();
     // All Movies and Shows searches each included library and merges the results.
     boolean isAll = section.equals(AllLibraries.SEARCH_SECTION);
     String path =
@@ -233,7 +233,7 @@ final class SearchScreen {
       host.ui.gap(results, 12);
       LinearLayout row = host.horizontalIn(results);
       for (PlexCatalog.Entry entry : entries) {
-        View card = host.poster(entry, -1);
+        View card = host.libraryScreen.poster(entry, -1);
         row.addView(card);
         if (first == null) first = card;
       }
