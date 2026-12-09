@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 import json, os, threading, time
-import fixture_connections
+import fixture_connections, fixture_guide
 ROOT = Path(os.environ.get('FIXTURE_ROOT','/fixtures'))
 requests = []
 offline = False
@@ -278,11 +278,12 @@ class Handler(fixture_connections.Connections, BaseHTTPRequestHandler):
         if path=='/_conversion_refused': conversion_refused=True;self.respond('ok');return
         if path.startswith('/_plex_tracks/'):
             plex_tracks=path.split('/')[-1];stream_choice=dict(STREAM_CHOICES[plex_tracks]);video_fixture='tracks.mkv';stream_saves.clear();self.respond('ok');return
-        if path=='/_online': fixture_connections.disarm();decision_gate.set();unlock_gate.set();session_gate.set();held_session['is_next']=False;conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;self.respond('ok');return
+        if path=='/_online': fixture_connections.disarm();decision_gate.set();unlock_gate.set();session_gate.set();held_session['is_next']=False;conversion_refused=False;plex_tracks='';stream_choice.clear();video_fixture='sample.mp4';video_bps=0;markers=False;offline=False; cloud_offline=False; native_offline=False;watched_marks.clear();hide_extras=False;fixture_guide.reset();self.respond('ok');return
         if path=='/_no_extras':hide_extras=True;self.respond('ok');return
+        if fixture_guide.post(self,path):return
         if path=='/_shuffled_lineup':shuffled.add('ada-watch');self.respond('ok');return
         if path=='/_long_next_title':long_next.add('ada-watch');self.respond('ok');return
-        if path=='/_native_reset':fixture_connections.disarm(forget=True);shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);session_delay['seconds']=0;remote_route['is_missing']=False;used_tickets.clear();self.respond('ok');return
+        if path=='/_native_reset':fixture_connections.disarm(forget=True);shuffled.clear();long_next.clear();native_events.clear();native_sessions.clear();native_resume.clear();queue_marks.clear();native_starts.clear();history_requests.clear();queue_adds.clear();unlocks.clear();native_calls.clear();unlock_state.update(wrong=0,until=0.0);session_delay['seconds']=0;remote_route['is_missing']=False;used_tickets.clear();fixture_guide.reset();self.respond('ok');return
         if path=='/_close_kept_session':fixture_connections.arm();self.respond('ok');return
         if path=='/_no_remote_starts':remote_route['is_missing']=True;self.respond('ok');return
         if path.startswith('/_session_delay/'):session_delay['seconds']=float(path.split('/')[-1]);self.respond('ok');return
@@ -431,6 +432,7 @@ class Handler(fixture_connections.Connections, BaseHTTPRequestHandler):
         if path.startswith('/avatars/') or (path.startswith('/api/native/people/') and path.endswith('/avatar')):
             name=path.split('/')[-2] if path.endswith('/avatar') else path.split('/')[-1].removesuffix('.jpg')
             self.respond((ROOT/(name+'.jpg')).read_bytes(),'image/jpeg');return
+        if fixture_guide.get(self,path,native_offline,is_native_profile(self),lambda set_id:set_id in LOCKED and not is_unlocked(self)):return
         if path=='/api/native/queues':
             if native_offline:self.respond(json.dumps({'error':'QueuePilot is unavailable'}),'application/json',503);return
             selected=set(parse_qs(parsed.query).get('people',[''])[0].split(','))- {''}

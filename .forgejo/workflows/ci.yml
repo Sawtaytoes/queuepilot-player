@@ -61,6 +61,7 @@ jobs:
           python3 tools/move_check_test.py
           python3 tools/activity_records_test.py
           python3 tools/fixture_connections_test.py
+          python3 tools/fixture_guide_test.py
           python3 test-environment/turnqueue_test.py
           python3 test-environment/qptest_test.py
           timeout 120 python3 test-environment/run_test.py
