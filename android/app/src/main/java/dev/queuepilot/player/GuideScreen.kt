@@ -208,7 +208,11 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
                         true
                     }
 
-                    GuideMove.Stay -> true
+                    // Right on a last block brings in its stop marker when the block hid it.
+                    GuideMove.Stay -> {
+                        if (key == GuideKey.RIGHT) state.showEnd()
+                        true
+                    }
 
                     // The cards start right of the queue names, so Android would pick a name.
                     GuideMove.Pass -> state.focus is GuideFocus.Tile && actions.toRail()

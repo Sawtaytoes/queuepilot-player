@@ -309,6 +309,18 @@ internal class GuideState {
         focusAsked++
     }
 
+    /**
+     * Right on a row's last block: scrolls the row's stop marker into view when the block left
+     * no room for it. False when there is nothing to show.
+     */
+    fun showEnd(): Boolean {
+        val at = focus as? GuideFocus.Block ?: return false
+        val plan = plan(at.id) ?: return false
+        if (at.index != plan.blocks.lastIndex) return false
+        offset = GuideLayout.offsetForMarker(plan, offset, viewport) ?: return false
+        return true
+    }
+
     /** The place to start from when the remembered one is gone: the first row, or Watching. */
     fun firstPlace(): GuideFocus =
         queues.firstOrNull()?.let { GuideFocus.Block(it.id, 0) } ?: GuideFocus.Watch

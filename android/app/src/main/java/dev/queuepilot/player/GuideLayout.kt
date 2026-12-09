@@ -35,8 +35,11 @@ internal object GuideLayout {
     const val DP_PER_MINUTE = 16f / 3f
     const val MIN_BLOCK = 120f
 
-    /** The room kept after the last block for the stop marker. */
-    const val STOP_WIDTH = 220f
+    /**
+     * The room kept after the last block for the stop marker. Its words fit in what is left after
+     * its edge line and icon: about 30 letters of each line.
+     */
+    const val STOP_WIDTH = 240f
 
     /** The space between blocks, inside each block's own width. */
     const val GAP = 4f
@@ -91,6 +94,29 @@ internal object GuideLayout {
             wanted = min(block.x0 - EDGE, right - viewport + GAP * 4)
         }
         return max(0f, wanted)
+    }
+
+    /**
+     * Where the stop marker is drawn when the timeline is at [offset], in dp from Now; null when it
+     * is not drawn. It follows the last block when it fits whole, and stays off screen while the
+     * right edge would cut it. Once the row ends left of the view, it stays at the left edge, so
+     * a row that has ended still says how it ends. No edge ever cuts it.
+     */
+    fun markerX(plan: GuidePlan, offset: Float, viewport: Float): Float? {
+        if (plan.blocks.isEmpty()) return null
+        val x = max(plan.endX, offset)
+        return if (x + STOP_WIDTH <= offset + viewport) x else null
+    }
+
+    /**
+     * The offset that shows the stop marker whole, for Right on a row's last block when its
+     * marker is hidden: the marker comes in at the right edge, even if the block's start leaves
+     * the view. Null when the marker is already whole or is wider than the view.
+     */
+    fun offsetForMarker(plan: GuidePlan, offset: Float, viewport: Float): Float? {
+        if (plan.blocks.isEmpty() || STOP_WIDTH + GAP * 4 > viewport) return null
+        if (markerX(plan, offset, viewport) != null) return null
+        return max(0f, plan.endX + STOP_WIDTH - viewport + GAP * 4)
     }
 
     /** Where Up and Down aim from a block: just inside its visible left edge. */

@@ -150,14 +150,14 @@ internal object GuideText {
                 // An ordered queue counts whole entries, and an entry can be a show or a collection
                 // of movies, so an entry is a title whatever the row holds now.
                 val unitNoun = if (row.unit == "entries") Noun.TITLE else noun
-                GuideMarker(
-                    if (length == null) {
-                        "Keeps adding as it plays"
-                    } else {
-                        "Plays up to ${count(length, unitNoun)}"
-                    },
-                    "QueuePilot adds more as it plays"
-                )
+                if (length == null) {
+                    GuideMarker("Keeps adding as it plays", "No length is set")
+                } else {
+                    GuideMarker(
+                        "Plays up to ${count(length, unitNoun)}",
+                        "More are added as it plays"
+                    )
+                }
             }
         }
     }

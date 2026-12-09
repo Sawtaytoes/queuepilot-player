@@ -10,11 +10,13 @@ It checks that:
 1. Rows are asked for three at a time, each with the device and the profile proof, and each row
    shows a quiet loading note until it answers; the slow row fills in after the others.
 2. Every queue has a row in the server's order, each block names itself by the naming rule, and
-   each row ends with its marker; the locked row says why it has no lineup.
+   each row ends with its marker; the locked row says why it has no lineup. A marker is drawn
+   only whole: no edge of the timeline cuts it, and neither of its lines ends in an ellipsis.
 3. Up from the first row reaches the Watching control, which names the people; Left leaves for
    the rail; Down returns to the rows.
 4. Right scrolls every row and the ruler sideways together; Up and Down move by time; Back
-   returns to the first block and Now.
+   returns to the first block and Now. A row that ended left of the view keeps its marker whole
+   at the timeline's left edge.
 5. OK on a later block of a Picks queue starts the queue from that item, and Back from the
    player returns to that block. OK on a later block of a Rules queue opens its full queue there.
    Back from a Continue watching card's details returns to it, and Left from the first card
@@ -26,7 +28,7 @@ It checks that:
    Who's watching.
 """
 import smoke as s
-import json,time,urllib.request
+import json,re,time,urllib.request
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 WHO="Who's watching?"
@@ -59,6 +61,30 @@ def everyone():
     if watching()!=EVERYONE:
         s.click('Watching');s.choose_people();s.click('Home');s.home(30)
     wait(lambda:watching()==EVERYONE,'Everyone watching')
+# The stop markers, by how their titles begin (GuideText.marker).
+MARKERS=('Stops after ','Queue ends after ','Plays up to ','Keeps playing until you stop','Keeps adding as it plays')
+def box(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
+def markers_whole(scene):
+    """Every stop marker on screen is whole: inside the timeline, as wide as its 240 dp, and with
+    neither line cut short. A queue's name is 240 dp wide, which gives the app's own scale; the
+    timeline starts 10 dp right of it and ends 16 dp before the screen's right edge. A node's
+    bounds stop at the edge that cuts it, and a line cut short by an ellipsis fills its room."""
+    tree=nodes()
+    head=next(n for n in tree if (n.get('content-desc') or '').endswith('. Up next'))
+    hx1,_,hx2,_=box(head);dp=(hx2-hx1)/240
+    left=hx2+10*dp;right=box(tree[0])[2]-16*dp
+    found=[]
+    for node in tree:
+        name=node.get('content-desc') or ''
+        if not name.startswith(MARKERS):continue
+        x1,_,x2,_=box(node)
+        assert x1>=left-2 and x2<=right+2,(scene,'A marker crosses the timeline\'s edge',name,box(node),round(left),round(right))
+        assert abs(x2-x1-240*dp)<=3,(scene,'A marker is cut',name,box(node),round(240*dp))
+        for line in node.iter('node'):
+            if line is not node and line.get('text'):
+                assert box(line)[2]<x2-2,(scene,'A marker line is cut short',line.get('text'),box(line),box(node))
+        found.append((name,round((x1-left)/dp)))
+    return found
 def fresh_home():
     """A new process, so Home starts with no rows read."""
     s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.home(30)
@@ -88,8 +114,9 @@ assert all(c['hasDevice'] and c['hasProof'] for c in calls['calls']),'Every row 
 # 2. Every queue, in the server's order; the naming rule; the markers; the locked row.
 everything=get('/api/native/queues?people=')['queues']
 assert [h.split('. ')[0] for h in heads()]==[q['title'] for q in everything],(heads(),everything)
-# The first row's marker is past the right edge until the guide scrolls (step 4).
-for marker in ('Stops after this movie','Plays up to 4 movies','Keeps playing until you stop',
+# The first row's marker is past the right edge until the guide scrolls (step 4), and so is the
+# slow row's at the emulator's scale: a marker the edge would cut is not drawn.
+for marker in ('Stops after this movie','Keeps playing until you stop',
                'This queue is locked. Enter the TV PIN to open it.'):
     wait_text(marker)
 shown=texts()
@@ -98,7 +125,7 @@ shown=texts()
 assert shown.count('Orbit Nine')>=2 and any(t.startswith('E9 · ') for t in shown) and any(t.startswith('Special · ') for t in shown),shown
 assert not any(t.endswith(' titles') or t.startswith('+') for t in shown),'Never "N titles" or "+N more"'
 focus_is('the first row\'s first block',lambda f:f.startswith('Orbit Nine, S1 · E9 · The signal.') and f.endswith('. starts now. Movies & Shows'))
-s.shot('guide-home-everyone')
+s.shot('guide-home-everyone');print('Markers at Home:',markers_whole('Home'),flush=True)
 
 # 3. The Watching control: Up from the first row, Left to the rail, Down back to the rows.
 key(19);focus_is('the Watching control',lambda f:f==EVERYONE);s.shot('guide-watching-focused')
@@ -108,7 +135,7 @@ key(20);focus_is('the first queue\'s name',lambda f:f.startswith('Movies & Shows
 key(22);focus_is('the first block',lambda f:f.endswith('. starts now. Movies & Shows'))
 # The movie row: one movie, then it stops.
 key(20);focus_is('the movie',lambda f:f.startswith('Glass City.') and f.endswith('. starts now. Movies'))
-wait_text('Then stops');s.shot('guide-stops-after-this-movie')
+wait_text('Then stops');s.shot('guide-stops-after-this-movie');markers_whole('the movie row')
 key(19)
 
 # 4. Sideways: the last episode brings its stop marker, every row moves with it, and the first
@@ -116,7 +143,12 @@ key(19)
 key(22,5);focus_is('the sixth episode',lambda f:f.startswith('Harbor Lights, S2 · E5 · Lights out.') and '6th in line' in f)
 wait_text('Then stops');wait_text('Stops after 6 episodes')
 assert texts().count('Harbor Lights')>=2,texts()
+wait_text('Plays up to 4 movies');wait_text('More are added as it plays')
 s.shot('guide-scrolled-sideways')
+sideways=markers_whole('scrolled sideways');print('Markers scrolled sideways:',sideways,flush=True)
+# The Rules row ended left of the view: its marker stays whole at the timeline's left edge.
+ended=next((x for name,x in sideways if name.startswith('Keeps playing until you stop')),None)
+assert ended is not None and abs(ended)<=2,('The ended row keeps its marker at the left edge',sideways)
 s.back();focus_is('the first block after Back',lambda f:f.endswith('. starts now. Movies & Shows'))
 # By time: the fourth block's start is inside the movie below it, and the slow row's second movie
 # starts after the first one there ends.
@@ -167,13 +199,13 @@ s.back();s.home(30)
 wait_text('Nothing left to play in this queue');wait_text('Add titles to it in QueuePilot')
 focus_is('the emptied row\'s message',lambda f:'Nothing left to play in this queue' in f)
 wait_text("Plex couldn't read this queue's library. Try again later.",tries=40)
-s.shot('guide-empty-and-failed-rows')
+s.shot('guide-empty-and-failed-rows');markers_whole('empty and failed rows')
 s.post('_online')
 
 # 7. People picked: only their queues, and the control names them.
 s.click('Watching');s.choose_people('Ada');s.click('Home');s.home(30)
 wait(lambda:watching()=='Watching, Ada. Change people' and len(heads())==4,'Home with Ada')
-time.sleep(2);s.shot('guide-home-filtered')
+time.sleep(2);s.shot('guide-home-filtered');markers_whole('Home with Ada')
 s.click('Watching');s.choose_people();s.click('Home');s.home(30)
 wait(lambda:watching()==EVERYONE and len(heads())==5,'Home with Everyone again')
 
@@ -192,4 +224,4 @@ key(23);wait_text(WHO);s.back();s.home(30)
 s.post('_online')
 
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
-print('PASS: the guide asks for rows three at a time with the device and proof and fills them in as they answer, lists every queue with its blocks and end marker, reaches the Watching control and the rail, scrolls every row together, moves by time, starts from a chosen block and returns to it, opens a Rules queue at a chosen film, returns to a Continue watching card and leaves it Left for the rail, shows empty and failed rows in plain words, moves focus off a row that empties, filters by people, and keeps the Watching control with QueuePilot down',flush=True)
+print('PASS: the guide asks for rows three at a time with the device and proof and fills them in as they answer, lists every queue with its blocks and end marker, draws every marker whole and keeps an ended row\'s marker at the left edge, reaches the Watching control and the rail, scrolls every row together, moves by time, starts from a chosen block and returns to it, opens a Rules queue at a chosen film, returns to a Continue watching card and leaves it Left for the rail, shows empty and failed rows in plain words, moves focus off a row that empties, filters by people, and keeps the Watching control with QueuePilot down',flush=True)

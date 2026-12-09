@@ -1,5 +1,8 @@
 package dev.queuepilot.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +46,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
 internal val BlockShape = RoundedCornerShape(6.dp)
+
+/** A stop marker that has come in whole fades in this fast. */
+private const val MARKER_FADE_MS = 120
 
 /** A focused place draws the ring in [color]; nothing else on Home does. */
 internal fun Modifier.ring(isFocused: Boolean, color: Color): Modifier = if (isFocused) {
@@ -176,7 +185,17 @@ private fun GuideBlocks(
                 GuideBlockView(queue, block, label, state, actions, focusers)
             }
         }
-        if (plan.endX < offset + viewport * 2) {
+        // The marker is drawn where the scroll is now: it fades in once it is whole, goes at once
+        // before an edge would cut it, and stays at the left edge after its row has ended.
+        val isWhole by remember(plan, viewport, scroll) {
+            derivedStateOf { GuideLayout.markerX(plan, scroll.value, viewport) != null }
+        }
+        val shown by animateFloatAsState(
+            if (isWhole) 1f else 0f,
+            if (isWhole) tween(MARKER_FADE_MS) else snap(),
+            label = "marker"
+        )
+        if (isWhole || GuideLayout.markerX(plan, offset, viewport) != null) {
             GuideStop(
                 row,
                 actions.clock(plan.endMs),
@@ -184,6 +203,11 @@ private fun GuideBlocks(
                     .offset(x = plan.endX.dp)
                     .width(GuideLayout.STOP_WIDTH.dp)
                     .fillMaxHeight()
+                    .graphicsLayer {
+                        val x = GuideLayout.markerX(plan, scroll.value, viewport)
+                        alpha = if (x == null) 0f else shown
+                        translationX = ((x ?: plan.endX) - plan.endX).dp.toPx()
+                    }
             )
         }
     }
@@ -278,51 +302,6 @@ private fun GuideBlockView(
     }
 }
 
-/** After the last block: where the sitting stops, or that it keeps going. */
-@Composable
-private fun GuideStop(row: GuideRow, endsAt: String, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val marker = GuideText.marker(row, endsAt)
-    Row(
-        modifier.semantics(mergeDescendants = true) {
-            contentDescription = marker.title + ". " + marker.detail
-        },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(colors.borderVariant))
-        Spacer(Modifier.width(12.dp))
-        Icon(
-            painterResource(endIcon(row.end)),
-            null,
-            Modifier.size(20.dp),
-            tint = colors.onBackground
-        )
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(
-                marker.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                marker.detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-private fun endIcon(end: GuideEnd): Int = when (end) {
-    GuideEnd.LENGTH, GuideEnd.QUEUE -> R.drawable.lucide_circle_stop
-    GuideEnd.MORE -> R.drawable.lucide_list_plus
-    GuideEnd.INFINITE -> R.drawable.lucide_rotate_cw
-}
-
 /** A row without blocks: loading, failed, empty, or the saved copy. One focusable cell. */
 @Composable
 private fun GuideMessage(
@@ -366,6 +345,8 @@ private fun GuideMessage(
             .background(
                 if (isFocused) colors.surfaceVariant else colors.surface.copy(alpha = 0.5f)
             )
+            // Its own edge, which stays when the Now line scrolls away.
+            .drawBehind { drawRect(colors.borderVariant, size = Size(3.dp.toPx(), size.height)) }
             .ring(isFocused, colors.border)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically

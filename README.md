@@ -24,7 +24,9 @@ watching gets one row, in the server's order. The left column names the queue, s
 faces and then a "+N" disc, and names its audience as text ("Ada, Grace"). The row shows what the
 queue plays next on one time scale, from Now: one block per title, each named by itself, and a
 marker after the last one: "Stops after this movie", "Stops after 6 episodes", "Queue ends after
-3 episodes", "Keeps playing until you stop", or "Plays up to 12 episodes". The top of the screen
+3 episodes", "Keeps playing until you stop", or "Plays up to 12 episodes". A marker is drawn only
+whole: it waits off screen until a sideways scroll brings all of it into view, and a row that has
+ended left of the view keeps its marker at the timeline's left edge. The top of the screen
 describes the focused block: its backdrop, name, episode line and year, when it starts and ends,
 its length, and the clock. Every row and the ruler scroll sideways together; Up and Down move by
 time, and Back returns to the first block and Now. OK on a row's first block starts the queue

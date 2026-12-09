@@ -117,7 +117,7 @@ class GuideModelTest {
         assertEquals("Keeps playing until you stop", infinite.title)
         val more = GuideText.marker(row(GuideEnd.MORE, listOf(episode(1), episode(2)), 12), "")
         assertEquals(
-            GuideMarker("Plays up to 12 episodes", "QueuePilot adds more as it plays"),
+            GuideMarker("Plays up to 12 episodes", "More are added as it plays"),
             more
         )
         // An ordered queue counts entries, and an entry may be a whole show.
