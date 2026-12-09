@@ -126,7 +126,7 @@ internal object GuideLayout {
         fits: (text: String, isTitle: Boolean, room: Float) -> Boolean
     ): BlockLabel? {
         val block = plan.blocks.getOrNull(index) ?: return null
-        val room = roomOf(block, offset, viewport)
+        val room = room(block, offset, viewport)
         if (room < SLIVER) return null
         val inset = max(block.x0, offset) - block.x0
         val item = block.item
@@ -136,7 +136,7 @@ internal object GuideLayout {
                 item.isEpisode &&
                 previous.item.isEpisode &&
                 previous.item.name == item.name &&
-                roomOf(previous, offset, viewport) >= SLIVER
+                room(previous, offset, viewport) >= SLIVER
         val time = clock(block.startMs)
         val code = GuideText.code(item, plan.blocks.map { it.item })
         val details =
@@ -162,7 +162,7 @@ internal object GuideLayout {
     }
 
     /** The width a block's words have where it is visible, after its gap and padding. */
-    private fun roomOf(block: GuideBlock, offset: Float, viewport: Float): Float {
+    fun room(block: GuideBlock, offset: Float, viewport: Float): Float {
         val left = max(block.x0, offset)
         val right = min(block.x1, offset + viewport)
         return right - left - GAP - TEXT_PAD

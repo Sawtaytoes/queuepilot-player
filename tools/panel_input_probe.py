@@ -218,7 +218,7 @@ s.adb('shell', 'pm', 'clear', s.PACKAGE)
 s.launch()
 s.contains('Your people. Your queues.')
 s.click('Explore the demo')
-s.contains('What are we watching?')
+s.home()
 s.click('Settings')
 results = {}
 TRIALS_BY_NAME = (

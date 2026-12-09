@@ -41,9 +41,9 @@ def sign_in():
     """A fresh fixture account, signed in as Ada."""
     wait_for_network()
     s.post('_online');s.adb('shell','pm','clear',s.PACKAGE);s.launch();wait_text('Your people. Your queues.')
-    s.click('Explore the demo');wait_text('What are we watching?')
-    s.click('Settings');s.click('Connect Plex');wait_text('ABCD');s.post('_claim');wait_text('What are we watching?')
-    if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');wait_text('What are we watching?')
+    s.click('Explore the demo');s.home(30)
+    s.click('Settings');s.click('Connect Plex');wait_text('ABCD');s.post('_claim');s.home(30)
+    if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home(30)
 
 def cpu_seconds(pid):
     fields=s.adb('shell','cat',f'/proc/{pid}/stat').decode().rsplit(')',1)[1].split()
@@ -125,7 +125,7 @@ def number(line,pattern):
 def launch(stats):
     s.adb('shell','am','force-stop',s.PACKAGE);time.sleep(1)
     s.adb('shell','am','start','-n',COMPONENT,'--ez','fixture','true','--ez','playback-stats','true' if stats else 'false')
-    wait_text('What are we watching?')
+    s.home(30)
 
 def main():
     hardware=s.adb('shell','getprop','ro.hardware').decode().strip()

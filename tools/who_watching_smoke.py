@@ -12,8 +12,9 @@ It checks that:
 2. Enter on a person picks them and clears Everyone; Enter again removes them; removing the last
    person turns Everyone back on. Each choice shows QueuePilot's own count and the button's count.
 3. The button opens Home with that choice as Home's people filter.
-4. Home reaches Who's watching in one press (Up from the first queue card, then OK), the screen
-   shows the current choice with focus on it, and Back returns to Home without changing it.
+4. Home reaches Who's watching in one press (Up from the first row to the Watching control,
+   then OK), the screen shows the current choice with focus on it, and Back returns to Home
+   without changing it.
 5. Back from Home goes to the rail and then leaves the app: it never returns to Who's watching.
 6. At 320 dpi and Display size 125%, the button is whole on screen and Down reaches it, and with
    QueuePilot down, the saved-copy note shows whole too.
@@ -68,6 +69,11 @@ def picked(*names):
             for c in node:show(c,depth+1)
         show(s.screen())
         raise
+def heads():
+    """The queues in the guide's left column, by their spoken names."""
+    return [n.get('content-desc') for n in nodes() if (n.get('content-desc') or '').endswith('. Up next')]
+def watching():
+    return next((n.get('content-desc') for n in nodes() if (n.get('content-desc') or '').startswith('Watching, ')),'')
 def cold_start():
     s.adb('shell','am','force-stop',s.PACKAGE);s.launch(is_asked=True);wait_text(WHO)
 
@@ -75,11 +81,11 @@ s.post('_online');s.post('_native_reset')
 # Start from Everyone, whatever an earlier check stored.
 cold_start()
 if state('Everyone')!='Selected':
-    move_to('Everyone',21);key(23);picked('Everyone');key(20);key(23);wait_text('What are we watching?')
+    move_to('Everyone',21);key(23);picked('Everyone');key(20);key(23);s.home(30)
     cold_start()
 
 # 1. The first screen, before Home, with Everyone picked and focused.
-assert 'What are we watching?' not in texts(),'Who\'s watching comes before Home'
+assert not s.is_home(),'Who\'s watching comes before Home'
 wait(lambda:focused()=='Everyone','focus on Everyone')
 picked('Everyone');wait_text('All 5 queues');wait_text('Show all 5 queues')
 wait(lambda:'Ada' in texts() and 'Grace' in texts(),'the fixture people')
@@ -103,27 +109,29 @@ key(23);picked('Everyone')
 key(21);assert focused()=='Ada',focused()
 key(23);picked('Ada');wait_text('Show 4 queues')
 key(20);wait(lambda:focused()=='Show 4 queues','focus on the button')
-key(23);wait_text('What are we watching?');wait_text('Showing 4 of 5 queues')
-assert WHO not in texts()
+key(23);s.home(30);wait(lambda:len(heads())==4,'the 4 queues that fit Ada')
+assert WHO not in texts() and watching()=='Watching, Ada. Change people',watching()
 s.shot('whos-watching-home-filtered')
 
-# 4. One press from Home: Up from the first queue card reaches Change people, and OK opens Who's
+# 4. One press from Home: Up from the first row reaches the Watching control, and OK opens Who's
 # watching with Ada still picked and focused. Back returns to Home with the choice unchanged.
-wait(lambda:focused().endswith('. Play queue'),'focus on the first queue card')
-key(19);wait(lambda:focused()=='Change people','focus on Change people')
+wait(lambda:focused().endswith('. starts now. Movies & Shows'),'focus on the first row\'s first block')
+key(19);wait(lambda:focused()=='Watching, Ada. Change people','focus on the Watching control')
 key(23);wait_text(WHO);picked('Ada');wait(lambda:focused()=='Ada','focus on the current choice')
 wait_text('4 queues fit Ada');s.shot('whos-watching-reopened')
 key(22);key(23);picked('Ada','Grace')  # changed on screen, then left with Back
-s.back();wait_text('What are we watching?');wait_text('Showing 4 of 5 queues')
+s.back();s.home(30);wait(lambda:watching()=='Watching, Ada. Change people' and len(heads())==4,'Home with Ada')
+# Back keeps Home's place: focus is on the Watching control again.
+wait(lambda:focused()=='Watching, Ada. Change people','focus back on the Watching control')
 # Everyone again through the screen, for the checks that follow.
-s.click('Change people');wait_text(WHO);picked('Ada')
+key(23);wait_text(WHO);picked('Ada')
 move_to('Everyone',21);key(23);picked('Everyone')
 key(20);wait(lambda:focused()=='Show all 5 queues','focus on the button')
-key(23);wait_text('What are we watching?');wait_text('Everyone · 5 queues')
+key(23);s.home(30);wait(lambda:watching()=='Watching, Everyone. Change people' and len(heads())==5,'Home with Everyone')
 
-# 5. Back from Home: first to the rail, then out of the app; never back to Who's watching. Home
-# keeps its focus memory, so focus is back on Change people, where the person left Home.
-wait(lambda:focused()=='Change people','focus back on Change people')
+# 5. Back from Home: first to the rail, then out of the app; never back to Who's watching. New
+# people start Home from the top, on the first row's first block.
+wait(lambda:focused().endswith('. starts now. Movies & Shows'),'focus on the first row\'s first block')
 s.back();wait(lambda:focused()=='Home','focus on the rail')
 s.back();s.wait_backgrounded()
 
@@ -155,12 +163,12 @@ try:
         key(20)
     assert focused()=='Show all 5 queues',focused()
     s.shot('whos-watching-320dpi-125')
-    s.back();wait_text('What are we watching?')
+    s.back();s.home(30)
     # QueuePilot down: the TV's saved copy, and its note by the button, whole on screen.
     s.post('_native_offline');cold_start();wait_text(SAVED)
     whole(next(n for n in nodes() if n.get('text')==SAVED),'Saved note',36);whole(show_button(),'Show button',100)
     s.shot('whos-watching-320dpi-125-saved')
-    s.post('_online');s.back();wait_text('What are we watching?')
+    s.post('_online');s.back();s.home(30)
 finally:
     s.post('_online')
     if before is not None:display_size(before)

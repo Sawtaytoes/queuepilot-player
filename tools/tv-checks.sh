@@ -49,6 +49,8 @@ check remote_start_smoke.py
 check kept_connection_smoke.py
 # Who's watching at a cold start, with the fixture QueuePilot connected; it ends on Everyone.
 check who_watching_smoke.py
+# The guide Home, walked with the remote, right after who_watching_smoke.py leaves Everyone.
+check guide_home_smoke.py
 check restyle_smoke.py
 check library_smoke.py
 check title_smoke.py

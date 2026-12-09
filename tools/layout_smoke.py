@@ -10,7 +10,7 @@ width,height=map(int,re.findall(r'(\d+)x(\d+)',s.adb('shell','wm','size').decode
 assert (width,height) in ((1920,1080),(3840,2160))
 label='1080p-320dpi' if shield_scale else ('4k' if width==3840 else '1080p')
 s.adb('shell','pm','clear',s.PACKAGE);s.launch();s.contains('Your people. Your queues.')
-s.click('Explore the demo');s.contains('What are we watching?')
+s.click('Explore the demo');s.home()
 s.adb('shell','input','keyevent','21');s.adb('shell','input','keyevent','22')
 s.shot('queue-home-'+label)
 png=Path('/fixtures/queue-home-'+label+'.png').read_bytes();assert struct.unpack('>II',png[16:24])==(width,height)

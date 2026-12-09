@@ -20,8 +20,8 @@ def wait(check,what,limit=30):
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online');s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')
 width,height=map(int,re.findall(r'(\d+)x(\d+)',s.adb('shell','wm','size').decode())[-1])
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 
 # A film's title screen: the facts line, genres, scores, time left, credits, and a cast row.
 s.click('Movies');s.click('Films');s.click('Glass City');s.contains('Watch with Ada')

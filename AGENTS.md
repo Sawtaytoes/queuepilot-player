@@ -30,9 +30,12 @@ Use Google Android SDK and Media3 for the Android harness. Vet every new depende
 provenance under the workspace software-origin preference. Plezy is a reference checkout,
 not an adopted dependency. Roku needs a separate BrightScript/SceneGraph client.
 
-The approved Android TV presentation is queue-first: a left rail, compact queue cards,
-continuation, and artwork browsing below. The actual native UI must match the reviewed
-presentation; a diagnostic screen is not a substitute. Keep inputs and dialogs bounded,
+The approved Android TV presentation is a TV guide of queues: a left rail; a compact
+Watching control at the top left; one row per queue, with its name, up to three faces, and its
+audience on the left and its lineup on one shared time scale; details of the focused title at
+the top; and the media server's Continue watching row below. Watching keeps the queue cards.
+The actual native UI must match the reviewed presentation; a diagnostic screen is not a
+substitute. Keep inputs and dialogs bounded,
 never screen-wide. Browsing/settings options use app-styled side panels. Playback menus
 anchor to their launching controls (above the bottom bar when launched there), never an
 unrelated browsing sidebar. Keep the controls visible and restore focus on dismissal. Plex onboarding uses device-link authorization, Home profiles, and

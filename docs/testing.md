@@ -70,7 +70,7 @@ blocks the browser remote. It then installs the checkout's APK, starts
 inspector build and install, then `smoke.py`, `native_smoke.py`, `panels_smoke.py`,
 `markers_smoke.py`, `labels_smoke.py`, `display_smoke.py` (density 240 and 320),
 `rail_smoke.py` (240 and 320), `details_smoke.py`, `queue_history_smoke.py`, `household_smoke.py`,
-`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `who_watching_smoke.py`, `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
+`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `who_watching_smoke.py`, `guide_home_smoke.py`, `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
 APK are restored afterward. If the environment was stopped, the run starts it and stops it again.
 `QUEUEPILOT_TEST_CONTAINER` names the container when it is not the TrueNAS app default.
 

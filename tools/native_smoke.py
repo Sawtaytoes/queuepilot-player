@@ -24,19 +24,18 @@ assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','gol
 s.post('_online')
 if 'Decoded video:' in s.text():s.back()
 s.post('_native_reset')
-if 'Who are these queues for?' in s.text():s.back()
 s.click('Home')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 s.click('Watching')
 if 'Connect QueuePilot' in s.text():
     s.click('Connect QueuePilot')
     field=next(n for n in s.screen().iter('node') if n.get('class')=='android.widget.EditText');x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')));s.adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));s.adb('shell','input','text','http://10.0.2.2:9010');s.adb('shell','input','keyevent','4');s.click('Connect')
 else:
-    s.click('Choose people');s.click('All people')
+    s.choose_people()
 s.contains('5 queues');s.shot('native-queues')
 assert 'Manga' not in s.text() and 'Webtoons' not in s.text()
-s.click('Choose people');s.click('Grace');s.click('Apply');s.contains('0 queues');s.contains('Showing 0 of 5 queues')
-s.click('Choose people');s.click('Ada');s.click('Apply');s.contains('2 queues');s.contains('Showing 2 of 5 queues');s.shot('native-people-filter')
+s.choose_people('Grace');s.contains('0 queues');s.contains('Showing 0 of 5 queues')
+s.choose_people('Ada','Grace');s.contains('2 queues');s.contains('Showing 2 of 5 queues');s.shot('native-people-filter')
 s.click('Movies & Shows · 2. Ada, Grace. Picks. Plays as Ada. Play queue');time.sleep(6)
 # Rewind on resume is Off by default: resuming continues from the paused position.
 step_back=pause_and_resume();assert s.is_rewind(step_back,0),('Rewind Off: resume continues from the pause',step_back)

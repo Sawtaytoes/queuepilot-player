@@ -37,7 +37,7 @@ s.post('_online');s.post('_native_reset')
 s.adb('shell','am','force-stop',s.PACKAGE)
 # Home's requests leave kept connections in the app's connection pool.
 s.post('_close_kept_session')
-s.launch();s.contains('What are we watching?')
+s.launch();s.home()
 time.sleep(2)
 assert not get('/_kept_drops'),('Nothing is dropped before the start',get('/_kept_drops'))
 
@@ -59,7 +59,7 @@ assert 'unexpected end of stream' not in shown,shown
 s.shot('kept-connection-start')
 s.adb('shell','input','keyevent','127');time.sleep(1)
 for _ in range(4):
-    if 'What are we watching?' in s.text():break
+    if s.is_home():break
     s.back();time.sleep(1)
-s.contains('What are we watching?')
+s.home()
 print('PASS: kept connection',flush=True)

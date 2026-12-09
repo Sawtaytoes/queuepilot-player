@@ -70,8 +70,8 @@ def options(label):
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online');s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 SERIES,FILMS,ARCHIVE,DEMOS=section('1'),section('2'),section('3'),section('4')
 
 # 1. Recently Added: newest films first; a show library groups new episodes by show.

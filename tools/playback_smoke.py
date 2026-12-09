@@ -45,7 +45,7 @@ assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','gol
 s.post('_online');s.adb('shell','am','force-stop',s.PACKAGE);s.adb('logcat','-c');s.launch();s.click('Home')
 if not s.has_desc('Switch profile, Ada'):
     s.click(next(n.get('content-desc') for n in nodes() if n.get('content-desc','').startswith('Switch profile, ')));s.click('Ada')
-s.contains('What are we watching?')
+s.home()
 
 # Playback options in Settings: the defaults, a changed skip amount, and the caption style.
 s.click('Settings');s.click('Playback');s.contains('Skip amounts apply')

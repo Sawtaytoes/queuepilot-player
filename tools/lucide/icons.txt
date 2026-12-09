@@ -62,3 +62,4 @@ server-cog
 clapperboard
 layers
 folder
+circle-stop

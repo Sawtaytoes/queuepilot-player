@@ -30,12 +30,6 @@ public class QueueListTest {
   }
 
   @Test
-  public void everyoneSummaryCountsEveryQueue() {
-    assertEquals("Everyone · 5 queues", QueueList.everyoneSummary(5));
-    assertEquals("Everyone · 1 queue", QueueList.everyoneSummary(1));
-  }
-
-  @Test
   public void aTitleIsAddedToEveryPicksQueueWhoeverItPlaysAs() {
     record Listed(String id, String kind) {}
     var queues =

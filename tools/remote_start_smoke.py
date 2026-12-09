@@ -113,9 +113,9 @@ def setting(label):
 def to_home():
     """Back to the app's Home from a player or a panel."""
     for _ in range(4):
-        if 'What are we watching?' in s.text():return
+        if s.is_home():return
         s.back();time.sleep(1)
-    s.contains('What are we watching?')
+    s.home()
 def tasks():
     dump=s.adb('shell','dumpsys','activity','activities').decode(errors='replace')
     return sum(1 for line in dump.splitlines() if 'ActivityRecord{' in line and s.PACKAGE+'/' in line and 'Hist' in line)

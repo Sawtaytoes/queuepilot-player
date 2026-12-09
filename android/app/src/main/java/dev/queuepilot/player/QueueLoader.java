@@ -187,38 +187,4 @@ final class QueueLoader {
           }
         });
   }
-
-  String snapshotKey() {
-    return "queue-snapshot:" + host.activeId;
-  }
-
-  /** The last queue this profile played and the item it was on, or null. */
-  JSONObject queueSnapshot() {
-    try {
-      String saved = host.prefs().getString(snapshotKey(), "");
-      if (saved.isEmpty()) return null;
-      JSONObject snapshot = new JSONObject(saved);
-      return snapshot.optJSONObject("queue") == null || snapshot.optJSONObject("item") == null
-          ? null
-          : snapshot;
-    } catch (Exception e) {
-      return null;
-    }
-  }
-
-  void saveQueueSnapshot(JSONObject item) {
-    if (host.nativeQueue == null || item == null) return;
-    try {
-      JSONObject saved = new JSONObject();
-      for (String key : new String[] {"ratingKey", "type", "title", "show", "season", "episode"})
-        if (item.has(key)) saved.put(key, item.get(key));
-      host.prefs()
-          .edit()
-          .putString(
-              snapshotKey(),
-              new JSONObject().put("queue", host.nativeQueue).put("item", saved).toString())
-          .apply();
-    } catch (Exception ignored) {
-    }
-  }
 }

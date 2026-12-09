@@ -154,8 +154,6 @@ final class NativeQueuePlayback {
                         else host.render(new Screen("queues"));
                         return;
                       }
-                      // A finished queue has nothing to continue on Home.
-                      host.prefs().edit().remove(host.queueLoader.snapshotKey()).apply();
                       host.render(new Screen("queues"));
                     } else {
                       try {
@@ -284,9 +282,6 @@ final class NativeQueuePlayback {
                       item.has("sectionEndMs") && !item.isNull("sectionEndMs")
                           ? item.optLong("sectionEndMs")
                           : -1;
-                  // The item plays now: Home offers its queue to resume. A start the person left
-                  // before this point never replaces the queue they were watching.
-                  host.queueLoader.saveQueueSnapshot(item);
                   // startPlayer starts a new screen, which ends the pending start: from here it is
                   // a sitting, which leaving the app pauses (MainActivity.onStop).
                   host.playerScreen.startPlayer(

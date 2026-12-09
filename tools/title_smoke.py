@@ -36,8 +36,8 @@ def on_player():return any(n.get('resource-id','').endswith(':id/exo_play_pause'
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online');s.post('_native_reset')
 s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if shown('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if shown('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 events=len(get('_native_events'))
 
 # 1. Extras in one row per kind, in a fixed order, with Play trailer beside Play.
@@ -138,9 +138,9 @@ s.click('Unwatched');wait(lambda:'Unwatched' in texts(),'the show marked unwatch
 marks=requests('/:/unscrobble');assert marks and marks[-1]['query'].get('key')==['100'] and marks[-1]['profile']=='ada',marks
 s.shot('title-show-header')
 # Ada's marks are Ada's: Grace still sees the show's own count.
-s.click('Switch profile, Ada');s.click('Grace');s.contains('What are we watching?')
+s.click('Switch profile, Ada');s.click('Grace');s.home()
 s.click('Series');s.open_library('Series');settle();s.click('Orbit Nine');s.contains('3 of 12 episodes watched')
-s.click('Switch profile, Grace');s.click('Ada');s.contains('What are we watching?')
+s.click('Switch profile, Grace');s.click('Ada');s.home()
 s.click('Series');s.open_library('Series');settle();s.click('Orbit Nine');s.contains('Unwatched')
 wait(lambda:'Play trailer' in texts(),"the show's Play trailer")
 

@@ -111,6 +111,50 @@ def return_from_launcher(root):
     # under it, so the record alone cannot prove the app survived: the process must be the same.
     if app_activity()!=before or app_process()!=process:
         raise AssertionError('The app was recreated after the TV launcher came to the front; the original had stopped.')
+HOME_HEADING='What are we watching?'
+def is_home(root=None):
+    """Home is in front: its heading without QueuePilot (the demo, or Plex alone), or the guide's
+    Watching control with QueuePilot connected. Compose keeps the control's name on a child node."""
+    nodes=(root if root is not None else screen()).iter('node')
+    return any(n.get('text')==HOME_HEADING or (n.get('content-desc','').startswith('Watching, ') and n.get('content-desc','').endswith('. Change people')) for n in nodes)
+def home(tries=10):
+    for _ in range(tries):
+        if is_home():return
+        time.sleep(.6)
+    raise AssertionError('Home is not in front\n'+text())
+def choose_people(*names):
+    """From Watching: Who's watching, pick exactly these fixture people (none for Everyone), Show,
+    then Watching again. The choice is the people filter that Home and Watching read."""
+    click("Who's watching");contains("Who's watching?");time.sleep(1)
+    def state(name):
+        node=next((n for n in screen().iter('node') if n.get('clickable')=='true' and any(c.get('content-desc')==name for c in n.iter('node'))),None)
+        return node.get('state-desc') if node is not None else None
+    if state('Everyone')!='Selected':click('Everyone')
+    for name in names:
+        click(name)
+        for _ in range(10):
+            if state(name)=='Selected':break
+            time.sleep(.4)
+    # The button, by the remote: Down until it has focus, then OK.
+    def focused_label():
+        node=next((n for n in screen().iter('node') if n.get('focused')=='true'),None)
+        return next(((c.get('content-desc') or c.get('text')) for c in node.iter('node') if (c.get('content-desc') or c.get('text'))),'') if node is not None else ''
+    for _ in range(6):
+        if focused_label().startswith('Show '):break
+        adb('shell','input','keyevent','20');time.sleep(.5)
+    assert focused_label().startswith('Show '),('Down reaches the Show button',focused_label())
+    adb('shell','input','keyevent','23');time.sleep(1)
+    home(30);click('Watching');contains('Your watching queues')
+def tap_desc(part):
+    """Taps the first node whose spoken name contains part, as the guide's blocks name themselves
+    with their times, which a check cannot know in advance. Returns that name."""
+    for _ in range(10):
+        node=next((n for n in screen().iter('node') if part in n.get('content-desc','')),None)
+        if node is not None:
+            x1,y1,x2,y2=map(int,re.findall(r'\d+',node.get('bounds')))
+            adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(.5);return node.get('content-desc')
+        time.sleep(.6)
+    raise AssertionError('Missing control containing: '+part+'\n'+text())
 def has_desc(value):return any(n.get('content-desc')==value for n in screen().iter('node'))
 def text():return '\n'.join(n.get('text','') for n in screen().iter('node'))
 def choose_display_size(percent):
@@ -267,7 +311,7 @@ def main():
     hardware=adb('shell','getprop','ro.hardware').decode().strip()
     assert hardware in ('ranchu','goldfish'),'This test must never target a physical TV'
     post('_online');adb('logcat','-b','crash','-c');adb('shell','pm','clear',PACKAGE);launch();contains('Your people. Your queues.');shot('welcome')
-    click('Explore the demo');contains('What are we watching?');shot('queue-home')
+    click('Explore the demo');home();shot('queue-home')
     assert not any(n.get('class')=='android.widget.EditText' for n in screen().iter('node'))
     adb('shell','input','keyevent','21');adb('shell','input','keyevent','22')
     before=next(n for n in screen().iter('node') if n.get('focused')=='true').get('content-desc','')
@@ -282,16 +326,16 @@ def main():
     post('_expire_next');click('Connect Plex');contains('This code has expired');click('New code');contains('ABCD');post('_claim')
     # No profile choice before Home: sign-in opens the account's own profile, because queues play
     # as the profile each queue names. The picker stays one press away on the rail avatar.
-    contains('What are we watching?');contains('Demo Cinema');shot('signed-in-own-profile')
+    home();contains('Demo Cinema');shot('signed-in-own-profile')
     click('Switch profile, Ada');contains('Choose a Plex profile');shot('profile-picker')
-    click('Morgan');enter_pin('1111');contains("Plex couldn't unlock that profile");click('Choose profile');click('Ada');contains('What are we watching?');contains('Demo Cinema');shot('signed-in-home')
+    click('Morgan');enter_pin('1111');contains("Plex couldn't unlock that profile");click('Choose profile');click('Ada');home();contains('Demo Cinema');shot('signed-in-home')
     click('Series');open_library('Series');contains('Orbit Nine');shot('library')
     click('Orbit Nine');contains('Season 1');click('Season 1');contains('S1 · E9 · The signal');click('Orbit Nine, S1 · E9 · The signal');contains('Watch with Ada');contains('Orbit Nine');shot('title')
     click('Play');answer_resume('Resume from 0:04');time.sleep(3);adb('shell','input','keyevent','127');adb('shell','input','keyevent','19');contains('Decoded video: 1280 × 720');click('Cast');contains('Nadia Lane');contains('Omar Reed');cast_photos('Nadia Lane','Omar Reed');shot('cast');click('Close');back();contains('Watch with Ada')
     back();contains('The signal');back();contains('Season 1');back();contains('Orbit Nine')
-    click('Home');click('Switch profile, Ada');click('Grace');contains('What are we watching?');contains('Demo Cinema');click('Series');open_library('Series');contains('Orbit Nine')
-    post('_cloud_offline');post('_offline');click('Home');click('Switch profile, Grace');click('Ada');contains('What are we watching?');click('Series');contains('Saved listing');open_library('Series');contains('Saved listing');contains('Orbit Nine');shot('cached-library')
-    post('_online');click('Home');click('Switch profile, Ada');click('Morgan');enter_pin('2468');contains('What are we watching?');contains('Demo Cinema')
+    click('Home');click('Switch profile, Ada');click('Grace');home();contains('Demo Cinema');click('Series');open_library('Series');contains('Orbit Nine')
+    post('_cloud_offline');post('_offline');click('Home');click('Switch profile, Grace');click('Ada');home();click('Series');contains('Saved listing');open_library('Series');contains('Saved listing');contains('Orbit Nine');shot('cached-library')
+    post('_online');click('Home');click('Switch profile, Ada');click('Morgan');enter_pin('2468');home();contains('Demo Cinema')
     encrypted=app_file('shared_prefs/secrets.xml')
     assert encrypted is None or 'ciphertext' in encrypted and not any(s in encrypted for s in ('fixture-root','fixture-ada','fixture-grace','fixture-morgan'))
     requests=json.load(urllib.request.urlopen('http://127.0.0.1:9010/_requests'))

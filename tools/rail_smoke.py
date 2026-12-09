@@ -42,8 +42,8 @@ def state(expected):
         return (node.get('content-desc')=='Navigation, '+expected,root,x2-x1)
     return wait(lambda:(lambda r:r if r[0] else None)(check()),'the rail to be '+expected)
 
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 key(22,2)  # leave touch mode; focus moves through the queue cards
 
 # Collapsed while focus is in the content: icons only, every entry still named.

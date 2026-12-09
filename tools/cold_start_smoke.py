@@ -16,7 +16,9 @@ import re,subprocess,time
 
 SAVED='Saved queues · reconnect to start playback'
 
-def texts():return [n.get('text','') for n in s.screen().iter('node')]
+def texts():
+    """Every text and description; a guide row names whom it plays as in its description."""
+    return [value for n in s.screen().iter('node') for value in (n.get('text',''),n.get('content-desc','')) if value]
 def wait(predicate,what,seconds=30):
     deadline=time.time()+seconds
     while time.time()<deadline:
@@ -24,7 +26,8 @@ def wait(predicate,what,seconds=30):
         if predicate(current):return current
         time.sleep(.5)
     raise AssertionError('Timed out: '+what+'\n'+'\n'.join(texts()))
-def is_live(current):return 'Plays as Ada' in current and SAVED not in current
+def is_ada(current):return any('Plays as Ada' in t for t in current)
+def is_live(current):return is_ada(current) and SAVED not in current
 def log():return s.adb('logcat','-d','-s','QueuePilotQueues:*').decode()
 def default_network():
     out=s.adb('shell','dumpsys','connectivity').decode()
@@ -57,7 +60,7 @@ s.shot('cold-start-home-live')
 try:
     s.adb('shell','am','force-stop',s.PACKAGE);wifi(False)
     s.adb('logcat','-c');s.launch()
-    wait(lambda t:SAVED in t and 'Plays as Ada' in t,'saved queues while there is no network')
+    wait(lambda t:SAVED in t and is_ada(t),'saved queues while there is no network')
     failure=log()
     assert 'java.net.ConnectException' in failure,failure
     print('No network at the start:',*sorted({l.split('): ',1)[-1].strip() for l in failure.splitlines() if 'Exception' in l and ' at ' not in l}),sep='\n  ',flush=True)

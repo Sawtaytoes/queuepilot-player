@@ -42,7 +42,8 @@ fun QueuePilotTvTheme(scale: Float = 1f, content: @Composable () -> Unit) {
  * [TvTheme.medium]), read from the bundled variable font's named weights; Compose's own weight
  * setting left that font at its thinnest. Each role names the View size it copies: a 52 hero
  * title, a 26 section line, an 18 name or button, a 17 body line, and 16 for chips, the smallest
- * text a Compose screen draws.
+ * text a Compose screen draws. The guide Home adds an 80 title for the focused show or movie and
+ * a 22 name on each guide block and queue.
  */
 private fun queuePilotType(context: Context): Typography {
     val regular = FontFamily(Typeface(TvTheme.regular(context)))
@@ -53,8 +54,10 @@ private fun queuePilotType(context: Context): Typography {
         fontSize = TvUi.typeSize(size).sp
     )
     return Typography(
+        displayMedium = style(80, medium),
         displaySmall = style(52, medium),
         headlineSmall = style(26, medium),
+        titleLarge = style(22, medium),
         titleMedium = style(18, medium),
         bodyLarge = style(17, regular),
         bodyMedium = style(16, regular),

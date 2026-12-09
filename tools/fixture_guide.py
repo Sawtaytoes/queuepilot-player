@@ -37,7 +37,8 @@ _calls = []
 def reset():
     _released.set()
     with _lock:
-        _state.update(is_empty=False, is_failing=False, open=0, most_open=0)
+        # A request still open from before the reset stays counted until it ends.
+        _state.update(is_empty=False, is_failing=False, most_open=_state['open'])
         _calls.clear()
 
 

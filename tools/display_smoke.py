@@ -85,8 +85,8 @@ def focus_outline_visible(percent):
     pixel=tuple(row[(x1+1)*bpp:(x1+1)*bpp+3])
     assert all(abs(a-b)<=16 for a,b in zip(pixel,ACCENT)),(f'No focus outline at {percent}%',pixel,focused.get('bounds'))
 
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 state=s.app_file('shared_prefs/state.xml')
 if state is None:
     # A release build hides its files, so the Settings row shows whether an earlier run, such as
@@ -108,7 +108,7 @@ for percent in (100,70,125):
         state=s.app_file('shared_prefs/state.xml')
         assert state is None or f'name="display-size" value="{percent}"' in state
         s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Settings');wait(lambda:by_text(f'Display size · {percent}%'),'the stored Display size')
-    s.click('Home');s.contains('What are we watching?');assert_text_fits();s.shot(f'display-size-{percent}-home-{label}')
+    s.click('Home');s.home();assert_text_fits();s.shot(f'display-size-{percent}-home-{label}')
     row=first_row();columns[percent]=len(row);assert_text_fits();focus_outline_visible(percent);s.shot(f'display-size-{percent}-films-{label}')
     assert all(bounds(n)[2]<=width for n in row),'A poster runs off the screen'
 assert columns[70]>columns[100]>columns[125],columns

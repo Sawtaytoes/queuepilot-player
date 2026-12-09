@@ -26,10 +26,10 @@ def pin(digits):
     for digit in digits:s.click(digit)
     s.click('Unlock')
 def to_profile(name):
-    s.click('Home');s.contains('What are we watching?')
+    s.click('Home');s.home()
     current=next((n.get('content-desc') for n in nodes() if (n.get('content-desc') or '').startswith('Switch profile, ')),'')
     if current!='Switch profile, '+name:
-        s.click(current);s.contains('Choose a Plex profile');s.click(name);s.contains('What are we watching?')
+        s.click(current);s.contains('Choose a Plex profile');s.click(name);s.home()
 def playing(what):
     """Waits for the player, then pauses it so its controls and status stay on screen."""
     time.sleep(4);s.adb('shell','input','keyevent','127')
@@ -73,7 +73,7 @@ playing('library playback')
 media=[r for r in requests_after(mark) if r['path'] in ('/library/metadata/102','/video/sample.mp4')]
 assert media and all(r['profile']=='grace' for r in media),('A library title plays as the chosen profile',media)
 s.shot('library-title-chosen-profile')
-s.back();s.contains('Watch with Grace');s.click('Home');s.contains('What are we watching?')
+s.back();s.contains('Watch with Grace');s.click('Home');s.home()
 
 # 4. A locked queue asks for the TV PIN. Wrong PINs count down, the fifth waits, the right PIN
 # plays the queue as its own profile, and the unlock rides on later requests.

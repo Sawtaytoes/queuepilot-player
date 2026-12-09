@@ -48,8 +48,8 @@ def open_archive():
 
 TITLES=archive('titleSort');TOTAL=len(TITLES)
 post('_native_reset')
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 
 # 1. Title order by default, with the count and the letter bar.
 open_archive();wait_text(f'{TOTAL} titles · Sorted by Title')

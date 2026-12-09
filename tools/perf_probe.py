@@ -90,9 +90,9 @@ def sign_in():
     """A fresh fixture account signed in as Ada, with the fixture QueuePilot connected."""
     wait_for_network()
     s.post('_online');s.adb('shell','pm','clear',s.PACKAGE);s.launch();wait_text('Your people. Your queues.')
-    s.click('Explore the demo');wait_text('What are we watching?')
-    s.click('Settings');s.click('Connect Plex');wait_text('ABCD');s.post('_claim');wait_text('What are we watching?')
-    if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');wait_text('What are we watching?')
+    s.click('Explore the demo');s.home(30)
+    s.click('Settings');s.click('Connect Plex');wait_text('ABCD');s.post('_claim');s.home(30)
+    if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home(30)
     s.click('Watching')
     if 'Connect QueuePilot' in s.text():
         s.click('Connect QueuePilot')
@@ -100,7 +100,7 @@ def sign_in():
         x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')))
         s.adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));s.adb('shell','input','text','http://10.0.2.2:9010')
         s.adb('shell','input','keyevent','4');s.click('Connect');time.sleep(2)
-    s.click('Home');wait_text('What are we watching?');time.sleep(3)
+    s.click('Home');s.home(30);time.sleep(3)
 
 def measure(label,quick):
     result={'label':label}
@@ -117,7 +117,7 @@ def measure(label,quick):
     result['coldStartMsMedian']=statistics.median(cold_ok) if cold_ok else None
     result['hotStartMsMedian']=statistics.median(hot_ok) if hot_ok else None
     # Home: move focus across the queue cards and down through the rows.
-    s.adb('shell','am','force-stop',s.PACKAGE);s.launch();wait_text('What are we watching?');time.sleep(4)
+    s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.home(30);time.sleep(4)
     result['homeMemory']=meminfo()
     gfx_reset()
     key('right',4);key('left',4);key('down',4);key('up',4)
@@ -146,7 +146,7 @@ def measure(label,quick):
 def strict_pass():
     """Launch with StrictMode, walk Home, a grid, a title and a few seconds of playback."""
     s.adb('logcat','-c')
-    s.adb('shell','am','force-stop',s.PACKAGE);start(('--ez','strict-mode','true'));wait_text('What are we watching?');time.sleep(4)
+    s.adb('shell','am','force-stop',s.PACKAGE);start(('--ez','strict-mode','true'));s.home(30);time.sleep(4)
     key('right',3);key('down',3)
     s.click('Movies');s.open_library('Archive');wait_text('titles · Sorted by Title');time.sleep(3)
     s.click('Jump to #');key('down',6,pause=.4);key('enter');wait_text('Watch with Ada');time.sleep(2)

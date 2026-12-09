@@ -74,8 +74,8 @@ def first_row(prefix):
     return [n for n in cards if bounds(n)[1]==bounds(first)[1] and bounds(n)[3]>bounds(n)[1]]
 
 s.post('_online');s.post('_native_reset')
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 set_size(100)
 s.click('Watching');wait_text('Your watching queues')
 if 'Clear' in texts():s.click('Clear')
@@ -325,6 +325,6 @@ s.shot('history-panel');s.click('Open the queue');wait_text('Show whole queue ·
 s.back();wait_text('3 sittings in 2 queues · Last 30 days')
 s.click('Period, Last 30 days');s.click('Last 7 days');wait_text('3 sittings in 2 queues · Last 7 days')
 assert get('/_history_requests')[-1]=={'days':7}
-s.click('Home');s.contains('What are we watching?')
+s.click('Home');s.home()
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
 print(f'PASS: Up next in play order (list, grid, and shuffled) with a switch to the whole queue, full queue list and grid chosen by the server ({columns} grid columns at 100/125%), lineup start and end, folded watched items, Start here (only and continue), watched marks with the Plex-history and Rules refusals, the player Up next action, and history by queue and sitting with approximate times and a period choice',flush=True)

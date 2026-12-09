@@ -13,6 +13,7 @@ import android.widget.ImageView;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Loads card and title artwork off the main thread.
@@ -74,14 +75,43 @@ final class ArtworkLoader {
       int width,
       BooleanSupplier isWanted) {
     if (thumb.isEmpty()) return;
-    registerTrim(view.getContext());
     ViewGroup.LayoutParams layout = view.getLayoutParams();
     int targetWidth = layout != null && layout.width > 0 ? layout.width : 0;
     int targetHeight = layout != null && layout.height > 0 ? layout.height : 0;
+    load(
+        view.getContext(),
+        origin,
+        secret,
+        thumb,
+        width,
+        targetWidth,
+        targetHeight,
+        isWanted,
+        view::setImageBitmap);
+  }
+
+  /**
+   * Like {@link #load(ImageView, String, String, String, int, BooleanSupplier)}, for a screen
+   * without an ImageView, such as a Compose screen: the picture, decoded no larger than needed to
+   * cover {@code targetWidth} by {@code targetHeight} pixels (0 for unknown), goes to {@code done}
+   * on the main thread. A remembered picture goes at once, before this returns.
+   */
+  static void load(
+      Context context,
+      String origin,
+      String secret,
+      String thumb,
+      int width,
+      int targetWidth,
+      int targetHeight,
+      BooleanSupplier isWanted,
+      Consumer<Bitmap> done) {
+    if (thumb.isEmpty()) return;
+    registerTrim(context);
     String key = cacheKey(origin, secret, thumb, width, targetWidth, targetHeight);
     Bitmap cached = Runtime.cache.get(key);
     if (cached != null) {
-      view.setImageBitmap(cached);
+      done.accept(cached);
       return;
     }
     Runtime.images.execute(
@@ -97,7 +127,7 @@ final class ArtworkLoader {
             Runtime.cache.put(key, image);
             Runtime.main.post(
                 () -> {
-                  if (isWanted.getAsBoolean()) view.setImageBitmap(image);
+                  if (isWanted.getAsBoolean()) done.accept(image);
                 });
           } catch (Exception ignored) {
             // The card keeps its plain background.

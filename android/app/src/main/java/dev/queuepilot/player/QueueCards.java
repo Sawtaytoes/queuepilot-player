@@ -2,7 +2,6 @@ package dev.queuepilot.player;
 
 import android.view.Gravity;
 import android.view.View;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -24,11 +23,10 @@ final class QueueCards {
   }
 
   /**
-   * Draws the filter notice and every queue. Home uses scrolling rows; Watching uses a
-   * grid. Returns the first queue card, or null when no queue is shown.
+   * Draws the filter notice and every queue in a grid, for Watching. Returns the first queue
+   * card, or null when no queue is shown.
    */
-  View renderQueueGroups(
-      LinearLayout area, JSONObject all, JSONObject shown, String origin, boolean isRow) {
+  View renderQueueGroups(LinearLayout area, JSONObject all, JSONObject shown, String origin) {
     JSONArray allQueues = all.optJSONArray("queues"), shownQueues = shown.optJSONArray("queues");
     int total = allQueues == null ? 0 : allQueues.length();
     int count = shownQueues == null ? 0 : shownQueues.length();
@@ -36,35 +34,23 @@ final class QueueCards {
       JSONObject queue = allQueues.optJSONObject(i);
       if (queue != null) host.knownQueues.put(queue.optString("id"), queue);
     }
-    // Home always offers Who's watching, one press above the cards; a filter also says what it
-    // hides and offers Clear.
-    if (shown != all || isRow) {
+    // A filter says what it hides, offers Who's watching to change it, and offers Clear.
+    if (shown != all) {
       LinearLayout notice = host.ui.row();
       notice.setGravity(Gravity.CENTER_VERTICAL);
-      String line = shown != all ? QueueList.filterSummary(count, total) : QueueList.everyoneSummary(total);
-      TextView summary = host.ui.text(line, 15, TvUi.WHITE);
+      TextView summary = host.ui.text(QueueList.filterSummary(count, total), 15, TvUi.WHITE);
       summary.setTag("queue-filter-summary");
       summary.setPadding(0, 0, host.dp(14), 0);
       notice.addView(summary);
-      if (isRow) {
-        TextView change =
-            host.ui.button("Change people", R.drawable.lucide_users, () -> host.navigate(new Screen("who")), false);
-        change.setTag("whos-watching");
-        notice.addView(change);
-      }
-      if (shown != all) {
-        TextView clear =
-            host.ui.button(
-                "Clear",
-                () -> {
-                  host.prefs().edit().remove("queue-people").apply();
-                  host.render(host.current);
-                },
-                false);
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
-        gap.leftMargin = isRow ? host.dp(10) : 0;
-        notice.addView(clear, gap);
-      }
+      TextView clear =
+          host.ui.button(
+              "Clear",
+              () -> {
+                host.prefs().edit().remove("queue-people").apply();
+                host.render(host.current);
+              },
+              false);
+      notice.addView(clear);
       area.addView(notice);
       host.ui.gap(area, 14);
     }
@@ -83,19 +69,9 @@ final class QueueCards {
     int columns = host.columns(3), width = host.itemWidth(columns);
     LinearLayout row = null;
     for (int i = 0; i < list.size(); i++) {
-      if (row == null || (!isRow && i % columns == 0)) {
-        if (isRow) {
-          HorizontalScrollView scroll = new HorizontalScrollView(host);
-          scroll.setHorizontalScrollBarEnabled(false);
-          scroll.setClipToPadding(false);
-          row = host.ui.row();
-          row.setPadding(host.dp(3), host.dp(3), host.dp(3), host.dp(3));
-          scroll.addView(row);
-          area.addView(scroll);
-        } else {
-          row = host.ui.row();
-          area.addView(row);
-        }
+      if (row == null || i % columns == 0) {
+        row = host.ui.row();
+        area.addView(row);
         host.ui.gap(area, 18);
       }
       LinearLayout card = queueCard(list.get(i), width, origin);

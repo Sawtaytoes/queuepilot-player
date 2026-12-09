@@ -1,6 +1,6 @@
 # QueuePilot TV
 
-A native Android TV preview with a queue-first home screen, Plex device-link sign-in,
+A native Android TV preview with a TV-guide home screen of QueuePilot queues, Plex device-link sign-in,
 profile selection, artwork browsing, and a Media3 player. The launcher label is
 **QueuePilot**. It keeps the existing `dev.queuepilot.player.prototype` application ID, so
 it updates the app formerly labeled QueuePilot Lab in place.
@@ -15,12 +15,33 @@ picker, where protected profiles use their existing Plex Home PIN. No API token,
 Plex server address needs to be entered on the television. The profile picker marks a
 protected profile **🔒 PIN** and the account owner **Owner**; other profiles carry no label.
 
-The home screen follows the approved queue-first presentation: a left navigation rail,
-queues first, continuation below, and library browsing. The rail shows icons only while
-focus is in the content and expands with labels when focus moves left onto it; Left lands on
-the selected entry, and Back from a top-level screen returns to the rail. Home lists every queue in the
-server's order. A card names its audience as text ("Ada, Grace") beside the faces, and says
-whom the queue plays as ("Plays as Grace") as information only: nobody chooses a profile to
+The rail shows icons only while focus is in the content and expands with labels when focus
+moves left onto it; Left lands on the selected entry, and Back from a top-level screen returns
+to the rail.
+
+With QueuePilot connected, Home is a TV guide. Each queue QueuePilot lists for the people
+watching gets one row, in the server's order. The left column names the queue, shows up to three
+faces and then a "+N" disc, and names its audience as text ("Ada, Grace"). The row shows what the
+queue plays next on one time scale, from Now: one block per title, each named by itself, and a
+marker after the last one: "Stops after this movie", "Stops after 6 episodes", "Queue ends after
+3 episodes", "Keeps playing until you stop", or "Plays up to 12 episodes". The top of the screen
+describes the focused block: its backdrop, name, episode line and year, when it starts and ends,
+its length, and the clock. Every row and the ruler scroll sideways together; Up and Down move by
+time, and Back returns to the first block and Now. OK on a row's first block starts the queue
+where it left off. OK on a later block of a Picks queue starts the queue from that title; in a
+Rules queue it opens the full queue at that title. OK on a queue's name opens its full queue.
+Rows are read from QueuePilot three at a time, the rows on screen first, and each fills in as it
+answers; a row that cannot be read says why. Home reads the rows again whenever it opens, and
+after 9 minutes, before QueuePilot forgets the lineup it showed. The media server's own
+Continue watching row is under the guide, named by its server. Library, Search, History,
+Watching, and Settings stay on the rail.
+
+At the top left, the **Watching** control names the people watching, with their faces. Up from
+the first row reaches it, and OK opens **Who's watching?**. It stays on screen when QueuePilot
+cannot be reached. Without QueuePilot, Home shows the library and a card to connect QueuePilot.
+
+Watching lists every queue as a card. A card names its audience as text beside the faces, and
+says whom the queue plays as ("Plays as Grace") as information only: nobody chooses a profile to
 use a queue, because QueuePilot plays each queue as the profile it names. A queue locked on the
 TV carries a lock. When QueuePilot cannot be reached, Home and Watching show the last saved
 queues under "Saved queues · reconnect to start playback" and keep asking: after 2, 4, 8, 15
@@ -32,12 +53,13 @@ QueuePilot's people, not Plex profiles, with **Everyone** first and chosen by de
 person picks or removes them; picking a person ends Everyone, and removing the last person
 turns Everyone back on. Under the faces, QueuePilot's own answer for those people says how many
 queues fit, and the button reads "Show N queues". The choice is the people filter that Home and
-Watching already use, so it survives a restart. Home's **Change people** button, above the queue
-cards, opens the screen again with the current choice; Back there leaves the choice unchanged.
+Watching already use, so it survives a restart. Home's **Watching** control and Watching's
+**Who's watching** button open the screen again with the current choice; Back there leaves the
+choice unchanged.
 A start from a card or the remote never stops at this screen. It is the app's first screen in
-Kotlin and Compose for TV. While a people filter is active, Home and Watching say "Showing N of M
-queues" with a one-press **Clear**. The continue cards name
-the queue or the media server they come from; an episode is named by its show, then
+Kotlin and Compose for TV, with the guide Home. While a people filter is active, Watching says
+"Showing N of M queues" with a one-press **Clear**. The continue cards name
+the media server they come from; an episode is named by its show, then
 "S1 · E9 · Title". The rail's avatar switches profile. The chosen profile is used for library browsing,
 search, title screens, a single title played outside a queue, and the server's own continue
 row; a queue always plays as its own profile. D-pad focus outlines the selected
@@ -45,8 +67,8 @@ card. Back returns to the preceding screen. Libraries use square-cornered artwor
 and configuration dialogs use bounded widths. **Explore the demo** opens a fictional
 catalog for reviewing the same native layout without an account.
 
-Every queue card, the Home resume card, and the player's queue controls have an **Up next**
-action. The queue page opens on **Up next**: the items QueuePilot plays next, in play order. It
+Every queue card, each queue's name on Home, and the player's queue controls have an **Up
+next** action. The queue page opens on **Up next**: the items QueuePilot plays next, in play order. It
 is tonight's lineup from the QueuePilot engine, in the engine's order, which is random for a
 shuffled queue. A show appears only as the episodes the lineup takes from it, never as its
 whole episode list, and watched items and later episodes are left out. **Show whole queue**
@@ -252,7 +274,8 @@ still uses the libass renderer.
 
 **Resume.** A title with a saved position asks first: **Resume from 12:34** or **Start from the
 beginning**. Resuming honors Rewind on resume. Back closes the question and plays nothing. A
-queue continues where QueuePilot says, without asking: its card already says Resume queue.
+queue continues where QueuePilot says, without asking: a queue's card or its first block on Home
+starts it where it left off.
 
 **Chapters.** When Plex has chapters for the title (`includeChapters=1`), the player's top bar
 and its options menu offer **Chapters**: a panel anchored to the control that opened it, with

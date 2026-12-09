@@ -252,6 +252,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               @Override
               public void handleOnBackPressed() {
                 View focused = getWindow().getDecorView().findFocus();
+                // On the guide, Back first returns to the row's first block and Now.
+                if (playerView == null
+                    && focused != null
+                    && !isInRail(focused)
+                    && current != null
+                    && "home".equals(current.kind())
+                    && guideHome.back()) return;
                 if (playerView == null
                     && isTopLevel()
                     && railSelected != null
@@ -407,7 +414,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private LinearLayout rail;
   private FrameLayout shellRoot;
-  private ScrollView contentScroll;
+  private FrameLayout contentScroll;
   private View railSelected;
   private final List<View> railLabels = new ArrayList<>();
   private boolean isRailExpanded;
@@ -525,6 +532,20 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     setContentView(root);
   }
 
+  /**
+   * The shell with a full-height screen, such as a Compose screen, in place of the scrolling
+   * content column. It takes the column's place, so the open rail's scrim still covers it.
+   */
+  void shell(String selected, View screen) {
+    shell(selected);
+    ViewGroup root = (ViewGroup) contentScroll.getParent();
+    FrameLayout frame = new FrameLayout(this);
+    frame.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+    root.addView(frame, root.indexOfChild(contentScroll), contentScroll.getLayoutParams());
+    root.removeView(contentScroll);
+    contentScroll = frame;
+  }
+
   private View nav(LinearLayout rail, String label, int icon, String selected, Runnable action) {
     boolean isSelected = label.equals(selected);
     LinearLayout entry = ui.row();
@@ -560,6 +581,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     lp.bottomMargin = dp(5);
     rail.addView(entry, lp);
     return entry;
+  }
+
+  /** Moves focus to the rail's selected entry; false when the rail is not on screen. */
+  boolean focusRail() {
+    if (railSelected == null || rail == null || !rail.isAttachedToWindow()) return false;
+    return railSelected.requestFocus();
   }
 
   private boolean isInRail(View view) {
@@ -702,6 +729,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   final SignInScreen signInScreen = new SignInScreen(this);
 
   final HomeScreen homeScreen = new HomeScreen(this);
+
+  final GuideHome guideHome = new GuideHome(this);
 
   final QueueLoader queueLoader = new QueueLoader(this);
 
@@ -1732,6 +1761,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     playerScreen.releasePlayer();
     playbackReports.awaitSavedEvents();
     network.shutdownNow();
+    guideHome.close();
     // A sender still running finishes its request. The outbox executor belongs to the process.
     progressNetwork.shutdown();
     if (networkCallback != null) {

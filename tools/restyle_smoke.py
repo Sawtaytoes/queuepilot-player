@@ -78,8 +78,8 @@ def films_columns():
     return len([n for n in posters if bounds(n)[1]==top])
 
 s.post('_online');s.post('_native_reset')
-s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.contains('What are we watching?')
-if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.contains('What are we watching?')
+s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
+if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 
 # Auto from the screen and the distance: 97 in at 6.5 ft is 65%.
 open_panel()
@@ -95,7 +95,7 @@ for mode,setting in (('auto','Display size · Auto · 65%'),('100','Display size
     if mode=='100':choose('100%',setting)
     assert size_label()==setting,(size_label(),setting)
     open_panel();time.sleep(.6);s.shot(f'restyle-{mode}-settings-display-size');cancel_panel()
-    s.click('Home');s.contains('What are we watching?');key(22);time.sleep(1);s.shot(f'restyle-{mode}-home')
+    s.click('Home');s.home();key(22);time.sleep(1);s.shot(f'restyle-{mode}-home')
     s.click('Watching');wait_text('Your watching queues')
     if 'Clear' in texts():s.click('Clear')
     wait_text('Plays as Ada')
@@ -112,7 +112,7 @@ for mode,setting in (('auto','Display size · Auto · 65%'),('100','Display size
     time.sleep(3);key(127);wait_text('S2 · E3 · The return');time.sleep(.8)
     s.shot(f'restyle-{mode}-player')
     s.back();wait_text('Show whole queue · 10 items')
-    s.click('Home');s.contains('What are we watching?')
+    s.click('Home');s.home()
     columns[mode]=films_columns();s.shot(f'restyle-{mode}-films');s.click('Home')
 assert columns['auto']>columns['100'],('Auto at 65% must show more columns than 100%',columns)
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()

@@ -41,7 +41,7 @@ assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','gol
 s.post('_online');s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home')
 if not s.has_desc('Switch profile, Ada'):
     s.click(next(n.get('content-desc') for n in nodes() if n.get('content-desc','').startswith('Switch profile, ')));s.click('Ada')
-s.contains('What are we watching?')
+s.home()
 
 # The setting defaults to Ask.
 s.click('Settings');s.click('Playback');assert s.has_desc("When a file can't play directly · Ask");s.back();s.back()
