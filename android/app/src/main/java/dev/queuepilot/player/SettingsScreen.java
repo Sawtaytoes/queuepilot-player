@@ -81,7 +81,7 @@ final class SettingsScreen {
         host.ui.card(
             "Plex Home",
             R.drawable.lucide_users,
-            "Who's watching?",
+            "Plex profile",
             "Choose a profile and its library access.",
             "Switch profile",
             () -> host.navigate(new Screen("profiles")),

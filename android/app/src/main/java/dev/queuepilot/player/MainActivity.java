@@ -294,7 +294,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     queueLoader.watchDefaultNetwork();
     setProfile(prefs().getString("active", "demo-ada"));
-    if (profile != null || prefs().getBoolean("preview", false)) home();
+    // A cold start asks who is watching before Home (WhoIsWatching.isAskedAtStart).
+    if (state == null && whoIsWatching.isAskedAtStart(getIntent())) render(new Screen("who"));
+    else if (profile != null || prefs().getBoolean("preview", false)) home();
     else if (!account.optString("token").isEmpty()) profilePicker.openOwnProfile();
     else render(new Screen("welcome"));
     // A recreated activity gets its first intent back; that start already happened.
@@ -311,6 +313,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   final ProfilePicker profilePicker = new ProfilePicker(this);
+  final WhoIsWatching whoIsWatching = new WhoIsWatching(this);
 
   void setProfile(String id) {
     profile = null;
@@ -391,6 +394,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       case "details" -> titleScreen.details(screen.entry());
       case "demo" -> demoCatalog.demoSeason();
       case "queues" -> watchingScreen.queues();
+      case "who" -> whoIsWatching.open();
       case "fullqueue" -> fullQueueScreen.fullQueue(screen.path(), screen.title());
       case "history" -> historyScreen.history();
       case "search" -> searchScreen.search(screen);

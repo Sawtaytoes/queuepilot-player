@@ -1,19 +1,65 @@
 package dev.queuepilot.player
 
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Typeface
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
 
 /**
  * The QueuePilot look for screens written in Compose for TV. Every color comes from [TvTheme],
  * so a Compose screen and a View screen draw the same tokens; this file holds no color literal
- * of its own (`tools/theme_check.py` enforces that). The first screen moved to Compose adds
- * Outfit and the type ramp here.
+ * of its own (`tools/theme_check.py` enforces that). Text is Outfit at the View screens' sizes.
+ * [scale] is the viewer's Display size ([TvUi.scale]): every dp and sp in the screen is drawn
+ * that much larger or smaller, as the View screens are.
  */
 @Composable
-fun QueuePilotTvTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = queuePilotColors, content = content)
+fun QueuePilotTvTheme(scale: Float = 1f, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val context = LocalContext.current
+    val type = remember(context) { queuePilotType(context) }
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density * scale, density.fontScale)
+    ) {
+        MaterialTheme(colorScheme = queuePilotColors, typography = type, content = content)
+    }
+}
+
+/**
+ * The type ramp, in Charcuterie's font.sans, Outfit, at the View screens' sizes
+ * ([TvUi.typeSize]). Each weight is the typeface the View screens draw ([TvTheme.regular] and
+ * [TvTheme.medium]), read from the bundled variable font's named weights; Compose's own weight
+ * setting left that font at its thinnest. Each role names the View size it copies: a 52 hero
+ * title, a 26 section line, an 18 name or button, a 17 body line, and 16 for chips, the smallest
+ * text a Compose screen draws.
+ */
+private fun queuePilotType(context: Context): Typography {
+    val regular = FontFamily(Typeface(TvTheme.regular(context)))
+    val medium = FontFamily(Typeface(TvTheme.medium(context)))
+    fun style(size: Int, family: FontFamily) = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Normal,
+        fontSize = TvUi.typeSize(size).sp
+    )
+    return Typography(
+        displaySmall = style(52, medium),
+        headlineSmall = style(26, medium),
+        titleMedium = style(18, medium),
+        bodyLarge = style(17, regular),
+        bodyMedium = style(16, regular),
+        labelLarge = style(18, medium)
+    )
 }
 
 /**

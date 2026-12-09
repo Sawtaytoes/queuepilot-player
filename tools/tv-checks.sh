@@ -47,6 +47,8 @@ check cold_start_smoke.py
 check remote_start_smoke.py
 # A queue start that the server's closing kept connection dropped is sent again (the same state).
 check kept_connection_smoke.py
+# Who's watching at a cold start, with the fixture QueuePilot connected; it ends on Everyone.
+check who_watching_smoke.py
 check restyle_smoke.py
 check library_smoke.py
 check title_smoke.py

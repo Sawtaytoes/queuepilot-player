@@ -7,7 +7,7 @@ plugins {
 android {
     namespace 'dev.queuepilot.player'
     compileSdk 36
-    defaultConfig { applicationId 'dev.queuepilot.player.prototype'; minSdk 30; targetSdk 36; versionCode 22; versionName '0.6.7-preview' }
+    defaultConfig { applicationId 'dev.queuepilot.player.prototype'; minSdk 30; targetSdk 36; versionCode 23; versionName '0.6.8-preview' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { compose true }
     sourceSets.main.jniLibs.srcDirs = ['build/native-libs']

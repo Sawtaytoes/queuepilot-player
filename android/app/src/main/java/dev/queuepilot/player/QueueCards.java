@@ -36,21 +36,35 @@ final class QueueCards {
       JSONObject queue = allQueues.optJSONObject(i);
       if (queue != null) host.knownQueues.put(queue.optString("id"), queue);
     }
-    if (shown != all) {
+    // Home always offers Who's watching, one press above the cards; a filter also says what it
+    // hides and offers Clear.
+    if (shown != all || isRow) {
       LinearLayout notice = host.ui.row();
       notice.setGravity(Gravity.CENTER_VERTICAL);
-      TextView summary = host.ui.text(QueueList.filterSummary(count, total), 15, TvUi.WHITE);
+      String line = shown != all ? QueueList.filterSummary(count, total) : QueueList.everyoneSummary(total);
+      TextView summary = host.ui.text(line, 15, TvUi.WHITE);
       summary.setTag("queue-filter-summary");
       summary.setPadding(0, 0, host.dp(14), 0);
       notice.addView(summary);
-      notice.addView(
-          host.ui.button(
-              "Clear",
-              () -> {
-                host.prefs().edit().remove("queue-people").apply();
-                host.render(host.current);
-              },
-              false));
+      if (isRow) {
+        TextView change =
+            host.ui.button("Change people", R.drawable.lucide_users, () -> host.navigate(new Screen("who")), false);
+        change.setTag("whos-watching");
+        notice.addView(change);
+      }
+      if (shown != all) {
+        TextView clear =
+            host.ui.button(
+                "Clear",
+                () -> {
+                  host.prefs().edit().remove("queue-people").apply();
+                  host.render(host.current);
+                },
+                false);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
+        gap.leftMargin = isRow ? host.dp(10) : 0;
+        notice.addView(clear, gap);
+      }
       area.addView(notice);
       host.ui.gap(area, 14);
     }

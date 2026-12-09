@@ -29,7 +29,7 @@ def to_profile(name):
     s.click('Home');s.contains('What are we watching?')
     current=next((n.get('content-desc') for n in nodes() if (n.get('content-desc') or '').startswith('Switch profile, ')),'')
     if current!='Switch profile, '+name:
-        s.click(current);s.contains("Who's watching?");s.click(name);s.contains('What are we watching?')
+        s.click(current);s.contains('Choose a Plex profile');s.click(name);s.contains('What are we watching?')
 def playing(what):
     """Waits for the player, then pauses it so its controls and status stay on screen."""
     time.sleep(4);s.adb('shell','input','keyevent','127')

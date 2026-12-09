@@ -15,8 +15,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Who's watching: the Plex Home profile picker with its PIN pad, and server discovery for the
- * chosen profile, which connects directly to the best server address.
+ * The Plex Home profile picker with its PIN pad, and server discovery for the chosen profile,
+ * which connects directly to the best server address. It is not Who's watching ({@link
+ * WhoIsWatching}), which picks QueuePilot people; a Plex profile only sets library access.
  */
 @androidx.media3.common.util.UnstableApi
 final class ProfilePicker {
@@ -53,7 +54,7 @@ final class ProfilePicker {
 
   void chooseProfile() {
     host.shell("");
-    host.heading("", "Who's watching?");
+    host.heading("", "Choose a Plex profile");
     host.status.setText("Choose a profile to use its library access.");
     LinearLayout row = host.horizontal();
     JSONArray users = host.account.optJSONArray("users");

@@ -205,10 +205,18 @@ def ink(image,box):
     return sum(1 for c in colors if sum(abs(c[i]-ground[i]) for i in range(3))>90)/len(colors)
 def shot(name):Path('/fixtures/'+name+'.png').write_bytes(adb('exec-out','screencap','-p'))
 def post(path):urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9010/'+path,method='POST'),timeout=5).read()
-def launch():
-    """Start the activity and wait for its first frame (am start -W); print the start time."""
+def launch(is_asked=False):
+    """Start the activity and wait for its first frame (am start -W); print the start time. A cold
+    start with QueuePilot connected asks Who's watching first; unless is_asked, Back answers it,
+    which keeps the stored choice and opens Home (who_watching_smoke.py checks the screen)."""
     out=adb('shell','am','start','-W','-n',PACKAGE+'/dev.queuepilot.player.MainActivity','--ez','fixture','true').decode()
     print('Launch:',' '.join(re.findall(r'(?:LaunchState|TotalTime|WaitTime): \S+',out)),flush=True);time.sleep(1)
+    if not is_asked and is_whos_watching():print('Who\'s watching: Back keeps the stored choice',flush=True);back();time.sleep(.7)
+def is_whos_watching():
+    """Who's watching (QueuePilot's people) is in front: its title and its Everyone choice. It reads
+    the window once, without launcher recovery, because return_from_launcher calls launch()."""
+    found=list(dump().iter('node'))
+    return any(n.get('text')=="Who's watching?" for n in found) and any(n.get('content-desc')=='Everyone' for n in found)
 def back():adb('shell','input','keyevent','4');time.sleep(.3)
 def answer_resume(label):
     """A title with a saved position asks before it plays; wait for the question, then answer."""
@@ -275,7 +283,7 @@ def main():
     # No profile choice before Home: sign-in opens the account's own profile, because queues play
     # as the profile each queue names. The picker stays one press away on the rail avatar.
     contains('What are we watching?');contains('Demo Cinema');shot('signed-in-own-profile')
-    click('Switch profile, Ada');contains("Who's watching?");shot('profile-picker')
+    click('Switch profile, Ada');contains('Choose a Plex profile');shot('profile-picker')
     click('Morgan');enter_pin('1111');contains("Plex couldn't unlock that profile");click('Choose profile');click('Ada');contains('What are we watching?');contains('Demo Cinema');shot('signed-in-home')
     click('Series');open_library('Series');contains('Orbit Nine');shot('library')
     click('Orbit Nine');contains('Season 1');click('Season 1');contains('S1 · E9 · The signal');click('Orbit Nine, S1 · E9 · The signal');contains('Watch with Ada');contains('Orbit Nine');shot('title')

@@ -25,8 +25,18 @@ use a queue, because QueuePilot plays each queue as the profile it names. A queu
 TV carries a lock. When QueuePilot cannot be reached, Home and Watching show the last saved
 queues under "Saved queues · reconnect to start playback" and keep asking: after 2, 4, 8, 15
 and 30 seconds, as soon as Android reports a network, and when the app resumes. The live
-queues replace the saved ones as soon as QueuePilot answers. While a people filter is active, Home and
-Watching say "Showing N of M queues" with a one-press **Clear**. The continue cards name
+queues replace the saved ones as soon as QueuePilot answers.
+
+With QueuePilot connected, a cold start asks **Who's watching?** before Home. It lists
+QueuePilot's people, not Plex profiles, with **Everyone** first and chosen by default. OK on a
+person picks or removes them; picking a person ends Everyone, and removing the last person
+turns Everyone back on. Under the faces, QueuePilot's own answer for those people says how many
+queues fit, and the button reads "Show N queues". The choice is the people filter that Home and
+Watching already use, so it survives a restart. Home's **Change people** button, above the queue
+cards, opens the screen again with the current choice; Back there leaves the choice unchanged.
+A start from a card or the remote never stops at this screen. It is the app's first screen in
+Kotlin and Compose for TV. While a people filter is active, Home and Watching say "Showing N of M
+queues" with a one-press **Clear**. The continue cards name
 the queue or the media server they come from; an episode is named by its show, then
 "S1 · E9 · Title". The rail's avatar switches profile. The chosen profile is used for library browsing,
 search, title screens, a single title played outside a queue, and the server's own continue

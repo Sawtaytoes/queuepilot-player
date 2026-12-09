@@ -46,6 +46,11 @@ final class QueueList {
     return "Showing " + shown + " of " + total + (total == 1 ? " queue" : " queues");
   }
 
+  /** Home's line above the queues when nobody is picked in Who's watching. */
+  static String everyoneSummary(int total) {
+    return "Everyone · " + total + (total == 1 ? " queue" : " queues");
+  }
+
   /**
    * The waits before a screen showing saved queues asks QueuePilot again: soon, then less often.
    * At boot, or when a TV wakes, the app can open before Android has a network.
