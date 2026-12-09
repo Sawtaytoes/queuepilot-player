@@ -238,6 +238,9 @@ internal class GuideState {
     var notice by mutableStateOf<String?>("Finding your queues…")
     var watching by mutableStateOf(GuideWatching(emptyList()))
 
+    /** Each person's bedtime, for the ruler's flags, a row's notches, and the top area's line. */
+    var bedtimes by mutableStateOf(GuideBedtimes())
+
     /** Each QueuePilot person's name by id, for the letter on a face without a photo. */
     var names by mutableStateOf(emptyMap<String, String>())
     val faces = mutableStateMapOf<String, ImageBitmap>()

@@ -156,6 +156,28 @@ internal object GuideJson {
         )
     }
 
+    /** A list of ids, as a queue's `people`; empty ids are left out. */
+    fun ids(list: JSONArray?): List<String> =
+        (0 until (list?.length() ?: 0)).map { list?.optString(it).orEmpty() }
+            .filter { it.isNotEmpty() }
+
+    /** QueuePilot's `people`, each by id and name; a person with no name is named by the id. */
+    fun people(list: JSONArray?): List<WatchingPerson> =
+        (0 until (list?.length() ?: 0)).mapNotNull { i ->
+            val person = list?.optJSONObject(i) ?: return@mapNotNull null
+            val id = text(person, "id")
+            if (id.isEmpty()) {
+                null
+            } else {
+                WatchingPerson(
+                    id,
+                    text(person, "displayName").ifEmpty {
+                        id
+                    }
+                )
+            }
+        }
+
     /** A string field; JSON null and a missing field are both empty (optString says "null"). */
     private fun text(json: JSONObject, key: String): String =
         if (json.isNull(key)) "" else json.optString(key)

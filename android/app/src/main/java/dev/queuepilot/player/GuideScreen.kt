@@ -83,8 +83,15 @@ internal object GuideSize {
     val Head = 250.dp
     val Row = 68.dp
     val RowGap = 6.dp
+
+    /** Room for the top area's lines at a larger system font size, too. */
     val Hero = 168.dp
-    val Ruler = 40.dp
+
+    /** The ruler: its flag lane for bedtimes, then the times, 40 dp. */
+    val Ruler = 68.dp
+
+    /** A flag is about 20 dp tall; the lane keeps room for the largest system font size. */
+    val FlagLane = 28.dp
     val PadStart = 24.dp
     val PadEnd = 16.dp
 
@@ -237,7 +244,13 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
                     .padding(start = GuideSize.PadStart, end = GuideSize.PadEnd),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WatchingControl(state, actions, focusers, Modifier.width(GuideSize.Head - 12.dp))
+                // Beside the times, under the flag lane.
+                WatchingControl(
+                    state,
+                    actions,
+                    focusers,
+                    Modifier.padding(top = GuideSize.FlagLane).width(GuideSize.Head - 12.dp)
+                )
                 Spacer(Modifier.width(12.dp))
                 GuideRuler(state, actions, scroll, Modifier.width(viewport).fillMaxSize())
             }

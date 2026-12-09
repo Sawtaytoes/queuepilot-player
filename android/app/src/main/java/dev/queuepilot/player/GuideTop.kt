@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -29,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -211,6 +207,7 @@ internal fun GuideHero(state: GuideState, actions: GuideActions, modifier: Modif
                     Spacer(Modifier.width(6.dp))
                     Text("Then stops", style = type.titleMedium, color = colors.onBackground)
                 }
+                GuideBedtimeFitText(shown, state)
             }
         }
     }
@@ -314,63 +311,7 @@ internal fun WatchingControl(
     }
 }
 
-/** The time ruler over the rows: Now, then each half hour, scrolled with the rows. */
-@Composable
-internal fun GuideRuler(
-    state: GuideState,
-    actions: GuideActions,
-    scroll: GuideScroll,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    val now = state.nowMs
-    val reach = maxOf(state.viewport * 3, state.offset + state.viewport * 2)
-    val first = (now / HALF_HOUR + 1) * HALF_HOUR
-    val ticks = generateSequence(first) { it + HALF_HOUR }
-        .takeWhile { GuideLayout.widthOf(it - now) < reach }
-        // A half hour just after Now would sit under the Now mark.
-        .filter { GuideLayout.widthOf(it - now) >= TICK_CLEAR }
-        .toList()
-    Box(modifier.clipToBounds()) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .wrapContentWidth(Alignment.Start, unbounded = true)
-                .width(reach.dp)
-                .graphicsLayer { translationX = -scroll.value.dp.toPx() }
-        ) {
-            Text(
-                "Now",
-                style = type.bodyMedium,
-                color = colors.onPrimary,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .background(colors.primary, RoundedCornerShape(TvTheme.RADIUS_FULL.dp))
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-            for (tick in ticks) {
-                val x = GuideLayout.widthOf(tick - now)
-                Row(
-                    Modifier.align(Alignment.CenterStart).offset(x = x.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.width(1.dp).height(18.dp).background(colors.borderVariant))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        actions.clock(tick),
-                        style = type.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
 private const val MAX_FACES = 3
-private const val HALF_HOUR = 30 * 60_000L
-private const val TICK_CLEAR = 72f
 private const val BACKDROP_SHARE = 0.62f
 private val BACKDROP_HEIGHT = 250.dp
 private const val BACKDROP_ALPHA = 0.85f

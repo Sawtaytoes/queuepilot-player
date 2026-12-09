@@ -441,7 +441,7 @@ class Handler(fixture_connections.Connections, BaseHTTPRequestHandler):
             queues=[{'id':'ada-watch','title':'Movies & Shows','kind':'picks','people':['ada']},{'id':'movies-grace','title':'Movies','kind':'picks','people':['grace']},{'id':'friends-watch','title':'Movies & Shows · 2','kind':'picks','people':['ada','grace']},{'id':'movies-ada','title':'Movies','kind':'rules','people':['ada']},{'id':'movies-family','title':'Movies','kind':'picks','people':['ada','grace']}]
             for q in queues:q.update(audience=', '.join(names[p] for p in q['people']),playsAs=PLAYS_AS[q['id']],isLocked=q['id'] in LOCKED)
             if selected:queues=[q for q in queues if selected.issubset(set(q['people'])) and 'ada' in selected]
-            self.respond(json.dumps({'queues':queues,'people':[{'id':'ada','displayName':'Ada'},{'id':'grace','displayName':'Grace'}]}),'application/json');return
+            self.respond(json.dumps({'queues':queues,'people':fixture_guide.people(),'timeZone':fixture_guide.TIME_ZONE}),'application/json');return
         if path.startswith('/api/v2/'):
             if cloud_offline:self.respond('{}','application/json',503);return
             token=self.headers.get('X-Plex-Token','')

@@ -28,7 +28,9 @@ marker after the last one: "Stops after this movie", "Stops after 6 episodes", "
 whole: it waits off screen until a sideways scroll brings all of it into view, and a row that has
 ended left of the view keeps its marker at the timeline's left edge. The top of the screen
 describes the focused block: its backdrop, name, episode line and year, when it starts and ends,
-its length, and the clock. Every row and the ruler scroll sideways together; Up and Down move by
+its length, and the clock. The ruler shows Now and each half hour, and a time that an edge of
+the view would cut is left out, so every time it shows is whole. Every row and the ruler scroll
+sideways together; Up and Down move by
 time, and Back returns to the first block and Now. OK on a row's first block starts the queue
 where it left off. OK on a later block of a Picks queue starts the queue from that title; in a
 Rules queue it opens the full queue at that title. OK on a queue's name opens its full queue.
@@ -41,6 +43,17 @@ Watching, and Settings stay on the rail.
 At the top left, the **Watching** control names the people watching, with their faces. Up from
 the first row reaches it, and OK opens **Who's watching?**. It stays on screen when QueuePilot
 cannot be reached. Without QueuePilot, Home shows the library and a card to connect QueuePilot.
+
+A bedtime belongs to a person, and only some people have one; the owner sets it in QueuePilot's
+people editor. Home shows a bedtime only when that person is being watched for (with Everyone,
+everyone's): an amber flag at the time, "Bedtime 8:30 PM · Ada", in a lane of its own above the
+ruler's times so it never hides one; one flag for people who share a time ("Ada and Grace"); and
+an amber notch at the top and bottom edges of each row
+whose people include that person. The top of the screen says how the focused title fits its
+row's earliest bedtime: "Runs 1 h 31 min past Ada's bedtime" or "Done 1 h 9 min before Ada's
+bedtime". A bedtime is a wall-clock time read in QueuePilot's `timeZone`; tonight's is the next
+one, or one that passed less than 6 hours ago, and none shows when it is more than 8 hours away.
+It never blocks, delays, or locks playback.
 
 Watching lists every queue as a card. A card names its audience as text beside the faces, and
 says whom the queue plays as ("Plays as Grace") as information only: nobody chooses a profile to

@@ -26,6 +26,12 @@ It checks that:
 7. With people picked, Home shows only their queues, and the Watching control names them.
 8. With QueuePilot down, the saved queues show with a note, and the Watching control still opens
    Who's watching.
+9. Bedtimes (fixture_guide's switches; invented times 50 and 110 minutes ahead): people who share
+   a bedtime share one amber flag on the ruler; each row has notches only for its own people who
+   are being watched for; the top area says whether the focused title ends before or runs past
+   its row's bedtime; and a person who is not being watched for shows no flag. Throughout,
+   every ruler label (the times, Now, and the flags) is whole, inside the timeline's edges, and
+   clear of every other label, also after a sideways scroll (ruler_whole).
 """
 import smoke as s
 import json,re,time,urllib.request
@@ -85,6 +91,42 @@ def markers_whole(scene):
                 assert box(line)[2]<x2-2,(scene,'A marker line is cut short',line.get('text'),box(line),box(node))
         found.append((name,round((x1-left)/dp)))
     return found
+def flags():
+    """The bedtime flags, left to right on the screen."""
+    found=[(box(n)[0],n.get('text')) for n in nodes() if (n.get('text') or '').startswith('Bedtime ') and ' · ' in n.get('text')]
+    return [text for _,text in sorted(found)]
+def notches():return {n.get('content-desc') for n in nodes() if (n.get('content-desc') or '').startswith('Bedtime, ')}
+TIME=re.compile(r'^\d{1,2}:\d{2}( [AP]M)?$')
+now_width=[]
+def ruler_whole(scene):
+    """Every ruler label is whole and none overlaps another: the half-hour times, Now, and the
+    bedtime flags. The ruler spans the timeline (as in markers_whole) at the Watching control's
+    height, with the flag lane above it. A node's bounds stop at the edge that cuts it, so a cut
+    label touches the edge, and a whole one keeps 4 dp of room. Now starts at the edge when it is
+    shown, so it is checked by its width instead."""
+    tree=nodes()
+    head=next(n for n in tree if (n.get('content-desc') or '').endswith('. Up next'))
+    hx1,_,hx2,_=box(head);dp=(hx2-hx1)/240
+    left=hx2+10*dp;right=box(tree[0])[2]-16*dp
+    control=next(n for n in tree if (n.get('content-desc') or '').startswith('Watching, '))
+    _,top,_,bottom=box(control);top-=36*dp
+    labels=[]
+    for node in tree:
+        text=node.get('text') or ''
+        if not (TIME.match(text) or text=='Now' or (text.startswith('Bedtime ') and ' · ' in text)):continue
+        x1,y1,x2,y2=box(node)
+        if top<=(y1+y2)/2<=bottom and x2>left:labels.append((text,(x1,y1,x2,y2)))
+    for text,(x1,y1,x2,y2) in labels:
+        if text=='Now':
+            now_width.append(x2-x1)
+            assert abs(now_width[-1]-now_width[0])<=2,(scene,'Now is cut',(x1,y1,x2,y2),now_width[0])
+        else:
+            assert x1>=left+2*dp,(scene,'A ruler label is cut at the left edge',text,(x1,y1,x2,y2),round(left))
+        assert x2<=right-2*dp,(scene,'A ruler label is cut at the right edge',text,(x1,y1,x2,y2),round(right))
+    for i,(a,(ax1,ay1,ax2,ay2)) in enumerate(labels):
+        for b,(bx1,by1,bx2,by2) in labels[i+1:]:
+            assert not (ax1<bx2 and bx1<ax2 and ay1<by2 and by1<ay2),(scene,'Two ruler labels overlap',a,b)
+    return [text for text,_ in labels]
 def fresh_home():
     """A new process, so Home starts with no rows read."""
     s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.home(30)
@@ -126,6 +168,7 @@ assert shown.count('Orbit Nine')>=2 and any(t.startswith('E9 · ') for t in show
 assert not any(t.endswith(' titles') or t.startswith('+') for t in shown),'Never "N titles" or "+N more"'
 focus_is('the first row\'s first block',lambda f:f.startswith('Orbit Nine, S1 · E9 · The signal.') and f.endswith('. starts now. Movies & Shows'))
 s.shot('guide-home-everyone');print('Markers at Home:',markers_whole('Home'),flush=True)
+print('Ruler at Home:',ruler_whole('Home'),flush=True)
 
 # 3. The Watching control: Up from the first row, Left to the rail, Down back to the rows.
 key(19);focus_is('the Watching control',lambda f:f==EVERYONE);s.shot('guide-watching-focused')
@@ -146,6 +189,7 @@ assert texts().count('Harbor Lights')>=2,texts()
 wait_text('Plays up to 4 movies');wait_text('More are added as it plays')
 s.shot('guide-scrolled-sideways')
 sideways=markers_whole('scrolled sideways');print('Markers scrolled sideways:',sideways,flush=True)
+print('Ruler scrolled sideways:',ruler_whole('scrolled sideways'),flush=True)
 # The Rules row ended left of the view: its marker stays whole at the timeline's left edge.
 ended=next((x for name,x in sideways if name.startswith('Keeps playing until you stop')),None)
 assert ended is not None and abs(ended)<=2,('The ended row keeps its marker at the left edge',sideways)
@@ -205,7 +249,7 @@ s.post('_online')
 # 7. People picked: only their queues, and the control names them.
 s.click('Watching');s.choose_people('Ada');s.click('Home');s.home(30)
 wait(lambda:watching()=='Watching, Ada. Change people' and len(heads())==4,'Home with Ada')
-time.sleep(2);s.shot('guide-home-filtered');markers_whole('Home with Ada')
+time.sleep(2);s.shot('guide-home-filtered');markers_whole('Home with Ada');ruler_whole('Home with Ada')
 s.click('Watching');s.choose_people();s.click('Home');s.home(30)
 wait(lambda:watching()==EVERYONE and len(heads())==5,'Home with Everyone again')
 
@@ -223,5 +267,39 @@ s.shot('guide-queuepilot-down')
 key(23);wait_text(WHO);s.back();s.home(30)
 s.post('_online')
 
+# 9. Bedtimes. Ada and Grace share one: one flag names both, and each row's notches name only its
+# own people. The first block ends before it; the movie below runs past Grace's.
+s.post('_guide_bedtimes_shared');fresh_home();everyone()
+wait(lambda:len(flags())==1,'one shared bedtime flag')
+assert flags()[0].endswith(' · Ada and Grace'),flags()
+wait(lambda:{'Bedtime, Ada','Bedtime, Grace','Bedtime, Ada and Grace'}<=notches(),'each row\'s notches')
+focus_is('the first block',lambda f:f.endswith('. starts now. Movies & Shows'))
+wait(lambda:any(t.startswith('Done ') and t.endswith(" before Ada's bedtime") for t in texts()),'Done before Ada\'s bedtime')
+s.shot('guide-bedtime-shared');ruler_whole('a shared bedtime')
+key(20);focus_is('the movie',lambda f:f.startswith('Glass City.') and f.endswith('. starts now. Movies'))
+wait(lambda:any(t.startswith('Runs ') and t.endswith(" past Grace's bedtime") for t in texts()),'Runs past Grace\'s bedtime')
+s.shot('guide-bedtime-runs-past');print('Bedtime flags:',flags(),'notches:',sorted(notches()),flush=True)
+# Two times: two flags, earliest first. With only Ada picked, Grace's bedtime is not shown.
+s.post('_guide_bedtimes_split');fresh_home();everyone()
+wait(lambda:len(flags())==2,'two bedtime flags')
+assert flags()[0].endswith(' · Ada') and flags()[1].endswith(' · Grace'),flags()
+s.shot('guide-bedtime-two-flags');print('Ruler with two bedtimes:',ruler_whole('two bedtimes'),flush=True)
+# Every half hour in view keeps its time: a flag has its own lane above them.
+shown_times=[t for t in ruler_whole('two bedtimes') if TIME.match(t)]
+assert len(shown_times)>=4,('A flag hid a time',shown_times)
+# Sideways, the flags and times stay whole at the edges.
+key(22,5);focus_is('the sixth episode',lambda f:f.startswith('Harbor Lights, S2 · E5 · Lights out.'))
+wait_text('Stops after 6 episodes');time.sleep(1)
+print('Ruler with two bedtimes, sideways:',ruler_whole('two bedtimes scrolled sideways'),flush=True)
+s.shot('guide-bedtime-scrolled')
+s.back();focus_is('the first block after Back',lambda f:f.endswith('. starts now. Movies & Shows'))
+s.click('Watching');s.choose_people('Ada');s.click('Home');s.home(30)
+wait(lambda:watching()=='Watching, Ada. Change people' and len(flags())==1,'Ada\'s flag alone')
+assert flags()[0].endswith(' · Ada'),flags()
+wait(lambda:notches()=={'Bedtime, Ada'},'only Ada\'s notches')
+s.shot('guide-bedtime-ada-only');ruler_whole('Ada alone')
+s.post('_online');s.click('Watching');s.choose_people();s.click('Home');s.home(30)
+wait(lambda:watching()==EVERYONE,'Everyone watching again')
+
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
-print('PASS: the guide asks for rows three at a time with the device and proof and fills them in as they answer, lists every queue with its blocks and end marker, draws every marker whole and keeps an ended row\'s marker at the left edge, reaches the Watching control and the rail, scrolls every row together, moves by time, starts from a chosen block and returns to it, opens a Rules queue at a chosen film, returns to a Continue watching card and leaves it Left for the rail, shows empty and failed rows in plain words, moves focus off a row that empties, filters by people, and keeps the Watching control with QueuePilot down',flush=True)
+print('PASS: the guide asks for rows three at a time with the device and proof and fills them in as they answer, lists every queue with its blocks and end marker, draws every marker whole and keeps an ended row\'s marker at the left edge, reaches the Watching control and the rail, scrolls every row together, moves by time, starts from a chosen block and returns to it, opens a Rules queue at a chosen film, returns to a Continue watching card and leaves it Left for the rail, shows empty and failed rows in plain words, moves focus off a row that empties, filters by people, keeps the Watching control with QueuePilot down, shows each bedtime only for the people being watched for, and keeps every ruler label and flag whole and apart',flush=True)

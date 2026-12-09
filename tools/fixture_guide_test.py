@@ -84,6 +84,25 @@ def test_switches():
     assert row('friends-watch')[1]['error'] is None
 
 
+def test_bedtimes():
+    fixture_guide.reset()
+    assert [p['bedtime'] for p in fixture_guide.people()] == [None, None]
+    handler = Handler()
+    assert fixture_guide.post(handler, '/_guide_bedtimes_shared')
+    ada, grace = (p['bedtime'] for p in fixture_guide.people())
+    assert ada == grace and len(ada) == 5 and ada[2] == ':', (ada, grace)
+    # On the server's clock, six hours behind UTC: 50 minutes from now there.
+    ahead = time.gmtime(time.time() - 6 * 3600 + 50 * 60)
+    minutes_of = lambda text: int(text[:2]) * 60 + int(text[3:])  # noqa: E731
+    assert abs(minutes_of(ada) - (ahead.tm_hour * 60 + ahead.tm_min)) % 1440 in (0, 1, 1439), ada
+    assert fixture_guide.post(handler, '/_guide_bedtimes_split')
+    ada, grace = (p['bedtime'] for p in fixture_guide.people())
+    minutes = lambda text: int(text[:2]) * 60 + int(text[3:])  # noqa: E731
+    assert (minutes(grace) - minutes(ada)) % 1440 == 60, (ada, grace)
+    fixture_guide.reset()
+    assert [p['bedtime'] for p in fixture_guide.people()] == [None, None]
+
+
 def test_refusals():
     handler = Handler()
     unlocked = lambda set_id: False  # noqa: E731
@@ -95,6 +114,6 @@ def test_refusals():
 
 
 if __name__ == '__main__':
-    for test in (test_rows, test_slow_row_and_most_open, test_switches, test_refusals):
+    for test in (test_rows, test_slow_row_and_most_open, test_switches, test_bedtimes, test_refusals):
         test()
     print('PASS: fixture guide')

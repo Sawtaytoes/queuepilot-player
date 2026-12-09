@@ -58,6 +58,17 @@ internal object GuideLayout {
 
     fun widthOf(ms: Long): Float = ms / 60_000f * DP_PER_MINUTE
 
+    /** The room every ruler label keeps from the timeline's edges, so none touches one. */
+    const val RULER_EDGE = 4f
+
+    /**
+     * Whether a ruler label from [left], [width] wide (dp from Now), is whole in the view when
+     * the timeline is at [offset] and [viewport] wide. A label that an edge would cut is not
+     * drawn: the ruler shows whole times or none.
+     */
+    fun isWhole(left: Float, width: Float, offset: Float, viewport: Float): Boolean =
+        left >= offset + RULER_EDGE && left + width <= offset + viewport - RULER_EDGE
+
     /** Lays out a row's items from [nowMs], one after another. */
     fun plan(items: List<GuideItem>, nowMs: Long): GuidePlan {
         var time = nowMs

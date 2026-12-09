@@ -16,6 +16,10 @@ One row per queue that fixture_server.py lists, in the shape of the server's ans
 
 POST /_guide_fail makes the slow row fail as a Plex read does, after its wait.
 
+POST /_guide_bedtimes_shared gives Ada and Grace one bedtime, 50 minutes from the switch, and
+POST /_guide_bedtimes_split gives Ada that one and Grace one an hour later. people() serves them,
+with TIME_ZONE, for GET /api/native/queues; by default nobody has a bedtime.
+
 POST /_guide_hold holds every row's answer until POST /_guide_release, so a check can see rows
 still loading. GET /_guide_calls lists each request with its headers' presence, start and end, and
 the most requests that were open at once. /_online and /_native_reset call reset().
@@ -25,12 +29,16 @@ import threading
 import time
 
 SLOW_SECONDS = 4
+# Six hours behind UTC all year, unlike the emulator's own UTC clock: a TV that read a bedtime on
+# its own clock instead of this one would put the flag 6 hours off, and the checks would fail.
+TIME_ZONE = 'Etc/GMT+6'
+TIME_ZONE_OFFSET_HOURS = -6
 LOCK_ERROR = 'This queue is locked. Enter the TV PIN to open it.'
 PLEX_ERROR = "Plex couldn't read this queue's library. Try again later."
 _lock = threading.Lock()
 _released = threading.Event()
 _released.set()
-_state = {'is_empty': False, 'is_failing': False, 'open': 0, 'most_open': 0}
+_state = {'is_empty': False, 'is_failing': False, 'open': 0, 'most_open': 0, 'bedtimes': {}}
 _calls = []
 
 
@@ -38,7 +46,7 @@ def reset():
     _released.set()
     with _lock:
         # A request still open from before the reset stays counted until it ends.
-        _state.update(is_empty=False, is_failing=False, most_open=_state['open'])
+        _state.update(is_empty=False, is_failing=False, most_open=_state['open'], bedtimes={})
         _calls.clear()
 
 
@@ -89,6 +97,17 @@ def rows():
     }
 
 
+def _clock(minutes_ahead):
+    """The wall-clock HH:MM in TIME_ZONE that many minutes from now."""
+    return time.strftime('%H:%M', time.gmtime(time.time() + TIME_ZONE_OFFSET_HOURS * 3600 + minutes_ahead * 60))
+
+
+def people():
+    """QueuePilot's people for GET /api/native/queues, each with the bedtime the switches set."""
+    names = {'ada': 'Ada', 'grace': 'Grace'}
+    return [{'id': id, 'displayName': name, 'bedtime': _state['bedtimes'].get(id)} for id, name in names.items()]
+
+
 def post(handler, path):
     """The guide's switches. Returns True when the path was one of them."""
     if path == '/_guide_hold':
@@ -99,6 +118,10 @@ def post(handler, path):
         _state['is_empty'] = True
     elif path == '/_guide_fail':
         _state['is_failing'] = True
+    elif path == '/_guide_bedtimes_shared':
+        _state['bedtimes'] = {'ada': _clock(50), 'grace': _clock(50)}
+    elif path == '/_guide_bedtimes_split':
+        _state['bedtimes'] = {'ada': _clock(50), 'grace': _clock(110)}
     else:
         return False
     handler.respond('ok')

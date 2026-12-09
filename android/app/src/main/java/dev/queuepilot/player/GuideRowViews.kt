@@ -45,7 +45,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
-internal val BlockShape = RoundedCornerShape(6.dp)
+/** A block's corner radius, in dp; the bedtime notches keep clear of its curve. */
+internal const val BLOCK_CORNER = 6f
+
+internal val BlockShape = RoundedCornerShape(BLOCK_CORNER.dp)
 
 /** A stop marker that has come in whole fades in this fast. */
 private const val MARKER_FADE_MS = 120
@@ -87,6 +90,7 @@ internal fun GuideRowView(
                     .graphicsLayer { translationX = -scroll.value.dp.toPx() }
                     .background(MaterialTheme.colorScheme.primary)
             )
+            GuideBedtimeNotches(queue, state, scroll)
         }
     }
 }

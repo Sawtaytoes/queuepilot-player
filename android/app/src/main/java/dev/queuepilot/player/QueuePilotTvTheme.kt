@@ -102,3 +102,14 @@ private val queuePilotColors =
         borderVariant = Color(TvTheme.BORDER_DEFAULT),
         scrim = Color(TvTheme.SCRIM)
     )
+
+/**
+ * The colors the Material roles have no place for, from [TvTheme] like every other color. The
+ * warning intent is the guide's bedtime: the flag on the ruler, the notches on a row, and
+ * "Runs past bedtime" in the top area.
+ */
+internal object QueuePilotTvColors {
+    val warning = Color(TvTheme.WARNING_SOLID)
+    val onWarning = Color(TvTheme.WARNING_ON_SOLID)
+    val warningContent = Color(TvTheme.WARNING_CONTENT)
+}

@@ -107,7 +107,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
 
     private fun watching(): GuideWatching {
         val picked = host.prefs().getStringSet("queue-people", emptySet()).orEmpty()
-        val people = peopleOf(host.queuePeople)
+        val people = GuideJson.people(host.queuePeople)
         val chosen = people.filter { it.id in picked }
         return GuideWatching(chosen.ifEmpty { picked.sorted().map { WatchingPerson(it, it) } })
     }
@@ -140,7 +140,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
                     id = json.optString("id"),
                     title = json.optString("title", "Movies & Shows"),
                     audience = host.queueCards.queueAudience(json),
-                    people = ids(json.optJSONArray("people")),
+                    people = GuideJson.ids(json.optJSONArray("people")),
                     kind = json.optString("kind"),
                     playsAs = QueueList.playsAs(json.optString("playsAs")),
                     json = json
@@ -149,7 +149,8 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         state.totalQueues = all.optJSONArray("queues")?.length() ?: queues.size
         state.queues = queues
         state.watching = watching()
-        state.names = peopleOf(host.queuePeople).associate { it.id to it.name }
+        state.names = GuideJson.people(host.queuePeople).associate { it.id to it.name }
+        state.bedtimes = GuideBedtime.read(host.queuePeople, all.optString("timeZone"))
         state.notice =
             when {
                 isSaved -> "Saved queues · reconnect to start playback"
@@ -384,17 +385,5 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
 
         /** The derivative the media server makes: wide enough for a backdrop at 1080p. */
         const val ARTWORK_WIDTH = 960
-
-        fun ids(list: JSONArray?): List<String> =
-            (0 until (list?.length() ?: 0)).map { list?.optString(it).orEmpty() }
-                .filter { it.isNotEmpty() }
-
-        fun peopleOf(list: JSONArray?): List<WatchingPerson> =
-            (0 until (list?.length() ?: 0)).mapNotNull { i ->
-                val person = list?.optJSONObject(i) ?: return@mapNotNull null
-                val id = person.optString("id")
-                val name = if (person.isNull("displayName")) "" else person.optString("displayName")
-                if (id.isEmpty()) null else WatchingPerson(id, name.ifEmpty { id })
-            }
     }
 }

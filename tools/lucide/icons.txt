@@ -63,3 +63,4 @@ clapperboard
 layers
 folder
 circle-stop
+moon

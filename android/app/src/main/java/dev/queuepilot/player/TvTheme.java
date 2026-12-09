@@ -68,6 +68,16 @@ final class TvTheme {
   /** {@code intent.danger.content}. */
   static final int DANGER_CONTENT = 0xfff79399;
 
+  // Warning: Charcuterie's intent.warning in the same scheme and variant (@charcuterie/tokens
+  // 1.10.2, resolveTokens({scheme: "dark", variant: "daylight"})). The guide's bedtime flag,
+  // its notches, and "Runs past bedtime" use it.
+  /** {@code intent.warning.solid}: the bedtime flag and the notches on a row. */
+  static final int WARNING_SOLID = 0xffd29b2b;
+  /** {@code intent.warning.onSolid}: text and icons on {@link #WARNING_SOLID}. */
+  static final int WARNING_ON_SOLID = 0xff1b1305;
+  /** {@code intent.warning.content}: warning words on the page, as "Runs past bedtime". */
+  static final int WARNING_CONTENT = 0xffecc673;
+
   // Focus.
   /**
    * {@code categorical.4.content} as the focus ring, the proposed {@code tv} density's ring. The
