@@ -30,6 +30,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -87,10 +89,14 @@ internal object GuideSize {
     /** Room for the top area's lines at a larger system font size, too. */
     val Hero = 168.dp
 
-    /** The ruler: its flag lane for bedtimes, then the times, 40 dp. */
-    val Ruler = 68.dp
+    /** The ruler's times; the flag lane, when there is one, is above them. */
+    val Ruler = 40.dp
 
-    /** A flag is about 20 dp tall; the lane keeps room for the largest system font size. */
+    /**
+     * A flag is about 20 dp tall; the lane keeps room for the largest system font size. It takes
+     * room only when someone has a bedtime (GuideState.flagLane): with 28 dp less for the rows,
+     * moving down to the last queue and back scrolls the rows twice more.
+     */
     val FlagLane = 28.dp
     val PadStart = 24.dp
     val PadEnd = 16.dp
@@ -120,9 +126,9 @@ internal class GuideFocusers {
         if (count > 0) attached[place] = count else attached.remove(place)
     }
 
-    /** Moves the real focus to [place]; false when it is not composed. */
-    fun request(place: GuideFocus): Boolean =
-        place in attached && runCatching { of(place).requestFocus() }.isSuccess
+    /** Moves the real focus to [place]; false when it is not composed or did not take focus. */
+    fun request(place: GuideFocus): Boolean = place in attached &&
+        runCatching { of(place).requestFocus(FocusDirection.Enter) }.getOrDefault(false)
 }
 
 /** Measures a block's words, for [GuideLayout.label]. */
@@ -142,6 +148,17 @@ internal class GuideLabeler(
                 softWrap = false
             ).size.width
         return width <= with(density) { room.dp.toPx() }
+    }
+
+    /**
+     * The lines a block's title may take: two when they and the detail line fit in a row under
+     * the words' top padding (6 dp), with 1 dp between lines and 2 dp kept at the bottom, else one.
+     * At a larger system font size a second title line would push the detail line out of the block.
+     */
+    val titleLines: Int by lazy {
+        val two = measurer.measure("A\nA", title, maxLines = 2).size.height.toFloat()
+        val line = measurer.measure("A", detail, maxLines = 1).size.height.toFloat()
+        GuideLayout.titleLines(two, line, with(density) { (GuideSize.Row - 9.dp).toPx() })
     }
 }
 
@@ -195,6 +212,7 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
         modifier
             .fillMaxSize()
             .background(colors.background)
+            .onFocusChanged { state.hasFocus = it.hasFocus }
             .focusProperties { onEnter = { focusers.request(state.focus) } }
             .focusGroup()
             .onPreviewKeyEvent { event ->
@@ -227,7 +245,10 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
             }
     ) {
         val viewport = maxWidth - GuideSize.PadStart - GuideSize.PadEnd - GuideSize.Head
-        SideEffect { state.viewport = viewport.value }
+        SideEffect {
+            state.viewport = viewport.value
+            state.stopWidth = GuideLayout.stopWidth(density.fontScale)
+        }
         GuideBackdrop(state, actions, Modifier.align(Alignment.TopEnd))
         Column(Modifier.fillMaxSize()) {
             GuideHero(
@@ -240,7 +261,7 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
             )
             Row(
                 Modifier
-                    .height(GuideSize.Ruler)
+                    .height(GuideSize.Ruler + state.flagLane)
                     .padding(start = GuideSize.PadStart, end = GuideSize.PadEnd),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -249,7 +270,7 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
                     state,
                     actions,
                     focusers,
-                    Modifier.padding(top = GuideSize.FlagLane).width(GuideSize.Head - 12.dp)
+                    Modifier.padding(top = state.flagLane).width(GuideSize.Head - 12.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 GuideRuler(state, actions, scroll, Modifier.width(viewport).fillMaxSize())
@@ -327,6 +348,21 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
             bringIntoList(state, place)
             withFrameNanos { }
         }
+        // The place did not take focus, as when its row is not composed or the screen cannot take
+        // focus yet. The nearest place that can takes it, else Watching, which is always there,
+        // so focus never waits for an arrow key. A viewer who has gone to the rail keeps it.
+        repeat(FOCUS_WAITS) {
+            val focused = view.rootView.findFocus()
+            if (focused != null && focused !== view) return@LaunchedEffect
+            for (fallback in listOf(state.nearest(place), state.firstPlace(), GuideFocus.Watch)) {
+                if (focusers.request(fallback)) {
+                    state.focus = fallback
+                    state.isFocusPlaced = true
+                    return@LaunchedEffect
+                }
+            }
+            delay(FOCUS_WAIT_MS)
+        }
     }
 }
 
@@ -350,3 +386,7 @@ internal typealias GuideScroll = Animatable<Float, AnimationVector1D>
 private const val CONTINUE_KEY = "\u0000continue"
 private const val SCROLL_MS = 180
 private const val FOCUS_TRIES = 4
+
+/** Then a fallback place is asked for every 50 ms, for up to 5 seconds. */
+private const val FOCUS_WAITS = 100
+private const val FOCUS_WAIT_MS = 50L

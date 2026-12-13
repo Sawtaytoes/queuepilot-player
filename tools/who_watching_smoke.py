@@ -18,9 +18,15 @@ It checks that:
 5. Back from Home goes to the rail and then leaves the app: it never returns to Who's watching.
 6. At 320 dpi and Display size 125%, the button is whole on screen and Down reaches it, and with
    QueuePilot down, the saved-copy note shows whole too.
+7. When Android recreates the activity while Who's watching is open (a system font size change
+   does), Who's watching comes back with the choice on screen, and Back still leaves the stored
+   choice as it was.
+8. Starts from outside the app: a remote start plays at once; a return to the app while it still
+   runs resumes where it was; and a new process asks Who's watching, also when Android brings back
+   the task whose first intent was the remote start.
 """
 import smoke as s
-import re,time
+import json,re,time,urllib.request,uuid
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 WHO="Who's watching?"
@@ -76,6 +82,23 @@ def watching():
     return next((n.get('content-desc') for n in nodes() if (n.get('content-desc') or '').startswith('Watching, ')),'')
 def cold_start():
     s.adb('shell','am','force-stop',s.PACKAGE);s.launch(is_asked=True);wait_text(WHO)
+def log():return s.adb('logcat','-d','-s','QueuePilotQueues').decode(errors='replace')
+def sessions():
+    calls=json.load(urllib.request.urlopen('http://127.0.0.1:9010/_native_calls',timeout=5))
+    return [c for c in calls if c['path']=='/api/native/sessions']
+# pidof exits 1 when no process runs; that is an empty answer here, not a failure.
+def pid():return s.adb('shell','pidof '+s.PACKAGE+' || true').decode().strip()
+def remote_start(queue_id):
+    """QueuePilot's start command (remote_start_smoke.py), with a fresh ticket and fixture routing."""
+    s.adb('shell','am','start','-a','dev.queuepilot.player.action.START_QUEUE','-c','android.intent.category.DEFAULT',
+          '-c','dev.queuepilot.player.category.START_TICKET','-n',s.PACKAGE+'/dev.queuepilot.player.TicketedRemoteStart',
+          '--es','dev.queuepilot.player.extra.QUEUE_ID',queue_id,'--es','dev.queuepilot.player.extra.START_TICKET',str(uuid.uuid4()),'--ez','fixture','true')
+def from_recents():
+    """Starts MainActivity marked as launched from history (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY),
+    close to what Recents sends: Android brings a running activity forward, or recreates it from
+    its saved state in a new process."""
+    s.adb('shell','am','start','-W','-n',s.PACKAGE+'/dev.queuepilot.player.MainActivity','-f','0x10100000')
+def to_launcher():s.adb('shell','input','keyevent','3');s.wait_backgrounded();s.wait_stopped()
 
 s.post('_online');s.post('_native_reset')
 # Start from Everyone, whatever an earlier check stored.
@@ -123,6 +146,27 @@ key(22);key(23);picked('Ada','Grace')  # changed on screen, then left with Back
 s.back();s.home(30);wait(lambda:watching()=='Watching, Ada. Change people' and len(heads())==4,'Home with Ada')
 # Back keeps Home's place: focus is on the Watching control again.
 wait(lambda:focused()=='Watching, Ada. Change people','focus back on the Watching control')
+
+# 7 (here, while Ada is stored). Android recreates the activity while Who's watching is open: a
+# system font size change does, because the app does not handle one itself. Who's watching comes
+# back with the choice on screen, and Back then leaves the stored choice as it was.
+key(23);wait_text(WHO);picked('Ada');key(22);key(23);picked('Ada','Grace')
+scale=s.adb('shell','settings','get','system','font_scale').decode().strip()
+try:
+    for size in ('1.3',scale if scale not in ('','null') else '1.0'):
+        restored=log().count("Who's watching restored")
+        s.adb('shell','settings','put','system','font_scale',size)
+        wait(lambda:log().count("Who's watching restored")>restored,'the recreated activity at font scale '+size)
+        wait_text(WHO);picked('Ada','Grace')
+        if size=='1.3':s.shot('whos-watching-recreated')
+finally:
+    s.adb('shell','settings','put','system','font_scale',scale if scale not in ('','null') else '1.0')
+s.back();s.home(30);wait(lambda:watching()=='Watching, Ada. Change people' and len(heads())==4,'Home with Ada after Back')
+# The recreated activity has no earlier Home place, so Home starts on the first row's first block.
+A='Watching, Ada. Change people'
+wait(lambda:focused().endswith('. starts now. Movies & Shows') or focused()==A,'focus on Home')
+if focused()!=A:key(19);wait(lambda:focused()==A,'focus on the Watching control')
+
 # Everyone again through the screen, for the checks that follow.
 key(23);wait_text(WHO);picked('Ada')
 move_to('Everyone',21);key(23);picked('Everyone')
@@ -174,5 +218,24 @@ finally:
     if before is not None:display_size(before)
     s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')
 
+# 8. Starts from outside the app. A remote start plays at once, with no question.
+s.adb('shell','am','force-stop',s.PACKAGE);count=len(sessions())
+remote_start('ada-watch')
+wait(lambda:len(sessions())>count and sessions()[-1]['setId']=='ada-watch','the remote start\'s session')
+time.sleep(2);assert WHO not in texts(),'A remote start plays at once'
+started=pid();assert started,'The remote start runs the app'
+# A return from Recents to the app while it still runs resumes where it was: the same process,
+# and no question.
+to_launcher();from_recents();time.sleep(2)
+assert pid()==started and WHO not in texts(),('A return to the running app resumes where it was',pid(),started)
+# Android ends the process behind the launcher. Recents then brings back the task, whose first
+# intent is the remote start: a new process, so it asks.
+to_launcher();s.adb('shell','am','kill',s.PACKAGE)
+wait(lambda:pid()!=started,'the app\'s process to end')
+from_recents();wait_text(WHO);assert pid() and pid()!=started,(pid(),started)
+assert len(sessions())==count+1,'Recents never sends the remote start again'
+s.shot('whos-watching-recents-new-process')
+s.back();s.home(30)
+
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
-print("PASS: Who's watching comes first at a cold start with Everyone, picks and removes people with the remote, shows QueuePilot's count, opens Home with the choice, is one press from Home with the current choice, Back never loops, and the button and the saved-copy note stay on screen at 320 dpi and 125%",flush=True)
+print("PASS: Who's watching comes first at a cold start with Everyone, picks and removes people with the remote, shows QueuePilot's count, opens Home with the choice, is one press from Home with the current choice, Back never loops, the button and the saved-copy note stay on screen at 320 dpi and 125%, a recreated activity brings it back with its choice, a remote start plays at once, a return to the running app resumes it, and a new process from Recents asks",flush=True)

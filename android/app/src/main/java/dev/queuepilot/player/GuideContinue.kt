@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -65,8 +66,10 @@ internal fun GuideContinue(
             Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Each card is keyed by its title, so a focused card keeps its focus when the row
+            // comes back in another order (GuideState.showContinues).
             entries.forEachIndexed { index, entry ->
-                GuideTile(index, entry, state, actions, focusers)
+                key(entry.tileKey(index)) { GuideTile(index, entry, state, actions, focusers) }
             }
         }
     }

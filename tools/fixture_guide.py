@@ -5,7 +5,9 @@ One row per queue that fixture_server.py lists, in the shape of the server's ans
 
 - ada-watch: six episodes of two shows, the first in progress and a special between seasons; it
   stops after 6 episodes and runs past the right edge of the guide, so the guide scrolls sideways.
-- movies-grace: one movie, then it stops ("Stops after this movie").
+- movies-grace: one movie, then it stops ("Stops after this movie"). POST /_guide_long adds a
+  second movie after it, 4 h 20 min long, wider than the guide's view, so its stop marker comes in
+  only when Right is pressed on it ("Stops after 2 movies").
 - friends-watch: the slow row. It answers after SLOW_SECONDS, with a movie in progress and one
   more, and QueuePilot adds more as the sitting plays.
 - movies-ada: a Rules queue of three short films, each shorter than a block's minimum width, and
@@ -38,7 +40,7 @@ PLEX_ERROR = "Plex couldn't read this queue's library. Try again later."
 _lock = threading.Lock()
 _released = threading.Event()
 _released.set()
-_state = {'is_empty': False, 'is_failing': False, 'open': 0, 'most_open': 0, 'bedtimes': {}}
+_state = {'is_empty': False, 'is_failing': False, 'is_long': False, 'open': 0, 'most_open': 0, 'bedtimes': {}}
 _calls = []
 
 
@@ -46,7 +48,7 @@ def reset():
     _released.set()
     with _lock:
         # A request still open from before the reset stays counted until it ends.
-        _state.update(is_empty=False, is_failing=False, most_open=_state['open'], bedtimes={})
+        _state.update(is_empty=False, is_failing=False, is_long=False, most_open=_state['open'], bedtimes={})
         _calls.clear()
 
 
@@ -88,7 +90,8 @@ def rows():
             _episode(103, harbor, 'Harbor Lights', 2, 3, 'The return', 46, 2019),
             _episode(2204, harbor, 'Harbor Lights', 2, 4, 'Fog warning', 46, 2019),
             _episode(2205, harbor, 'Harbor Lights', 2, 5, 'Lights out', 46, 2019)]),
-        'movies-grace': _guide('picks', 1, 'entries', 'length', [_movie(302, 'grace-302', 'Glass City', 112, 2024)]),
+        'movies-grace': _guide('picks', 2 if _state['is_long'] else 1, 'entries', 'length', [_movie(302, 'grace-302', 'Glass City', 112, 2024)]
+                               + ([_movie(310, 'grace-310', 'The Long Crossing', 260, 2023)] if _state['is_long'] else [])),
         'friends-watch': _guide('picks', 4, 'items', 'more', [
             _movie(302, 'friday-films', 'Glass City', 112, 2024, 74),
             _movie(305, 'friday-films', 'Signal Fire', 104, 2022)]),
@@ -118,6 +121,8 @@ def post(handler, path):
         _state['is_empty'] = True
     elif path == '/_guide_fail':
         _state['is_failing'] = True
+    elif path == '/_guide_long':
+        _state['is_long'] = True
     elif path == '/_guide_bedtimes_shared':
         _state['bedtimes'] = {'ada': _clock(50), 'grace': _clock(50)}
     elif path == '/_guide_bedtimes_split':

@@ -51,6 +51,8 @@ check kept_connection_smoke.py
 check who_watching_smoke.py
 # The guide Home, walked with the remote, right after who_watching_smoke.py leaves Everyone.
 check guide_home_smoke.py
+# The guide's words again with the system text 1.3 times larger; it sets the font scale back.
+check guide_home_smoke.py --font-scale-1.3
 check restyle_smoke.py
 check library_smoke.py
 check title_smoke.py

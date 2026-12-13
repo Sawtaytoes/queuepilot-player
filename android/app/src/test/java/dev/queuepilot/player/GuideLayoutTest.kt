@@ -182,4 +182,16 @@ class GuideLayoutTest {
             GuideLayout.label(plan, 0, 0f, 900f, ::clock, ::fits)
         )
     }
+
+    @Test
+    fun theStopMarkerWidensAndTitlesDropToOneLineAtLargerText() {
+        assertEquals(GuideLayout.STOP_WIDTH, GuideLayout.stopWidth(1f), 0.01f)
+        assertEquals(GuideLayout.STOP_WIDTH, GuideLayout.stopWidth(0.85f), 0.01f)
+        assertEquals(GuideLayout.STOP_WIDTH * 1.3f, GuideLayout.stopWidth(1.3f), 0.01f)
+        // A 59 dp room (a 68 dp row less 9 dp): about 40 + 18 dp fit at 1.0; 52 + 23 dp at 1.3
+        // do not.
+        assertEquals(2, GuideLayout.titleLines(40f, 18f, 59f))
+        assertEquals(2, GuideLayout.titleLines(41f, 18f, 59f))
+        assertEquals(1, GuideLayout.titleLines(52f, 23f, 59f))
+    }
 }

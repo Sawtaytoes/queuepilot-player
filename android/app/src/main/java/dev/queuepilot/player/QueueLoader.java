@@ -38,11 +38,13 @@ final class QueueLoader {
         retry.origin,
         (all, shown) -> {
           if (retry.request != host.generation) return;
-          String state = all.optBoolean("cached") ? "saved" : "live";
-          if (state.equals("saved")) armQueueRetry(retry);
+          // The list for the people picked can be the saved copy while the full list is live, as
+          // when only that request fails. It is still not live, so the screen keeps asking, and
+          // its saved-copy note goes when the live list arrives.
+          String state = stateOf(all, shown);
+          if (!state.equals("live")) armQueueRetry(retry);
           else if (!retry.state.isEmpty()) android.util.Log.i(MainActivity.QUEUE_LOG, "Live queues after a retry");
-          // The same saved copy again is not drawn again: that would move a viewer's focus.
-          if (state.equals("saved") && state.equals(retry.state)) return;
+          if (!isDrawn(retry.state, state)) return;
           retry.state = state;
           retry.loaded.accept(all, shown);
         },
@@ -54,6 +56,23 @@ final class QueueLoader {
           retry.state = "failed";
           retry.failed.accept(error);
         });
+  }
+
+  /**
+   * "saved" when the full list is the TV's saved copy, "saved-picked" when only the list for the
+   * people picked is, and "live" when QueuePilot answered both.
+   */
+  static String stateOf(JSONObject all, JSONObject shown) {
+    if (all.optBoolean("cached")) return "saved";
+    return shown != null && shown.optBoolean("cached") ? "saved-picked" : "live";
+  }
+
+  /**
+   * Whether an answer in state {@code next} is drawn after one in {@code previous}. The same saved
+   * copy again is not: that would move a viewer's focus. A live full list after a saved one is.
+   */
+  static boolean isDrawn(String previous, String next) {
+    return next.equals("live") || !next.equals(previous);
   }
 
   private void armQueueRetry(LiveQueueRetry retry) {
@@ -85,7 +104,7 @@ final class QueueLoader {
     final java.util.function.Consumer<Exception> failed;
     final int request;
     int attempt;
-    /** What the screen shows: "" before the first answer, then "saved", "failed", or "live". */
+    /** What the screen shows: "" first, then "saved", "saved-picked", "failed", or "live". */
     String state = "";
 
     LiveQueueRetry(

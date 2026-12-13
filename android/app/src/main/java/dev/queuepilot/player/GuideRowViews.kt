@@ -165,12 +165,13 @@ private fun GuideBlocks(
 ) {
     val offset = state.offset
     val viewport = state.viewport
+    val stop = state.stopWidth
     val near = plan.blocks.filter { it.x1 > offset - viewport && it.x0 < offset + viewport * 2 }
     Box(
         Modifier
             .fillMaxHeight()
             .wrapContentWidth(Alignment.Start, unbounded = true)
-            .width((plan.endX + GuideLayout.STOP_WIDTH).dp)
+            .width((plan.endX + stop).dp)
             .graphicsLayer { translationX = -scroll.value.dp.toPx() }
     ) {
         for (block in near) {
@@ -184,31 +185,31 @@ private fun GuideBlocks(
                             viewport,
                             actions::clock,
                             labeler::fits
-                        )
+                        )?.let { it.copy(titleLines = minOf(it.titleLines, labeler.titleLines)) }
                     }
                 GuideBlockView(queue, block, label, state, actions, focusers)
             }
         }
         // The marker is drawn where the scroll is now: it fades in once it is whole, goes at once
         // before an edge would cut it, and stays at the left edge after its row has ended.
-        val isWhole by remember(plan, viewport, scroll) {
-            derivedStateOf { GuideLayout.markerX(plan, scroll.value, viewport) != null }
+        val isWhole by remember(plan, viewport, stop, scroll) {
+            derivedStateOf { GuideLayout.markerX(plan, scroll.value, viewport, stop) != null }
         }
         val shown by animateFloatAsState(
             if (isWhole) 1f else 0f,
             if (isWhole) tween(MARKER_FADE_MS) else snap(),
             label = "marker"
         )
-        if (isWhole || GuideLayout.markerX(plan, offset, viewport) != null) {
+        if (isWhole || GuideLayout.markerX(plan, offset, viewport, stop) != null) {
             GuideStop(
                 row,
                 actions.clock(plan.endMs),
                 Modifier
                     .offset(x = plan.endX.dp)
-                    .width(GuideLayout.STOP_WIDTH.dp)
+                    .width(stop.dp)
                     .fillMaxHeight()
                     .graphicsLayer {
-                        val x = GuideLayout.markerX(plan, scroll.value, viewport)
+                        val x = GuideLayout.markerX(plan, scroll.value, viewport, stop)
                         alpha = if (x == null) 0f else shown
                         translationX = ((x ?: plan.endX) - plan.endX).dp.toPx()
                     }

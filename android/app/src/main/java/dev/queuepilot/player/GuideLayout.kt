@@ -36,10 +36,21 @@ internal object GuideLayout {
     const val MIN_BLOCK = 120f
 
     /**
-     * The room kept after the last block for the stop marker. Its words fit in what is left after
-     * its edge line and icon: about 30 letters of each line.
+     * The room kept after the last block for the stop marker at the normal system font size. Its
+     * words fit in what is left after its edge line and icon: about 30 letters of each line. A
+     * larger system font widens it by the same factor ([stopWidth]), so its words still fit.
      */
     const val STOP_WIDTH = 240f
+
+    /** The stop marker's width at the system font scale [fontScale]; never narrower than normal. */
+    fun stopWidth(fontScale: Float): Float = STOP_WIDTH * max(1f, fontScale)
+
+    /**
+     * The lines a block's title may take: two when two title lines of height [twoTitleLines] and
+     * a detail line of [detailLine] fit in [room], else one. All three are in the same unit.
+     */
+    fun titleLines(twoTitleLines: Float, detailLine: Float, room: Float): Int =
+        if (twoTitleLines + detailLine <= room) 2 else 1
 
     /** The space between blocks, inside each block's own width. */
     const val GAP = 4f
@@ -89,15 +100,22 @@ internal object GuideLayout {
      * The timeline's scroll offset that shows block [index] whole: the first block puts the guide
      * back at Now; a block cut at the left edge comes in with [EDGE] of room before it; one cut at
      * the right edge comes in far enough to show it, and with the stop marker after a last block
-     * when the two fit together. A block already in view leaves the offset alone.
+     * when the two fit together. A block already in view leaves the offset alone. [stop] is the
+     * marker's width ([stopWidth]).
      */
-    fun offsetFor(plan: GuidePlan, index: Int, offset: Float, viewport: Float): Float {
+    fun offsetFor(
+        plan: GuidePlan,
+        index: Int,
+        offset: Float,
+        viewport: Float,
+        stop: Float = STOP_WIDTH
+    ): Float {
         val block = plan.blocks.getOrNull(index) ?: return offset
         if (index == 0) return 0f
         val isLast = index == plan.blocks.lastIndex
         val width = block.x1 - block.x0
-        val isMarkerShown = isLast && width + STOP_WIDTH < viewport - EDGE
-        val right = if (isMarkerShown) block.x1 + STOP_WIDTH else block.x1
+        val isMarkerShown = isLast && width + stop < viewport - EDGE
+        val right = if (isMarkerShown) block.x1 + stop else block.x1
         var wanted = offset
         if (block.x0 < offset) {
             wanted = block.x0 - EDGE
@@ -113,10 +131,10 @@ internal object GuideLayout {
      * right edge would cut it. Once the row ends left of the view, it stays at the left edge, so
      * a row that has ended still says how it ends. No edge ever cuts it.
      */
-    fun markerX(plan: GuidePlan, offset: Float, viewport: Float): Float? {
+    fun markerX(plan: GuidePlan, offset: Float, viewport: Float, stop: Float = STOP_WIDTH): Float? {
         if (plan.blocks.isEmpty()) return null
         val x = max(plan.endX, offset)
-        return if (x + STOP_WIDTH <= offset + viewport) x else null
+        return if (x + stop <= offset + viewport) x else null
     }
 
     /**
@@ -124,10 +142,15 @@ internal object GuideLayout {
      * marker is hidden: the marker comes in at the right edge, even if the block's start leaves
      * the view. Null when the marker is already whole or is wider than the view.
      */
-    fun offsetForMarker(plan: GuidePlan, offset: Float, viewport: Float): Float? {
-        if (plan.blocks.isEmpty() || STOP_WIDTH + GAP * 4 > viewport) return null
-        if (markerX(plan, offset, viewport) != null) return null
-        return max(0f, plan.endX + STOP_WIDTH - viewport + GAP * 4)
+    fun offsetForMarker(
+        plan: GuidePlan,
+        offset: Float,
+        viewport: Float,
+        stop: Float = STOP_WIDTH
+    ): Float? {
+        if (plan.blocks.isEmpty() || stop + GAP * 4 > viewport) return null
+        if (markerX(plan, offset, viewport, stop) != null) return null
+        return max(0f, plan.endX + stop - viewport + GAP * 4)
     }
 
     /** Where Up and Down aim from a block: just inside its visible left edge. */
@@ -170,9 +193,7 @@ internal object GuideLayout {
         val previous = plan.blocks.getOrNull(index - 1)
         val isSameShow =
             previous != null &&
-                item.isEpisode &&
-                previous.item.isEpisode &&
-                previous.item.name == item.name &&
+                previous.item.isSameShow(item) &&
                 room(previous, offset, viewport) >= SLIVER
         val time = clock(block.startMs)
         val code = GuideText.code(item, plan.blocks.map { it.item })

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
@@ -31,6 +32,10 @@ import androidx.tv.material3.Text
 // The guide's bedtimes: a flag on the ruler, notches on a row, and a line in the top area. Each
 // is drawn from `people[].bedtime` for the people being watched for, and none of them stops,
 // delays, or locks anything.
+
+/** The bedtime flags' lane above the ruler's times: none while nobody has a bedtime. */
+internal val GuideState.flagLane: Dp
+    get() = if (bedtimes.sleepers.isEmpty()) 0.dp else GuideSize.FlagLane
 
 /** The people whose bedtimes Home shows: the people picked, or everyone when Everyone watches. */
 internal fun GuideState.bedtimeIds(): Collection<String> =
@@ -88,7 +93,9 @@ internal fun BoxScope.GuideBedtimeFlags(placed: List<GuidePlacedFlag>, actions: 
 /**
  * The amber notches on a row: one at its top edge and one at its bottom edge at each bedtime of
  * the row's people who are being watched for. They are short enough to stay clear of a block's
- * words, and on the focused block they start inside its ring, so the ring stays whole.
+ * words. On the focused block they start inside its ring, so the ring stays whole, and one at a
+ * side of the ring moves just clear of it (GuideBedtime.notch). With focus on the rail, no ring
+ * is drawn, so the notches are whole again.
  */
 @Composable
 internal fun BoxScope.GuideBedtimeNotches(
@@ -98,8 +105,9 @@ internal fun BoxScope.GuideBedtimeNotches(
 ) {
     val now = state.nowMs
     // The focused place's ring on this row: a block's, or a message cell's across the timeline.
+    val focused = (state.focus as? GuideFocus.Block)?.takeIf { state.hasFocus }
     val ring =
-        (state.focus as? GuideFocus.Block)?.takeIf { it.id == queue.id }?.let { place ->
+        focused?.takeIf { it.id == queue.id }?.let { place ->
             val block = state.plan(queue.id)?.blocks?.getOrNull(place.index)
             if (block != null) {
                 block.x0..(block.x1 - GuideLayout.GAP)
@@ -109,15 +117,16 @@ internal fun BoxScope.GuideBedtimeNotches(
             }
         }
     for (flag in GuideBedtime.forRow(state.bedtimes, state.bedtimeIds(), queue.people, now)) {
-        val x = GuideLayout.widthOf(flag.atMs - now)
-        if (x < state.offset || x > state.offset + state.viewport) continue
-        val inset =
-            GuideBedtime.notchInset(
-                x,
+        val at = GuideLayout.widthOf(flag.atMs - now)
+        if (at < state.offset || at > state.offset + state.viewport) continue
+        val (x, inset) =
+            GuideBedtime.notch(
+                at,
                 ring,
                 TvTheme.FOCUS_RING_WIDTH.toFloat(),
                 BLOCK_CORNER,
-                NOTCH_WIDTH
+                NOTCH_WIDTH,
+                state.offset..(state.offset + state.viewport)
             ) ?: continue
         Box(
             Modifier

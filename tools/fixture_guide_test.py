@@ -43,14 +43,17 @@ def test_rows():
 
 def test_slow_row_and_most_open():
     fixture_guide.reset()
-    fixture_guide.SLOW_SECONDS = 0.3
-    started = time.time()
-    threads = [threading.Thread(target=row, args=(i,)) for i in ('friends-watch', 'ada-watch')]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert time.time() - started >= 0.3
+    slow, fixture_guide.SLOW_SECONDS = fixture_guide.SLOW_SECONDS, 0.3
+    try:
+        started = time.time()
+        threads = [threading.Thread(target=row, args=(i,)) for i in ('friends-watch', 'ada-watch')]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert time.time() - started >= 0.3
+    finally:
+        fixture_guide.SLOW_SECONDS = slow
     calls = Handler()
     fixture_guide.get(calls, '/_guide_calls', False, True, lambda set_id: False)
     listed = calls.answers[-1][1]
@@ -70,6 +73,10 @@ def test_switches():
         assert 'Plex' in row('friends-watch')[1]['error']
     finally:
         fixture_guide.SLOW_SECONDS = slow
+    assert fixture_guide.post(handler, '/_guide_long')
+    long = row('movies-grace')[1]['guide']
+    assert [i['durationMs'] for i in long['items']] == [112 * 60000, 260 * 60000], long
+    assert long['sitting'] == {'playbackLength': 2, 'unit': 'entries', 'count': 2, 'end': 'length'}, long
     assert fixture_guide.post(handler, '/_guide_hold')
     held = threading.Thread(target=row, args=('movies-grace',))
     held.start()
@@ -82,6 +89,7 @@ def test_switches():
     fixture_guide.reset()
     assert row('movies-ada')[1]['guide']['sitting']['end'] == 'infinite'
     assert row('friends-watch')[1]['error'] is None
+    assert len(row('movies-grace')[1]['guide']['items']) == 1, 'A reset ends the long movie'
 
 
 def test_bedtimes():

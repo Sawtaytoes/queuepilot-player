@@ -68,13 +68,41 @@ internal object WatchingText {
     }
 }
 
-/** When a cold start asks Who's watching first. */
+/**
+ * When the activity asks Who's watching first. A card or remote start plays at once. A return
+ * from Recents to the app while it still runs resumes where it was. A cold start, which is a new
+ * process, asks, also when Android brings back a task whose first intent was a remote start.
+ */
 @androidx.media3.common.util.UnstableApi
 internal object WatchingStart {
+    /** Whether this process has started the activity before: false only for its first start. */
+    private var hasStarted = false
+
+    /** True the first time a process asks, and false after: the start of a new process. */
+    fun claimProcess(): Boolean {
+        val isNew = !hasStarted
+        hasStarted = true
+        return isNew
+    }
+
     /**
-     * Only when a Plex profile is signed in and QueuePilot is connected ([origin] is its address).
-     * A queue start from a card or the remote ([action] is RemoteQueueStart.ACTION) plays at once.
+     * [isSignedIn]: a Plex profile is signed in; [origin]: QueuePilot's address, empty when it is
+     * not connected; [isRemoteStart]: the intent is a new card or remote start
+     * (RemoteQueueStart.queueIdOf), never one replayed from Recents; [isRecreated]: Android
+     * recreated the activity from saved state; [isNewProcess]: this is the process's first start
+     * ([claimProcess]); [wasOpen]: Who's watching was on screen when the old activity was saved.
      */
-    fun isAsked(isSignedIn: Boolean, origin: String, action: String?): Boolean =
-        isSignedIn && origin.isNotEmpty() && action != RemoteQueueStart.ACTION
+    fun isAsked(
+        isSignedIn: Boolean,
+        origin: String,
+        isRemoteStart: Boolean,
+        isRecreated: Boolean,
+        isNewProcess: Boolean,
+        wasOpen: Boolean
+    ): Boolean = when {
+        !isSignedIn || origin.isEmpty() -> false
+        isRemoteStart -> false
+        isNewProcess || !isRecreated -> true
+        else -> wasOpen
+    }
 }

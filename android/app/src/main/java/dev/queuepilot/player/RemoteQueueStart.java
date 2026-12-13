@@ -45,19 +45,23 @@ final class RemoteQueueStart {
     return QUEUE_ID.matcher(queueId).matches() ? queueId : null;
   }
 
+  /** The queue a start intent names, or null for any other intent or one replayed from Recents. */
+  static String queueIdOf(Intent intent) {
+    if (intent == null) return null;
+    return queueIdOf(
+        intent.getAction(),
+        intent.getComponent() == null ? null : intent.getComponent().getClassName(),
+        intent.getStringExtra(EXTRA_QUEUE_ID),
+        (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
+  }
+
   /**
    * Starts the queue {@code intent} names, if any, and marks the intent used so it never starts
    * again. Android hands the same intent back when it recreates the activity or reopens it from
    * Recents (which it marks as launched from history).
    */
   void handle(Intent intent) {
-    if (intent == null) return;
-    String queueId =
-        queueIdOf(
-            intent.getAction(),
-            intent.getComponent() == null ? null : intent.getComponent().getClassName(),
-            intent.getStringExtra(EXTRA_QUEUE_ID),
-            (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
+    String queueId = queueIdOf(intent);
     if (queueId == null) return;
     String ticket = ticketOf(intent.getStringExtra(EXTRA_START_TICKET));
     intent.setAction(Intent.ACTION_MAIN);

@@ -282,8 +282,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     queueLoader.watchDefaultNetwork();
     setProfile(prefs().getString("active", "demo-ada"));
-    // A cold start asks who is watching before Home (WhoIsWatching.isAskedAtStart).
-    if (state == null && whoIsWatching.isAskedAtStart(getIntent())) render(new Screen("who"));
+    // A cold start asks who is watching before Home, and a recreated activity brings Who's
+    // watching back (WatchingStart.isAsked).
+    boolean isNewProcess = WatchingStart.INSTANCE.claimProcess();
+    if (whoIsWatching.isAskedAtStart(getIntent(), state, isNewProcess)) render(new Screen("who"));
     else if (profile != null || prefs().getBoolean("preview", false)) home();
     else if (!account.optString("token").isEmpty()) profilePicker.openOwnProfile();
     else render(new Screen("welcome"));
@@ -292,6 +294,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   final RemoteQueueStart remoteQueueStart = new RemoteQueueStart(this);
+
+  @Override
+  protected void onSaveInstanceState(Bundle out) {
+    super.onSaveInstanceState(out);
+    whoIsWatching.save(out);
+  }
 
   @Override
   protected void onNewIntent(Intent intent) {
@@ -887,8 +895,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private void loadPicture(ImageView face, String address, String secret) {
     if (address.isEmpty()) return;
     int request = generation;
-    network.execute(
+    AvatarImage.background(
         () -> {
+          if (request != generation) return;
           try {
             Bitmap image =
                 portrait(

@@ -2,9 +2,40 @@ package dev.queuepilot.player;
 
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** Image redirects are credential-free and restricted to Plex's image hosts. */
+/**
+ * People's photos. Image redirects are credential-free and restricted to Plex's image hosts.
+ * Photos download on their own two background threads, so a screen of faces never holds up the
+ * queue list, a guide row, or a library page on the app's network threads.
+ */
 final class AvatarImage {
+  static final int THREADS = 2;
+
+  /** Created on first use, so the pure methods below run in JVM unit tests. */
+  private static final class Faces {
+    static final ExecutorService pool =
+        Executors.newFixedThreadPool(
+            THREADS,
+            work -> {
+              Thread thread =
+                  new Thread(
+                      () -> {
+                        android.os.Process.setThreadPriority(
+                            android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                        work.run();
+                      },
+                      "faces");
+              thread.setDaemon(true);
+              return thread;
+            });
+  }
+
+  /** Runs a photo download on the photo threads. */
+  static void background(Runnable work) {
+    Faces.pool.execute(work);
+  }
   static boolean redirectAllowed(String target) {
     try {
       URI u = URI.create(target);

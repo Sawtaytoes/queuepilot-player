@@ -251,7 +251,11 @@ internal fun GuideFaces(
 @androidx.compose.runtime.Immutable
 internal data class GuidePeople(val ids: List<String>)
 
-/** "Watching [faces] Everyone Change": OK opens Who's watching. */
+/**
+ * "Watching [faces] Everyone Change": OK opens Who's watching. When the label would be cut, as
+ * "Everyone" is at the largest system font size, the "WATCHING" caption gives up its room; the
+ * spoken name still says "Watching".
+ */
 @Composable
 internal fun WatchingControl(
     state: GuideState,
@@ -265,6 +269,8 @@ internal fun WatchingControl(
     val isFocused by focus
     val shape = RoundedCornerShape(TvTheme.RADIUS_FULL.dp)
     val watching = state.watching
+    val fontScale = LocalDensity.current.fontScale
+    var isCaptionShown by remember(watching.label, fontScale) { mutableStateOf(true) }
     GuidePlaceEffect(GuideFocus.Watch, focusers)
     Row(
         modifier
@@ -288,7 +294,9 @@ internal fun WatchingControl(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("WATCHING", style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+        if (isCaptionShown) {
+            Text("WATCHING", style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+        }
         if (watching.isEveryone) {
             Icon(
                 painterResource(R.drawable.lucide_users),
@@ -305,7 +313,8 @@ internal fun WatchingControl(
             color = colors.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
+            modifier = Modifier.weight(1f, fill = false),
+            onTextLayout = { if (it.hasVisualOverflow) isCaptionShown = false }
         )
         Text("Change", style = type.bodyMedium, color = colors.secondary, maxLines = 1)
     }

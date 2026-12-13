@@ -160,6 +160,48 @@ class GuideModelTest {
     }
 
     @Test
+    fun aShowNameWithSpacesIsStillOneShow() {
+        // QueuePilot passes the media server's title through, spaces and all.
+        val row = listOf(episode(12), episode(1, season = 2, show = "  Orbit Nine "))
+        assertEquals("S1 · E12", GuideText.code(row[0], row))
+        assertEquals("S2 · E1", GuideText.code(row[1], row))
+        assertEquals("Orbit Nine", row[1].name)
+    }
+
+    @Test
+    fun twoShowsWithOneNameAreTwoShows() {
+        // Two remakes named alike, each with one season in the row: neither names its season.
+        val first = episode(3, season = 1).copy(showKey = "srv/100")
+        val remake = episode(4, season = 2).copy(showKey = "srv/200")
+        val row = listOf(first, remake)
+        assertEquals("E3", GuideText.code(first, row))
+        assertEquals("E4", GuideText.code(remake, row))
+        assertFalse(first.isSameShow(remake))
+        // The same show, or one without an identity, is one show.
+        assertTrue(first.isSameShow(episode(5).copy(showKey = "srv/100")))
+        assertTrue(first.isSameShow(episode(5)))
+        assertEquals("S2 · E4", GuideText.code(remake, listOf(episode(3), remake)))
+    }
+
+    @Test
+    fun aShowIsKnownByItsKeyOrItsPicture() {
+        fun item(json: String) = GuideJson.item(JSONObject(json))
+        val fromKey =
+            item("""{"type":"episode","show":"A","serverId":"s1","grandparentRatingKey":"77"}""")
+        assertEquals("s1/77", fromKey.showKey)
+        val fromPicture = item(
+            """{"type":"episode","show":"A","serverId":"s1",
+               "artwork":{"grandparentThumb":"/library/metadata/88/thumb/1700000000"}}"""
+        )
+        assertEquals("s1/88", fromPicture.showKey)
+        assertEquals("", item("""{"type":"episode","show":"A","artwork":{}}""").showKey)
+        val otherPicture = item(
+            """{"type":"episode","show":"A","artwork":{"grandparentThumb":"/art/poster.jpg"}}"""
+        )
+        assertEquals("", otherPicture.showKey)
+    }
+
+    @Test
     fun aNegativeLengthReadsAsZero() {
         val item =
             GuideJson.item(

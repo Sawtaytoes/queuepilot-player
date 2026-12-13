@@ -255,6 +255,9 @@ internal class GuideState {
      */
     var isFocusPlaced by mutableStateOf(false)
 
+    /** Whether a place on the guide has the real focus, not the rail. Only then is a ring drawn. */
+    var hasFocus by mutableStateOf(false)
+
     /**
      * False until the viewer moves or Home is drawn again with rows: until then, the first row
      * takes focus when it arrives.
@@ -266,6 +269,9 @@ internal class GuideState {
 
     /** The timeline's visible width, in dp. */
     var viewport by mutableFloatStateOf(900f)
+
+    /** The stop marker's width, in dp, for the system font size ([GuideLayout.stopWidth]). */
+    var stopWidth by mutableFloatStateOf(GuideLayout.STOP_WIDTH)
     var nowMs by mutableLongStateOf(System.currentTimeMillis())
 
     /** The media server's own Continue watching row, or null until it answers. */
@@ -305,7 +311,7 @@ internal class GuideState {
     fun go(target: GuideFocus) {
         if (target is GuideFocus.Block) {
             plan(target.id)?.let {
-                offset = GuideLayout.offsetFor(it, target.index, offset, viewport)
+                offset = GuideLayout.offsetFor(it, target.index, offset, viewport, stopWidth)
             }
         }
         focus = target
@@ -320,7 +326,7 @@ internal class GuideState {
         val at = focus as? GuideFocus.Block ?: return false
         val plan = plan(at.id) ?: return false
         if (at.index != plan.blocks.lastIndex) return false
-        offset = GuideLayout.offsetForMarker(plan, offset, viewport) ?: return false
+        offset = GuideLayout.offsetForMarker(plan, offset, viewport, stopWidth) ?: return false
         return true
     }
 

@@ -59,4 +59,25 @@ public class QueueListTest {
     for (int i = 0; QueueList.liveRetryDelayMs(i) >= 0; i++) total += QueueList.liveRetryDelayMs(i);
     assertTrue(total > 23000);
   }
+
+  @Test
+  public void aSavedListForThePeoplePickedKeepsTheScreenAsking() throws Exception {
+    org.json.JSONObject live = new org.json.JSONObject().put("queues", new org.json.JSONArray());
+    org.json.JSONObject saved = new org.json.JSONObject(live.toString()).put("cached", true);
+    assertEquals("live", QueueLoader.stateOf(live, live));
+    assertEquals("live", QueueLoader.stateOf(live, null));
+    assertEquals("saved", QueueLoader.stateOf(saved, saved));
+    // The full list is live, but the list for the people picked is the saved copy.
+    assertEquals("saved-picked", QueueLoader.stateOf(live, saved));
+    // Both saved at a start with no network, then QueuePilot answers the full list while the
+    // people's list is still the saved copy: that answer is drawn, so Home and Who's watching
+    // see the live full list. Only the same saved copy again is skipped.
+    assertTrue(QueueLoader.isDrawn("", "saved"));
+    assertTrue(QueueLoader.isDrawn("saved", "saved-picked"));
+    assertFalse(QueueLoader.isDrawn("saved", "saved"));
+    assertFalse(QueueLoader.isDrawn("saved-picked", "saved-picked"));
+    assertTrue(QueueLoader.isDrawn("saved-picked", "live"));
+    assertTrue(QueueLoader.isDrawn("live", "live"));
+    assertTrue(QueueLoader.isDrawn("failed", "saved"));
+  }
 }

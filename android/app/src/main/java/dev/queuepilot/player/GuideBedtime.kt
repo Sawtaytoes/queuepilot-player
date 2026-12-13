@@ -163,22 +163,32 @@ internal object GuideBedtime {
     const val LEAD = 20f
 
     /**
-     * How far a notch at [x] moves in from the row's edges so the focused place's [ring] (its
-     * left to right, in dp from Now; null when the row has no focus) stays whole: [ringWidth]
-     * inside the ring, 0 outside it, and null, no notch, where it would cover a side of the ring
-     * or its rounded corner, [corner] wide.
+     * Where a notch for a bedtime at [x] is drawn on a row whose focused place has [ring] (its
+     * left to right, in dp from Now; null when the row has no focus), and how far it moves in from
+     * the row's edges: [ringWidth] inside the ring, so the ring stays whole, and 0 outside it. A
+     * notch that would cover a side of the ring or its rounded corner, [corner] wide, moves just
+     * clear of it, on its bedtime's side, so it still shows; when the [view] would cut it there,
+     * it goes to the other side of the ring's edge. Null only when neither place is in view.
      */
-    fun notchInset(
+    fun notch(
         x: Float,
         ring: ClosedFloatingPointRange<Float>?,
         ringWidth: Float,
         corner: Float,
-        notchWidth: Float
-    ): Float? {
-        if (ring == null) return 0f
-        val reach = maxOf(ringWidth, corner) + notchWidth / 2
-        if (abs(x - ring.start) < reach || abs(x - ring.endInclusive) < reach) return null
-        return if (x in ring) ringWidth else 0f
+        notchWidth: Float,
+        view: ClosedFloatingPointRange<Float>
+    ): GuideNotch? {
+        if (ring == null) return GuideNotch(x, 0f)
+        val half = notchWidth / 2
+        val reach = maxOf(ringWidth, corner) + half
+        val edge =
+            listOf(ring.start, ring.endInclusive).firstOrNull { abs(x - it) < reach }
+                ?: return GuideNotch(x, if (x in ring) ringWidth else 0f)
+        val step = if (edge == ring.start) reach else -reach
+        val inside = GuideNotch(edge + step, ringWidth)
+        val outside = GuideNotch(edge - step, 0f)
+        return (if (x in ring) listOf(inside, outside) else listOf(outside, inside))
+            .firstOrNull { it.x - half >= view.start && it.x + half <= view.endInclusive }
     }
 
     /** The room kept between two flags. */
@@ -188,8 +198,10 @@ internal object GuideBedtime {
      * Where each flag goes in the ruler's flag lane, in dp from Now, when the timeline is at
      * [offset] and [viewport] wide. [widths] are the flags' drawn widths. The lane is above the
      * times, so a flag never covers a time or the Now mark. A flag puts its moon on its bedtime,
-     * slides left or right as far as it must to stay whole in the view, and starts after the
-     * flag before it. A bedtime out of view, or a flag that cannot be whole, has no flag.
+     * slides left or right as far as it must to stay whole in the view, and keeps [GAP] from the
+     * flags beside it: near the right edge, an earlier flag slides left to make room for a later
+     * one. A bedtime out of view has no flag, and neither has a flag that cannot be whole, which
+     * leaves the room to the flags before it.
      */
     fun place(
         flags: List<GuideBedtimeFlag>,
@@ -200,17 +212,39 @@ internal object GuideBedtime {
     ): List<GuidePlacedFlag> {
         val first = offset + GuideLayout.RULER_EDGE
         val last = offset + viewport - GuideLayout.RULER_EDGE
-        var after = first
-        return flags.zip(widths).mapNotNull { (flag, width) ->
-            val x = GuideLayout.widthOf(flag.atMs - nowMs)
-            if (x < offset || x > offset + viewport) return@mapNotNull null
-            val left = maxOf(minOf(x - LEAD, last - width), after)
-            if (!GuideLayout.isWhole(left, width, offset, viewport)) return@mapNotNull null
-            after = left + width + GAP
-            GuidePlacedFlag(flag, left, width)
+        val shown =
+            flags.zip(widths).filter { (flag, _) ->
+                GuideLayout.widthOf(flag.atMs - nowMs) in offset..(offset + viewport)
+            }.toMutableList()
+        while (shown.isNotEmpty()) {
+            val lefts = FloatArray(shown.size)
+            // Left to right: on its bedtime, kept whole at the right edge, after the one before.
+            var after = first
+            shown.forEachIndexed { i, (flag, width) ->
+                val x = GuideLayout.widthOf(flag.atMs - nowMs)
+                lefts[i] = maxOf(minOf(x - LEAD, last - width), after)
+                after = lefts[i] + width + GAP
+            }
+            // Right to left: one pushed past the right edge pushes those before it left.
+            var before = last
+            for (i in shown.indices.reversed()) {
+                lefts[i] = minOf(lefts[i], before - shown[i].second)
+                before = lefts[i] - GAP
+            }
+            if (lefts[0] >= first) {
+                return shown.mapIndexed { i, (flag, width) ->
+                    GuidePlacedFlag(flag, lefts[i], width)
+                }
+            }
+            // Too many to be whole together: the latest gives up its room.
+            shown.removeAt(shown.lastIndex)
         }
+        return emptyList()
     }
 }
+
+/** A notch where a row draws it: at [x], in dp from Now, [inset] in from the row's edges. */
+internal data class GuideNotch(val x: Float, val inset: Float)
 
 /** A flag where the ruler draws it: [left] and [width] in dp from Now. */
 internal data class GuidePlacedFlag(val flag: GuideBedtimeFlag, val left: Float, val width: Float)

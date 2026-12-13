@@ -56,14 +56,15 @@ internal object GuideText {
     /**
      * The episode number on a block: "E5", or "S2 · E5" when the row holds more than one season
      * of that show; Plex's season 0 is "Special", and specials do not count as a season. A movie
-     * has none.
+     * has none. Episodes are of one show by [GuideItem.isSameShow], so a name with a space at
+     * either end is still the same show, and two shows that share a name are two.
      */
     fun code(item: GuideItem, row: List<GuideItem>): String {
         if (!item.isEpisode) return ""
         if (item.season == 0) return "Special"
         val episode = item.episode?.takeIf { it > 0 }?.let { "E$it" } ?: ""
         val seasons =
-            row.filter { it.isEpisode && it.name == item.name }
+            row.filter { it.isSameShow(item) }
                 .mapNotNull { it.season?.takeIf { season -> season > 0 } }
                 .toSet()
         val season = item.season?.takeIf { it > 0 && seasons.size > 1 }?.let { "S$it" } ?: ""

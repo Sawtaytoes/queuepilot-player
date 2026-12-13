@@ -432,6 +432,8 @@ class Handler(fixture_connections.Connections, BaseHTTPRequestHandler):
         if path.startswith('/avatars/') or (path.startswith('/api/native/people/') and path.endswith('/avatar')):
             name=path.split('/')[-2] if path.endswith('/avatar') else path.split('/')[-1].removesuffix('.jpg')
             self.respond((ROOT/(name+'.jpg')).read_bytes(),'image/jpeg');return
+        # A guide row is a native call too, listed with the device and the profile proof it sent.
+        if path.startswith('/api/native/guide/') and not native_offline:note_call(self,path,set_id=path.rsplit('/',1)[1])
         if fixture_guide.get(self,path,native_offline,is_native_profile(self),lambda set_id:set_id in LOCKED and not is_unlocked(self)):return
         if path=='/api/native/queues':
             if native_offline:self.respond(json.dumps({'error':'QueuePilot is unavailable'}),'application/json',503);return

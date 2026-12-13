@@ -218,9 +218,19 @@ class GuideBedtimeTest {
         // Scrolled past it, or a bedtime already passed: no flag.
         assertTrue(place(listOf(flag(30, "Ada")), offset = 400f).isEmpty())
         assertTrue(place(listOf(flag(-10, "Ada"))).isEmpty())
-        // Two near the right edge: the second cannot be whole after the first, so it is left out.
+        // Two near the right edge: the first slides left, so the second is whole too.
         val crowded = place(listOf(flag(150, "Ada"), flag(160, "Grace")))
-        assertEquals(listOf(listOf("ada")), crowded.map { it.flag.ids })
+        assertEquals(listOf(listOf("ada"), listOf("grace")), crowded.map { it.flag.ids })
+        assertEquals(900f - GuideLayout.RULER_EDGE - 200f, crowded[1].left, 0.01f)
+        assertEquals(crowded[1].left - GuideBedtime.GAP - 200f, crowded[0].left, 0.01f)
+        // Five that cannot all be whole: the latest give up their room, the earliest stay.
+        val five = place((0 until 5).map { flag(100L + it, "P$it") })
+        assertEquals(listOf("p0", "p1", "p2", "p3"), five.map { it.flag.ids.single() })
+        for ((a, b) in five.zipWithNext()) {
+            assertTrue(b.left >= a.left + 200f + GuideBedtime.GAP - 0.01f)
+        }
+        assertTrue(five.first().left >= GuideLayout.RULER_EDGE)
+        assertTrue(five.last().left + 200f <= 900f - GuideLayout.RULER_EDGE + 0.01f)
     }
 
     @Test
@@ -267,22 +277,45 @@ class GuideBedtimeTest {
     @Test
     fun aNotchKeepsTheFocusRingWhole() {
         val ring = 100f..260f
-        val inset = { x: Float, r: ClosedFloatingPointRange<Float>? ->
-            GuideBedtime.notchInset(x, r, 3f, 6f, 3f)
+        val view = 0f..900f
+        val notch = { x: Float, r: ClosedFloatingPointRange<Float>? ->
+            GuideBedtime.notch(x, r, 3f, 6f, 3f, view)
         }
         // No focus on the row: the notch sits on the row's edges.
-        assertEquals(0f, inset(180f, null))
+        assertEquals(GuideNotch(180f, 0f), notch(180f, null))
         // Inside the focused place: it starts inside the ring.
-        assertEquals(3f, inset(180f, ring))
-        assertEquals(3f, inset(108f, ring))
+        assertEquals(GuideNotch(180f, 3f), notch(180f, ring))
+        assertEquals(GuideNotch(108f, 3f), notch(108f, ring))
         // Outside it: on the edges.
-        assertEquals(0f, inset(300f, ring))
-        assertEquals(0f, inset(92f, ring))
-        // On a side of the ring, its rounded corner, or just outside: no notch, so the ring stays
-        // whole.
-        for (x in listOf(100f, 98f, 103f, 104.5f, 107f, 260f, 262f, 257f, 253f)) {
-            assertNull("x = $x", inset(x, ring))
+        assertEquals(GuideNotch(300f, 0f), notch(300f, ring))
+        assertEquals(GuideNotch(92f, 0f), notch(92f, ring))
+    }
+
+    @Test
+    fun aNotchAtASideOfTheRingMovesJustClearOfIt() {
+        val ring = 100f..260f
+        val notch = { x: Float -> GuideBedtime.notch(x, ring, 3f, 6f, 3f, 0f..900f) }
+        // The ring's width or its corner, whichever is wider, plus half the notch: 7.5 dp.
+        for (x in listOf(100f, 103f, 104.5f, 107f)) {
+            assertEquals("x = $x", GuideNotch(107.5f, 3f), notch(x))
         }
+        for (x in listOf(98f, 93f)) assertEquals("x = $x", GuideNotch(92.5f, 0f), notch(x))
+        for (x in listOf(260f, 257f, 253f)) {
+            assertEquals("x = $x", GuideNotch(252.5f, 3f), notch(x))
+        }
+        assertEquals(GuideNotch(267.5f, 0f), notch(262f))
+    }
+
+    @Test
+    fun aMessageRowKeepsANotchAtEitherEdgeOfTheTimeline() {
+        // A message cell's ring fills the timeline, less the gap at its right end.
+        val view = 420f..1320f
+        val ring = 420f..1316f
+        val notch = { x: Float -> GuideBedtime.notch(x, ring, 3f, 6f, 3f, view) }
+        assertEquals(GuideNotch(427.5f, 3f), notch(421f))
+        // Just past the ring at the right edge: outside would be cut, so it goes inside.
+        assertEquals(GuideNotch(1308.5f, 3f), notch(1318f))
+        assertEquals(GuideNotch(1308.5f, 3f), notch(1312f))
     }
 
     // Android's org.json reads a JSON null id as "null"; the reference org.json these tests use

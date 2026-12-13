@@ -89,17 +89,63 @@ class WatchingChoiceTest {
         assertEquals("Show queues", WatchingText.show(null, false))
     }
 
+    private val origin = "http://queuepilot.test"
+
+    /** A start of the activity, by default a launcher start in a new process. */
+    private fun asks(
+        isSignedIn: Boolean = true,
+        origin: String = this.origin,
+        isRemoteStart: Boolean = false,
+        isRecreated: Boolean = false,
+        isNewProcess: Boolean = true,
+        wasOpen: Boolean = false
+    ) = WatchingStart.isAsked(isSignedIn, origin, isRemoteStart, isRecreated, isNewProcess, wasOpen)
+
     @Test
     fun aColdStartAsksOnlyWhenSignedInAndConnected() {
-        val origin = "http://queuepilot.test"
-        assertTrue(WatchingStart.isAsked(true, origin, "android.intent.action.MAIN"))
-        assertTrue(WatchingStart.isAsked(true, origin, null))
-        assertFalse(WatchingStart.isAsked(false, origin, null))
-        assertFalse(WatchingStart.isAsked(true, "", null))
+        assertTrue(asks())
+        assertFalse(asks(isSignedIn = false))
+        assertFalse(asks(origin = ""))
     }
 
     @Test
     fun aQueueStartFromTheRemoteNeverStopsToAsk() {
-        assertFalse(WatchingStart.isAsked(true, "http://queuepilot.test", RemoteQueueStart.ACTION))
+        assertFalse(asks(isRemoteStart = true))
+        // Also when the process was already running behind another app.
+        assertFalse(asks(isRemoteStart = true, isNewProcess = false))
+    }
+
+    @Test
+    fun aNewProcessAsksEvenWhenAndroidRestoresTheOldScreen() {
+        // Recents after Android ended the process: the activity comes back from saved state,
+        // with the remote start as its first intent, which no longer counts as a start.
+        assertTrue(asks(isRecreated = true))
+        assertTrue(asks(isRecreated = true, wasOpen = true))
+    }
+
+    @Test
+    fun aRecreatedActivityInARunningProcessResumesWhereItWas() {
+        assertFalse(asks(isRecreated = true, isNewProcess = false))
+        // Who's watching was open, as when the system font size changes: it comes back.
+        assertTrue(asks(isRecreated = true, isNewProcess = false, wasOpen = true))
+    }
+
+    @Test
+    fun aRemoteStartIntentReplayedFromRecentsIsNotAStart() {
+        assertEquals(
+            null,
+            RemoteQueueStart.queueIdOf(RemoteQueueStart.ACTION, RemoteQueueStart.ENTRY, "q1", true)
+        )
+        assertEquals(
+            "q1",
+            RemoteQueueStart.queueIdOf(RemoteQueueStart.ACTION, RemoteQueueStart.ENTRY, "q1", false)
+        )
+    }
+
+    @Test
+    fun onlyAProcessFirstStartClaimsIt() {
+        // The JVM test process may have claimed it already; after any claim, it stays claimed.
+        WatchingStart.claimProcess()
+        assertFalse(WatchingStart.claimProcess())
     }
 }

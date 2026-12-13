@@ -60,7 +60,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
             state.names = before.names
         } else {
             // Coming back: the place is kept, and the rows are read again behind it.
-            state.isPlaceKept = state.queues.isNotEmpty() || state.tiles > 0
+            state.reopened()
         }
         shownAt = host.generation
         state.isFocusPlaced = false
@@ -131,6 +131,9 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
     }
 
     private fun listed(origin: String, all: JSONObject, shown: JSONObject) {
+        // QueuePilot answered the full list, so its rows can be read, and the note would wrongly
+        // say to reconnect. A saved list for the people picked is replaced when the loader's
+        // retry brings it live (QueueLoader.stateOf).
         val isSaved = all.optBoolean("cached")
         val list = shown.optJSONArray("queues") ?: JSONArray()
         val queues =
@@ -270,9 +273,10 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         host.fetch(
             "/library/onDeck",
             { entries, _ ->
-                state.continues =
+                state.showContinues(
                     (0 until entries.length()).mapNotNull { entries.optJSONObject(it) }
                         .map { PlexCatalog.Entry.fromJson(it) }
+                )
                 state.continueNote = ""
             },
             {
@@ -287,7 +291,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         for (id in ids.distinct()) {
             if (id in state.faces || !asking.add(id)) continue
             val owned = owner
-            host.network.execute {
+            AvatarImage.background {
                 val face =
                     try {
                         val path = "/api/native/people/" + PlexAccount.encode(id) + "/avatar"

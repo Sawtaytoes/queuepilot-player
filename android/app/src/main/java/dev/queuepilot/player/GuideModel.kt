@@ -64,12 +64,23 @@ internal data class GuideItem(
     val ratingKey: String = "",
     val serverId: String = "",
     val plexServer: String = "",
-    val entryKey: String = ""
+    val entryKey: String = "",
+    /** The show's identity on its server ([GuideJson.showKey]); empty when it is not known. */
+    val showKey: String = ""
 ) {
     val isEpisode: Boolean get() = type == "episode" && show.isNotBlank()
 
     /** The show for an episode, else the item's own title: what a guide block names first. */
     val name: String get() = if (isEpisode) show.trim() else title
+
+    /**
+     * Whether [other] is an episode of the same show as this one: the same name, and the same
+     * show identity when both carry one, so two shows that share a name stay two shows. An item
+     * without an identity falls back to the name.
+     */
+    fun isSameShow(other: GuideItem): Boolean =
+        isEpisode && other.isEpisode && name == other.name &&
+            (showKey.isEmpty() || other.showKey.isEmpty() || showKey == other.showKey)
 
     /** What is left to watch: an item in progress resumes from its offset. */
     val remainingMs: Long
@@ -152,8 +163,24 @@ internal object GuideJson {
             ratingKey = text(json, "ratingKey"),
             serverId = text(json, "serverId"),
             plexServer = text(json, "plexServer"),
-            entryKey = text(json, "entryKey")
+            entryKey = text(json, "entryKey"),
+            showKey = showKey(json, art)
         )
+    }
+
+    /** A show's picture on Plex is under its own id: `/library/metadata/<id>/thumb/<time>`. */
+    private val SHOW_PICTURE = Regex("""^/library/metadata/([^/?]+)/""")
+
+    /**
+     * An episode's show, as "<server>/<id>": QueuePilot's `grandparentRatingKey` when it sends one,
+     * else the show's id in the path of its picture (`artwork.grandparentThumb`), else empty.
+     */
+    fun showKey(json: JSONObject, art: JSONObject): String {
+        val id =
+            text(json, "grandparentRatingKey").ifEmpty {
+                SHOW_PICTURE.find(text(art, "grandparentThumb"))?.groupValues?.get(1).orEmpty()
+            }
+        return if (id.isEmpty()) "" else text(json, "serverId") + "/" + id
     }
 
     /** A list of ids, as a queue's `people`; empty ids are left out. */
