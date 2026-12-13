@@ -97,6 +97,16 @@ start the emulator leaves it stopped, and the next start restores the session. W
 keeps a restored emulator `offline`, the supervisor runs `adb reconnect offline` until it
 reports `device`.
 
+A saved session can be unrestorable: on 2026-12-13 the guest in one never answered ADB,
+on the in-place load and on every boot from it, and the environment stayed in "Start
+failed". Now an in-place load that does not attach to ADB stops the emulator and boots
+from the saved session, like an emulator that exited. A boot from the saved session that
+does not attach to ADB within 2 minutes moves the snapshot's folder and its
+`test-session.json` to `/state/kept-snapshots/<name>-<time>/` and boots fresh. The folder
+holds the snapshot's memory and device state. Its disk state stays inside the AVD's
+`*.qcow2` images (`qemu-img snapshot -U -l`) until the next test saves a session over it.
+Each kept folder takes about 1 GB; delete old ones by hand.
+
 ```sh
 queuepilot-test run --source /source/.worktrees/my-branch --label "my-branch smoke" -- \
   python3 -u /source/.worktrees/my-branch/tools/smoke.py

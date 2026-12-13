@@ -33,6 +33,10 @@ PACKAGE = os.environ.get('QPT_PACKAGE', 'dev.queuepilot.player.prototype')
 ACTIVITY = os.environ.get('QPT_ACTIVITY', 'dev.queuepilot.player.MainActivity')
 APK_PATTERN = re.compile(os.environ.get('QPT_RELEASE_PATTERN', r'^queuepilot-lab-(\d+(?:\.\d+)*)\.apk$'))
 TEST_SNAPSHOT = 'queuepilot-test-owner-session'
+SNAPSHOTS = AVD_HOME / f'{AVD_NAME}.avd' / 'snapshots'
+KEPT_SNAPSHOTS = STATE / 'kept-snapshots'
+# After a snapshot load, ADB can keep the emulator `offline` until it reconnects.
+ADB_OFFLINE_GRACE_SECONDS = 5
 
 ENVIRONMENT = {
     **os.environ,
@@ -111,6 +115,46 @@ async def run(*command, timeout=120, check=True, env=None):
 
 async def adb(*arguments, timeout=120, check=True):
     return await run('adb', '-s', SERIAL, *arguments, timeout=timeout, check=check)
+
+
+async def wait_for_adb(deadline, check_alive):
+    """Wait until ADB lists the emulator as `device`; `check_alive` raises if it exited.
+
+    After a snapshot load ADB can keep the emulator `offline` indefinitely; only
+    `adb reconnect offline` brings it back. Do that after a short grace period, and
+    again while it stays offline.
+    """
+    offline_since = None
+    while True:
+        check_alive()
+        devices = await run('adb', 'devices', timeout=15, check=False)
+        if f'{SERIAL}\tdevice' in devices:
+            return
+        if f'{SERIAL}\toffline' in devices:
+            offline_since = offline_since or time.monotonic()
+            if time.monotonic() - offline_since >= ADB_OFFLINE_GRACE_SECONDS:
+                print('ADB reports the emulator offline; running adb reconnect offline', flush=True)
+                await run('adb', 'reconnect', 'offline', timeout=15, check=False)
+                offline_since = time.monotonic()
+        else:
+            offline_since = None
+        if time.monotonic() > deadline:
+            raise RuntimeError('the emulator did not attach to ADB')
+        await asyncio.sleep(1)
+
+
+def keep_unrestorable_session():
+    """Move the owner's saved session, which cannot be restored, to KEPT_SNAPSHOTS.
+
+    The next start then boots fresh, and the next test's save cannot overwrite it. The
+    emulator must be stopped. Returns the folder that holds the snapshot and its marker.
+    """
+    target = KEPT_SNAPSHOTS / f'{TEST_SNAPSHOT}-{time.strftime("%Y-%m-%dT%H%M%S")}'
+    target.mkdir(parents=True, exist_ok=True)
+    for source, name in ((SNAPSHOTS / TEST_SNAPSHOT, 'snapshot'), (SESSION_PATH, SESSION_PATH.name)):
+        if source.exists():
+            source.rename(target / name)
+    return target
 
 
 async def finish_owner_restore(console):

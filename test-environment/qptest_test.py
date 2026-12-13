@@ -121,6 +121,113 @@ class OwnerRestoreTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.steps[-3:], ['ADB ready', 'Android ready', 'set-time'])
                 self.assert_session_preserved()
 
+    def snapshot_on_disk(self):
+        """A saved session on disk, a recorded teardown, and a recorded move of the session."""
+        snapshot = self.session.parent / 'avd' / 'snapshots' / qptest.TEST_SNAPSHOT
+        snapshot.mkdir(parents=True)
+        (snapshot / 'ram.bin').write_text('owner')
+        self.enterContext(patch.object(qptest, 'SNAPSHOTS', snapshot.parent))
+        self.enterContext(patch.object(qptest, 'KEPT_SNAPSHOTS', self.session.parent / 'kept'))
+        self.env._teardown = AsyncMock(side_effect=lambda: self.steps.append('teardown'))
+        keep = qptest.keep_unrestorable_session
+
+        def recorded_keep():
+            self.steps.append('keep')
+            return keep()
+        self.enterContext(patch.object(qptest, 'keep_unrestorable_session', side_effect=recorded_keep))
+        return snapshot
+
+    def assert_kept(self, snapshot):
+        self.assertFalse(snapshot.exists())
+        self.assertFalse(self.session.exists())
+        [kept] = (self.session.parent / 'kept').iterdir()
+        self.assertEqual((kept / 'snapshot' / 'ram.bin').read_text(), 'owner')
+        self.assertEqual(qptest.read_json(kept / 'test-session.json')['label'], 'owner')
+
+    def emulator_boots(self):
+        return [call.args[1] for call in self.env._spawn.await_args_list if call.args[0] == 'emulator']
+
+    async def test_restore_that_never_attaches_keeps_the_session_and_boots_fresh(self):
+        snapshot = self.snapshot_on_disk()
+        attach = [RuntimeError('the emulator did not attach to ADB'), None]
+
+        async def wait_for_adb(deadline):
+            # The saved session gets a short wait; the fresh boot gets the whole boot timeout.
+            wait = deadline - supervisor.time.monotonic()
+            if len(attach) == 2:
+                self.assertLessEqual(wait, supervisor.RESTORE_ADB_SECONDS)
+            else:
+                self.assertGreater(wait, supervisor.RESTORE_ADB_SECONDS)
+            error = attach.pop(0)
+            if error:
+                raise error
+            self.steps.append('ADB ready')
+        self.env._wait_for_adb = AsyncMock(side_effect=wait_for_adb)
+        await self.env._start()
+        boots = self.emulator_boots()
+        self.assertEqual(boots[0][-3:], ['-snapshot', qptest.TEST_SNAPSHOT, '-no-snapshot-save'])
+        self.assertEqual(boots[1][-1], '-no-snapshot')
+        # The emulator is stopped before its snapshot moves.
+        self.assertEqual(self.steps, ['teardown', 'keep', 'ADB ready', 'Android ready', 'ensure app'])
+        self.assert_kept(snapshot)
+
+    async def test_restore_whose_emulator_exits_keeps_the_session_in_place(self):
+        snapshot = self.snapshot_on_disk()
+        self.env._wait_for_adb.side_effect = RuntimeError('emulator exited: out of memory')
+        with self.assertRaisesRegex(RuntimeError, 'emulator exited'):
+            await self.env._start()
+        self.assertEqual(len(self.emulator_boots()), 1)
+        self.assertEqual(self.steps, [])
+        self.assertTrue((snapshot / 'ram.bin').exists())
+        self.assert_session_preserved()
+
+    async def test_other_in_place_error_with_a_live_emulator_still_fails(self):
+        snapshot = self.snapshot_on_disk()
+        self.env.test = {'label': 'a test', 'status': 'running'}
+        self.env.state = 'running'
+        self.env._is_alive = Mock(return_value=True)
+        self.env.broadcast = AsyncMock()
+        self.env.console.command.side_effect = RuntimeError('snapshot load failed')
+        with self.assertRaisesRegex(RuntimeError, 'snapshot load failed'):
+            await self.env.end_test()
+        self.assertEqual(self.emulator_boots(), [])
+        self.assertEqual(self.steps, [])
+        self.assertTrue((snapshot / 'ram.bin').exists())
+        self.assert_session_preserved()
+        self.assertIsNone(self.env.test)
+
+    async def test_in_place_restore_that_never_attaches_boots_fresh_after_the_test(self):
+        snapshot = self.snapshot_on_disk()
+        self.env.test = {'label': 'a test', 'status': 'running'}
+        self.env.state = 'running'
+        self.env._is_alive = Mock(return_value=True)
+        self.env.broadcast = AsyncMock()
+        self.env.remote = Mock()
+        never = RuntimeError('the emulator did not attach to ADB')
+        attach = [never, never, None]
+
+        async def wait_for_adb(deadline):
+            error = attach.pop(0)
+            if error:
+                raise error
+            self.steps.append('ADB ready')
+        self.env._wait_for_adb = AsyncMock(side_effect=wait_for_adb)
+        await self.env.end_test()
+        boots = self.emulator_boots()
+        self.assertEqual(boots[0][-3:], ['-snapshot', qptest.TEST_SNAPSHOT, '-no-snapshot-save'])
+        self.assertEqual(boots[1][-1], '-no-snapshot')
+        self.assertEqual(self.steps, [LOAD, 'teardown', 'teardown', 'keep', 'ADB ready', 'Android ready',
+                                      'ensure app'])
+        self.assert_kept(snapshot)
+        self.assertIsNone(self.env.test)
+
+    async def test_cold_boot_that_never_attaches_still_fails(self):
+        self.session.unlink()
+        self.env._wait_for_adb.side_effect = RuntimeError('the emulator did not attach to ADB')
+        with self.assertRaisesRegex(RuntimeError, 'did not attach'):
+            await self.env._start()
+        self.assertEqual([c.args[0] for c in self.env._spawn.await_args_list].count('emulator'), 1)
+
     async def test_later_test_cannot_overwrite_pending_recovery(self):
         self.lock_is_held.return_value = True
         with self.assertRaisesRegex(HTTPConflict, 'still needs to be restored'):

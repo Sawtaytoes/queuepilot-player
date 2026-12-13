@@ -31,8 +31,8 @@ PORT = int(os.environ.get('QPT_PORT', '8080'))
 IDLE_SECONDS = int(float(os.environ.get('QPT_IDLE_MINUTES', '30')) * 60)
 IDLE_WARNING_SECONDS = min(300, IDLE_SECONDS // 3)
 BOOT_TIMEOUT_SECONDS = int(os.environ.get('QPT_BOOT_TIMEOUT', '600'))
-# After a snapshot load, ADB can keep the emulator `offline` until it reconnects.
-ADB_OFFLINE_GRACE_SECONDS = 5
+# A snapshot that loads attaches to ADB in seconds; one that has not after this never does.
+RESTORE_ADB_SECONDS = 120
 DISPLAY_SIZE = os.environ.get('QPT_DISPLAY_SIZE', '1920x1080')
 EMULATOR_MEMORY = os.environ.get('QPT_EMULATOR_MEMORY', '4096')
 EMULATOR_CORES = os.environ.get('QPT_EMULATOR_CORES', '4')
@@ -224,8 +224,8 @@ class Environment:
         """Start the display and the emulator.
 
         `is_restoring` boots from the saved owner session. By default that happens when a
-        session file is left over and no test holds the lock; the end of a test whose
-        emulator exited asks for it explicitly, because the test still holds the lock.
+        session file is left over and no test holds the lock; the end of a test whose emulator
+        exited or whose in-place load never attached asks for it, as the test holds the lock.
         """
         qptest.prepare_directories()
         self.set_phase('starting', 'Preparing the Android TV device')
@@ -266,7 +266,17 @@ class Environment:
             self.set_phase('starting', 'Starting Android')
         await self._spawn('emulator', arguments)
         deadline = time.monotonic() + BOOT_TIMEOUT_SECONDS
-        await self._wait_for_adb(deadline)
+        try:
+            restore_deadline = time.monotonic() + RESTORE_ADB_SECONDS
+            await self._wait_for_adb(min(deadline, restore_deadline) if is_restoring else deadline)
+        except RuntimeError as error:
+            if not is_restoring or 'did not attach to ADB' not in str(error):
+                raise
+            # A session whose guest never answers ADB fails on every load: set it aside, boot fresh.
+            await self._teardown()
+            kept = qptest.keep_unrestorable_session()
+            print(f'the saved session never attached to ADB; kept it in {kept}', flush=True)
+            return await self._start(is_restoring=False)
         self.set_phase('starting', 'Android is booting')
         await self._wait_for_boot(deadline)
         if is_restoring:
@@ -320,29 +330,7 @@ class Environment:
         return process
 
     async def _wait_for_adb(self, deadline):
-        """Wait until ADB lists the emulator as `device`.
-
-        After a snapshot load ADB can keep the emulator `offline` indefinitely; only
-        `adb reconnect offline` brings it back. Do that after a short grace period, and
-        again while it stays offline.
-        """
-        offline_since = None
-        while True:
-            self._check_alive('emulator')
-            devices = await qptest.run('adb', 'devices', timeout=15, check=False)
-            if f'{qptest.SERIAL}\tdevice' in devices:
-                return
-            if f'{qptest.SERIAL}\toffline' in devices:
-                offline_since = offline_since or time.monotonic()
-                if time.monotonic() - offline_since >= ADB_OFFLINE_GRACE_SECONDS:
-                    print('ADB reports the emulator offline; running adb reconnect offline', flush=True)
-                    await qptest.run('adb', 'reconnect', 'offline', timeout=15, check=False)
-                    offline_since = time.monotonic()
-            else:
-                offline_since = None
-            if time.monotonic() > deadline:
-                raise RuntimeError('the emulator did not attach to ADB')
-            await asyncio.sleep(1)
+        await qptest.wait_for_adb(deadline, lambda: self._check_alive('emulator'))
 
     async def _wait_for_boot(self, deadline):
         while True:
@@ -497,23 +485,24 @@ class Environment:
                 try:
                     await self._restore_in_place()
                     is_restored = True
-                except Exception as error:  # noqa: BLE001 - recovered below when the emulator died
-                    if self._is_alive('emulator'):
+                except Exception as error:  # noqa: BLE001 - recovered below: boot from the snapshot
+                    # A guest that never answers ADB after the load is stopped and booted, too.
+                    if self._is_alive('emulator') and 'did not attach to ADB' not in str(error):
                         raise
-                    print(f'the emulator exited during the restore: {error}', flush=True)
+                    print(f'the restore failed: {error}', flush=True)
             if not is_restored and qptest.SESSION_PATH.exists():
-                # The emulator exited during the test (for example, the kernel's OOM
-                # killer). The saved snapshot is still on disk: boot from it.
+                # The emulator exited during the test (for example, the kernel's OOM killer), or
+                # its guest never answered ADB after the load. The snapshot is on disk: boot from it.
                 await self._teardown()
                 if self.stop_after_test:
                     # The next start boots from the saved session.
-                    self._record_stop('the emulator exited during an automated test')
+                    self._record_stop('the session restore after an automated test needs a boot')
                     self.set_phase('stopped', 'Stopped')
                 else:
                     self.error = None
                     self.started_at = now()
                     self.ready_at = None
-                    self.set_phase('starting', 'Restoring your session after the emulator exited')
+                    self.set_phase('starting', 'Restoring your session from its snapshot')
                     try:
                         await self._start(is_restoring=True)
                     except Exception as error:

@@ -11,4 +11,4 @@ android/app/src/main/java/dev/queuepilot/player/PlexCatalog.java 600
 # The test fixture server; to be split by route group.
 tools/fixture_server.py 600
 # The QueuePilot Test supervisor (web page, emulator, input, test lock); to be split by part.
-test-environment/supervisor.py 815
+test-environment/supervisor.py 801
