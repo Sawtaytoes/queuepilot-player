@@ -3,6 +3,12 @@
 import smoke as s
 import json,time,urllib.request,re
 
+def label(node):
+    if node is None:return ''
+    for n in node.iter('node'):
+        v=n.get('content-desc') or n.get('text') or ''
+        if v.strip():return v
+    return ''
 def events():return json.load(urllib.request.urlopen('http://127.0.0.1:9010/_native_events'))
 def wait_for(predicate):
     for _ in range(50):
@@ -50,7 +56,7 @@ assert portraits and all(r['profile']=='ada' for r in portraits),'External portr
 # Left from Play/Pause reaches Rewind with the D-pad.
 s.adb('shell','input','keyevent','21');time.sleep(.3)
 focus=next((n for n in s.screen().iter('node') if n.get('focused')=='true'),None)
-assert focus is not None and (focus.get('content-desc') or '').startswith('Rewind '),'Rewind must be reachable with the D-pad: '+str(focus.attrib if focus is not None else None)
+assert focus is not None and label(focus).startswith('Rewind '),'Rewind must be reachable with the D-pad: '+str((label(focus),focus.attrib if focus is not None else None))
 s.shot('native-rounded-controls')
 s.post('_native_offline');s.adb('shell','input','keyevent','126');time.sleep(.5);s.adb('shell','input','keyevent','127');time.sleep(1)
 s.contains('Progress is saved locally');encrypted=s.app_file('shared_prefs/secrets.xml')

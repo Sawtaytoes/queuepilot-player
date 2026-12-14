@@ -74,6 +74,6 @@ s.tap_desc('. starts now. Movies & Shows · 2');time.sleep(4);s.adb('shell','inp
 wait_text('Harbor Lights');wait_text('S2 · E3 · The return');s.shot('player-overlay')
 events=json.load(urllib.request.urlopen('http://127.0.0.1:9010/_native_events'))
 assert any(e['index']==1 and e['state']=='paused' for e in events),events[-3:]
-s.back();s.home()
+s.back();s.back();s.home()
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
 print('PASS: the guide lists every queue in the server\'s order with its audience, whom it plays as, and its lock, names the people a filter keeps, names the server on its on-deck row, starts a queue from its first block where it left off, and the player names the show',flush=True)

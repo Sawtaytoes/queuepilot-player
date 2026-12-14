@@ -155,6 +155,19 @@ class PlayerKeysTest {
             PlayerKeys.handle(timelineScrub, PlayerKey.Back, isDown = true, repeatCount = 0)
         )
 
+        val transportState = timelineScrub.copy(
+            focusZone = FocusZone.Transport,
+            isTimelineScrubbing = false
+        )
+        assertEquals(
+            PlayerKeyAction.ShowRows,
+            PlayerKeys.handle(transportState, PlayerKey.Down, isDown = true, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.Consume,
+            PlayerKeys.handle(transportState, PlayerKey.Down, isDown = true, repeatCount = 1)
+        )
+
         val rowsState = timelineScrub.copy(
             mode = OsdMode.Rows,
             focusZone = FocusZone.Rows,

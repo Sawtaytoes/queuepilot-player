@@ -117,7 +117,11 @@ internal class PlayerOsdBridge private constructor(
         state.skipMarkerLabel = label
         if (label == null) {
             state.isSkipPromptFocused = false
-        } else if (pullFocus && state.mode == OsdMode.Hidden) {
+        } else if (pullFocus &&
+            state.popover == null &&
+            !state.isScrubbing &&
+            (state.mode == OsdMode.Hidden || state.mode == OsdMode.Controls)
+        ) {
             state.requestControlFocus(ControlFocusTarget.SkipMarker)
         }
     }

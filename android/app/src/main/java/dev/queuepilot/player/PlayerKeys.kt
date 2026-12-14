@@ -350,6 +350,9 @@ internal object PlayerKeys {
                 else -> PlayerKeyAction.PassThrough
             }
         }
+        if (state.focusZone == FocusZone.Transport && key == PlayerKey.Down) {
+            return if (repeatCount == 0) PlayerKeyAction.ShowRows else PlayerKeyAction.Consume
+        }
         return PlayerKeyAction.PassThrough
     }
 

@@ -20,8 +20,21 @@ def wait_for(predicate,label,limit=30):
 def key(value):s.adb('shell','input','keyevent',str(value));time.sleep(.3)
 def nodes():return list(s.screen().iter('node'))
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
+def label_of(node):
+    if node is None:return ''
+    for n in node.iter('node'):
+        v=n.get('content-desc') or n.get('text') or ''
+        if v.strip():return v
+    return ''
 def focused():return next((n for n in nodes() if n.get('focused')=='true'),None)
-def selected():return [n.get('content-desc') for n in nodes() if (n.get('selected')=='true' or n.get('checked')=='true') and n.get('content-desc')]
+def selected():
+    out=[]
+    for n in nodes():
+        if n.get('selected')=='true' and n.get('content-desc'):
+            out.append(n.get('content-desc'))
+        elif n.get('checked')=='true' and label_of(n):
+            out.append(label_of(n))
+    return out
 def tap_desc_prefix(prefix):
     if not any((n.get('content-desc') or '').startswith(prefix) for n in nodes()):
         key(23);time.sleep(.3)

@@ -5,8 +5,21 @@ import re,time
 
 def nodes():return list(s.screen().iter('node'))
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
+def label_of(node):
+    if node is None:return ''
+    for n in node.iter('node'):
+        v=n.get('content-desc') or n.get('text') or ''
+        if v.strip():return v
+    return ''
 def focused():return next((n for n in nodes() if n.get('focused')=='true'),None)
-def selected():return [n.get('content-desc') for n in nodes() if (n.get('selected')=='true' or n.get('checked')=='true') and n.get('content-desc')]
+def selected():
+    out=[]
+    for n in nodes():
+        if n.get('selected')=='true' and n.get('content-desc'):
+            out.append(n.get('content-desc'))
+        elif n.get('checked')=='true' and label_of(n):
+            out.append(label_of(n))
+    return out
 def key(value):s.adb('shell','input','keyevent',str(value));time.sleep(.25)
 def chip(prefix):
     if not any((n.get('content-desc') or '').startswith(prefix) for n in nodes()):
@@ -22,7 +35,7 @@ def tap_row(fragment):
     s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));time.sleep(.4)
 def popover_right_side(chip_box):
     # Every popover choice row must sit in the right half and above the bottom chip bar, never over center video.
-    rows=[n for n in nodes() if n.get('state-desc') in ('Selected','Not selected') and n.get('clickable')=='true']
+    rows=[n for n in nodes() if n.get('clickable')=='true' and any(c.get('state-desc') in ('Selected','Not selected') for c in n.iter('node'))]
     assert rows,'No popover rows found above chip'
     for r in rows:
         b=bounds(r)
@@ -46,17 +59,17 @@ for density in (240,320):
     key(19);key(23);s.contains('Rewind on resume · Off')
     s.post('_tracks');s.click('Series');s.open_library('Series');s.click('Orbit Nine');s.click('Season 1');s.click('Orbit Nine, S1 · E9 · The signal');s.click('Play');s.answer_resume('Resume from 0:04');time.sleep(2);key(127)
     box=open_chip('Playback speed, ');popover_right_side(box);assert any('Normal · 1×' in x for x in selected()),selected()
-    tap_row('1.5×');assert (focused().get('content-desc') or '').startswith('Playback speed, '),focused().attrib
+    tap_row('1.5×');assert label_of(focused()).startswith('Playback speed, '),(label_of(focused()),focused().attrib)
     open_chip('Playback speed, ');assert any('1.5×' in x for x in selected()),selected();s.shot('panel-speed-'+str(density));tap_row('Normal · 1×')
     box=open_chip('Audio, ');popover_right_side(box);assert any('Automatic' in x for x in selected()),selected();s.contains('Commentary')
     tap_row('Commentary')
     open_chip('Audio, ');assert any('Commentary' in x for x in selected()),selected();s.shot('panel-audio-'+str(density));s.back()
-    assert (focused().get('content-desc') or '').startswith('Audio, '),focused().attrib
+    assert label_of(focused()).startswith('Audio, '),(label_of(focused()),focused().attrib)
     box=open_chip('Subtitles, ');popover_right_side(box);s.contains('Signs and songs')
     tap_row('Signs and songs')
     open_chip('Subtitles, ');assert any('Signs and songs' in x for x in selected()),selected();s.shot('panel-subtitles-'+str(density));tap_row('Off')
     open_chip('Subtitles, ');assert any(x.startswith('Off') for x in selected()),selected();s.back()
-    assert (focused().get('content-desc') or '').startswith('Subtitles, '),focused().attrib
+    assert label_of(focused()).startswith('Subtitles, '),(label_of(focused()),focused().attrib)
     s.back();s.back();s.contains('Watch with Ada')
 s.post('_unnamed_tracks');s.click('Play');s.answer_resume('Resume from 0:04');time.sleep(2);key(127)
 open_chip('Audio, ')

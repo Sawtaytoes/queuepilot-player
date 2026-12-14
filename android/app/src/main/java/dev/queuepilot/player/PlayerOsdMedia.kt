@@ -331,6 +331,6 @@ internal class PlayerOsdMedia(
     }
 
     companion object {
-        private const val SEEK_HUD_HIDE_MS = 2_500L
+        private const val SEEK_HUD_HIDE_MS = 3_500L
     }
 }

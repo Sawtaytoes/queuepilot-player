@@ -3,6 +3,7 @@ package dev.queuepilot.player
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -45,8 +46,10 @@ internal class BifFrames(
                 val parsed = BifIndex.parse(bytes)
                 if (isClosed) return@execute
                 index = parsed
+                Log.i(LOG_TAG, "BIF ready frames=${parsed.frameCount()}")
                 main.post { if (!isClosed) onReady() }
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                Log.w(LOG_TAG, "BIF load failed", error)
                 // No thumbnails: the timeline bubble still shows the timestamp.
             }
         }
@@ -137,6 +140,7 @@ internal class BifFrames(
     }
 
     companion object {
+        private const val LOG_TAG = "QueuePilotQueues"
         private const val CACHE_SIZE = 12
         private val PREFETCH_OFFSETS = intArrayOf(-1, 1, -2, 2)
     }

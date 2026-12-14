@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
@@ -152,6 +153,7 @@ private fun PopoverRow(choice: PopoverChoice, onClick: () -> Unit, modifier: Mod
                 ),
                 RowShape
             )
+            .focusProperties { canFocus = true }
             .selectable(
                 selected = choice.isSelected,
                 interactionSource = interaction,

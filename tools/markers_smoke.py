@@ -14,12 +14,18 @@ def wait_for(predicate,label,limit=40):
         if predicate():return
         time.sleep(.25)
     raise AssertionError('Timed out waiting for '+label)
+def label_of(node):
+    if node is None:return ''
+    for n in node.iter('node'):
+        v=n.get('content-desc') or n.get('text') or ''
+        if v.strip():return v
+    return ''
 def focused():return next((n for n in s.screen().iter('node') if n.get('focused')=='true'),None)
 def skip_button():return next((n for n in s.screen().iter('node') if n.get('content-desc') in ('Skip Intro','Skip Credits')),None)
 def skip(label,shot):
     """Wait for the button, check that it took focus without stopping playback, and press it."""
     wait_for(lambda:(lambda n:n is not None and n.get('content-desc')==label)(skip_button()),label)
-    f=focused();assert f is not None and f.get('content-desc')==label,('Skip must take focus',f.attrib if f is not None else None)
+    f=focused();assert f is not None and label_of(f)==label,('Skip must take focus',label_of(f),f.attrib if f is not None else None)
     s.shot(shot);s.adb('shell','input','keyevent','23')
     wait_for(lambda:(lambda n:n is None or n.get('content-desc')!=label)(skip_button()),label+' to hide')
 

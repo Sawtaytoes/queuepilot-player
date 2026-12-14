@@ -86,6 +86,7 @@ internal fun PlayerFormatBar(
     modifier: Modifier = Modifier
 ) {
     val downToRows = Modifier.focusProperties {
+        canFocus = true
         up = timelineFocus
         down = FocusRequester.Cancel
     }

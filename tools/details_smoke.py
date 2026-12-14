@@ -11,11 +11,15 @@ def nodes():return list(s.screen().iter('node'))
 def bounds(node):return tuple(map(int,re.findall(r'-?\d+',node.get('bounds'))))
 def focused():return next((n for n in nodes() if n.get('focused')=='true'),None)
 def wait(check,what,limit=30):
+    first=None
     for _ in range(limit):
         found=check()
-        if found:return found
+        if found is not None and found is not False:return found
+        if first is None:first=[n.get('content-desc') for n in nodes() if n.get('content-desc')]
         time.sleep(.3)
-    raise AssertionError('Timed out waiting for '+what+'\n'+s.text())
+    logs=s.adb('logcat','-d','-s','QueuePilotQueues').decode(errors='replace')
+    descs=[n.get('content-desc') for n in nodes() if n.get('content-desc')]
+    raise AssertionError('Timed out waiting for '+what+'\nfirst_descs='+repr(first)+'\ndescs='+repr(descs)+'\nlogs='+logs+'\n'+s.text())
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online');s.adb('shell','wm','size','reset');s.adb('shell','wm','density','reset')

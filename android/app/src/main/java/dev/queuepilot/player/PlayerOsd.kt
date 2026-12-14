@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -107,6 +108,14 @@ internal fun PlayerOsd(
                     .padding(end = SafeH, bottom = bottomOffset)
                     .focusRequester(skipFocus)
             )
+            LaunchedEffect(skipLabel, state.focusRequest, state.focusToken, state.popover) {
+                if (state.focusRequest == ControlFocusTarget.SkipMarker && state.popover == null) {
+                    try {
+                        skipFocus.requestFocus()
+                    } catch (_: IllegalStateException) {
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(
@@ -143,39 +152,8 @@ internal fun PlayerOsd(
                 choices = state.popoverChoices,
                 onSelect = { index -> callbacks.onSelectPopoverChoice(activePopover, index) },
                 onZoneFocus = { state.focusZone = FocusZone.Popover },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = SafeH, bottom = 92.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = SafeH, bottom = 112.dp)
             )
-        }
-    }
-
-    LaunchedEffect(state.mode, state.focusToken, state.popover) {
-        if (state.popover != null) return@LaunchedEffect
-        val requester = when (state.mode) {
-            OsdMode.Controls -> when (state.focusRequest) {
-                ControlFocusTarget.Timeline -> timelineFocus
-
-                ControlFocusTarget.SkipMarker -> skipFocus
-
-                else -> transportFocusers.forTarget(state.focusRequest)
-                    ?: transportFocusers.playPause
-            }
-
-            OsdMode.Hidden, OsdMode.SeekHud ->
-                if (state.focusRequest == ControlFocusTarget.SkipMarker &&
-                    state.skipMarkerLabel != null
-                ) {
-                    skipFocus
-                } else {
-                    null
-                }
-
-            OsdMode.Rows -> null
-        }
-        if (requester != null) {
-            try {
-                requester.requestFocus()
-            } catch (_: IllegalStateException) {
-            }
         }
     }
 }
@@ -344,6 +322,23 @@ private fun BottomCluster(
             }
         }
     }
+    LaunchedEffect(state.mode, state.focusToken, state.popover) {
+        if (state.mode != OsdMode.Controls || state.popover != null ||
+            state.focusRequest == ControlFocusTarget.SkipMarker
+        ) {
+            return@LaunchedEffect
+        }
+        val requester = when (state.focusRequest) {
+            ControlFocusTarget.Timeline -> timelineFocus
+
+            else -> transportFocusers.forTarget(state.focusRequest)
+                ?: transportFocusers.playPause
+        }
+        try {
+            requester.requestFocus()
+        } catch (_: IllegalStateException) {
+        }
+    }
 }
 
 @Composable
@@ -369,6 +364,7 @@ private fun SkipMarkerButton(
                 shape
             )
             .onFocusChanged { onFocusChange(it.isFocused) }
+            .focusProperties { canFocus = true }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
