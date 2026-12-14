@@ -6,6 +6,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +22,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -33,13 +40,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -349,24 +354,39 @@ private fun SkipMarkerButton(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.colors(
-            containerColor = colors.primary,
-            contentColor = colors.onPrimary,
-            focusedContainerColor = QueuePilotTvColors.accentSolidHover,
-            focusedContentColor = colors.onPrimary
-        ),
-        border = ButtonDefaults.border(
-            focusedBorder = Border(BorderStroke(TvTheme.FOCUS_RING_WIDTH.dp, colors.border))
-        ),
+    val interaction = remember { MutableInteractionSource() }
+    val isFocused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(TvTheme.RADIUS_FULL.dp)
+    Row(
         modifier = modifier
+            .clip(shape)
+            .background(if (isFocused) QueuePilotTvColors.accentSolidHover else colors.primary)
+            .border(
+                BorderStroke(
+                    if (isFocused) TvTheme.FOCUS_RING_WIDTH.dp else 1.dp,
+                    if (isFocused) colors.border else colors.primary
+                ),
+                shape
+            )
             .onFocusChanged { onFocusChange(it.isFocused) }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
             .semantics { contentDescription = label }
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(painterResource(R.drawable.lucide_chevrons_right), null, Modifier.size(20.dp))
+        Icon(
+            painterResource(R.drawable.lucide_chevrons_right),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = colors.onPrimary
+        )
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = colors.onPrimary)
     }
 }
 

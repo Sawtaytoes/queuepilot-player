@@ -48,11 +48,24 @@ class StreamFactsTest {
 
         val dtsHd = trueHd.copy(mimeType = "audio/vnd.dts.hd", channelCount = 6, language = "eng")
         assertEquals("DTS-HD 5.1 · EN", StreamFacts.audioLabel(dtsHd, null))
+        val plexDtsGermanHra = PlexTracks.Stream(
+            2, PlexTracks.AUDIO, 2, "deu", "German (DTS-HD 5.1)", "dca",
+            false, false, false, "", 0.0, 2046, 6, "German (DTS-HD 5.1)", "German"
+        )
+        assertEquals(
+            "DTS-HD 5.1 · DE",
+            StreamFacts.audioLabel(dtsHd.copy(language = "deu"), plexDtsGermanHra)
+        )
         val plexDtsMa = PlexTracks.Stream(
             2, PlexTracks.AUDIO, 2, "eng", "DTS-HD MA 5.1", "dca",
             false, false, false, "", 0.0, 3200, 6, "English (DTS-HD MA 5.1)", "English"
         )
         assertEquals("DTS-HD MA 5.1 · EN", StreamFacts.audioLabel(dtsHd, plexDtsMa))
+        val plexDtsMasterAudio = PlexTracks.Stream(
+            2, PlexTracks.AUDIO, 2, "eng", "DTS-HD Master Audio 5.1", "dca",
+            false, false, false, "", 0.0, 3200, 6, "English (DTS-HD Master Audio 5.1)", "English"
+        )
+        assertEquals("DTS-HD MA 5.1 · EN", StreamFacts.audioLabel(dtsHd, plexDtsMasterAudio))
     }
 
     @Test

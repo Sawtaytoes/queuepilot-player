@@ -47,6 +47,7 @@ public class Dump extends Instrumentation {
     xml.attribute(null, "package", value(n.getPackageName()));
     xml.attribute(null, "resource-id", value(n.getViewIdResourceName()));
     xml.attribute(null, "selected", String.valueOf(n.isSelected()));
+    xml.attribute(null, "checked", String.valueOf(n.isChecked()));
     xml.attribute(null, "state-desc", value(n.getStateDescription()));
     xml.attribute(null, "focused", String.valueOf(n.isFocused()));
     xml.attribute(null, "clickable", String.valueOf(n.isClickable()));

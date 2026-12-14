@@ -34,7 +34,8 @@ internal class PlayerOsdBridge private constructor(
         handler = handler,
         isClosed = { isClosed },
         onScheduleHide = { delay -> scheduleAutoHide(delay) },
-        onSyncSubtitleLift = { syncSubtitleLift() }
+        onSyncSubtitleLift = { syncSubtitleLift() },
+        onClosePopover = { closePopover() }
     )
 
     init {
@@ -91,8 +92,15 @@ internal class PlayerOsdBridge private constructor(
 
     fun onHostPanelClosed() {
         if (isClosed || !host.panels.isEmpty()) return
-        if (state.mode == OsdMode.Controls || state.mode == OsdMode.Rows) {
-            showControls(state.lastTransportTarget)
+        when (state.mode) {
+            OsdMode.Controls -> showControls(state.lastTransportTarget)
+
+            OsdMode.Rows -> {
+                state.focusZone = FocusZone.Rows
+                scheduleAutoHide(ROWS_HIDE_MS)
+            }
+
+            else -> Unit
         }
     }
 

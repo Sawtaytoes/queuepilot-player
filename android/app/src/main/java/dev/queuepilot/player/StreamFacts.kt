@@ -234,7 +234,7 @@ internal object StreamFacts {
             m == "audio/eac3-joc" || (m == "audio/eac3" && e.contains("atmos")) -> "EAC3"
             m == "audio/eac3" || p == "eac3" -> "EAC3"
             m == "audio/ac3" || p == "ac3" -> "AC3"
-            e.contains("dts-hd ma") || (m == "audio/vnd.dts.hd" && e.contains("ma")) -> "DTS-HD MA"
+            e.contains("dts-hd ma") || e.contains("master audio") -> "DTS-HD MA"
             m == "audio/vnd.dts.hd" || e.contains("dts-hd") -> "DTS-HD"
             m == "audio/vnd.dts.uhd" || e.contains("dts:x") -> "DTS:X"
             m == "audio/vnd.dts" || p == "dts" || p == "dca" -> "DTS"

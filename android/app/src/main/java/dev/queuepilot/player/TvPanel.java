@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -139,6 +140,26 @@ final class TvPanel extends Dialog {
       java.util.ArrayList<View> choices = body.getFocusables(View.FOCUS_FORWARD);
       if (!choices.isEmpty()) choices.get(0).requestFocusFromTouch();
     }
+  }
+
+  @Override
+  public boolean onKeyDown(int keyCode, KeyEvent event) {
+    if (isMediaKey(keyCode) && owner.onKeyDown(keyCode, event)) return true;
+    return super.onKeyDown(keyCode, event);
+  }
+
+  @Override
+  public boolean onKeyUp(int keyCode, KeyEvent event) {
+    if (isMediaKey(keyCode) && owner.onKeyUp(keyCode, event)) return true;
+    return super.onKeyUp(keyCode, event);
+  }
+
+  private static boolean isMediaKey(int keyCode) {
+    return keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
+        || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
+        || keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+        || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND;
   }
 
   TextView getButton(int which) {

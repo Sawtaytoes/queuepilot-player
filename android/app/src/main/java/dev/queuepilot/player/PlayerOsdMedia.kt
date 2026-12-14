@@ -19,7 +19,8 @@ internal class PlayerOsdMedia(
     private val handler: Handler,
     private val isClosed: () -> Boolean,
     private val onScheduleHide: (Long?) -> Unit,
-    private val onSyncSubtitleLift: () -> Unit
+    private val onSyncSubtitleLift: () -> Unit,
+    private val onClosePopover: () -> Unit
 ) {
     private val scrub = ScrubController(SystemClock::elapsedRealtime)
     val bif: BifFrames
@@ -61,7 +62,7 @@ internal class PlayerOsdMedia(
             onScheduleHide(SEEK_HUD_HIDE_MS)
             onSyncSubtitleLift()
         } else {
-            state.popover = null
+            if (state.popover != null) onClosePopover()
             updatePreviewAt(target)
             onScheduleHide(null)
         }
@@ -140,7 +141,9 @@ internal class PlayerOsdMedia(
         state.previewFrameLabel =
             if (frameIdx >= 0) "frame ${frameIdx + 1} of ${bif.frameCount()}" else ""
         val cached = bif.frameAt(positionMs) { decodedFrame, bitmap ->
-            if (state.isScrubbing && bif.frameNumberAt(state.scrubTargetMs) == decodedFrame) {
+            if ((state.isScrubbing || state.mode == OsdMode.SeekHud) &&
+                bif.frameNumberAt(state.scrubTargetMs) == decodedFrame
+            ) {
                 state.previewBitmap = bitmap
             }
         }
@@ -328,6 +331,6 @@ internal class PlayerOsdMedia(
     }
 
     companion object {
-        private const val SEEK_HUD_HIDE_MS = 1_500L
+        private const val SEEK_HUD_HIDE_MS = 2_500L
     }
 }

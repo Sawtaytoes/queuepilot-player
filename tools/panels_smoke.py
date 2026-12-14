@@ -6,7 +6,7 @@ import re,time
 def nodes():return list(s.screen().iter('node'))
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
 def focused():return next((n for n in nodes() if n.get('focused')=='true'),None)
-def selected():return [n.get('content-desc') for n in nodes() if n.get('selected')=='true' and n.get('content-desc')]
+def selected():return [n.get('content-desc') for n in nodes() if (n.get('selected')=='true' or n.get('checked')=='true') and n.get('content-desc')]
 def key(value):s.adb('shell','input','keyevent',str(value));time.sleep(.25)
 def chip(prefix):
     if not any((n.get('content-desc') or '').startswith(prefix) for n in nodes()):
@@ -22,7 +22,7 @@ def tap_row(fragment):
     s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));time.sleep(.4)
 def popover_right_side(chip_box):
     # Every popover choice row must sit in the right half and above the bottom chip bar, never over center video.
-    rows=[n for n in nodes() if (n.get('content-desc') or '').endswith(', selected') or ', ' in (n.get('content-desc') or '') and n.get('clickable')=='true' and bounds(n)[3]<=chip_box[1]]
+    rows=[n for n in nodes() if n.get('state-desc') in ('Selected','Not selected') and n.get('clickable')=='true']
     assert rows,'No popover rows found above chip'
     for r in rows:
         b=bounds(r)

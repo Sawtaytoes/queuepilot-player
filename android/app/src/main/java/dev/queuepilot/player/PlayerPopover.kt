@@ -3,7 +3,6 @@ package dev.queuepilot.player
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,8 +36,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
@@ -152,14 +152,15 @@ private fun PopoverRow(choice: PopoverChoice, onClick: () -> Unit, modifier: Mod
                 ),
                 RowShape
             )
-            .clickable(
+            .selectable(
+                selected = choice.isSelected,
                 interactionSource = interaction,
                 indication = null,
-                role = Role.Button,
+                role = Role.RadioButton,
                 onClick = onClick
             )
-            .semantics(mergeDescendants = true) {
-                selected = choice.isSelected
+            .semantics {
+                stateDescription = if (choice.isSelected) "Selected" else "Not selected"
                 val extra = if (choice.detail.isNotEmpty()) ", ${choice.detail}" else ""
                 contentDescription = "${choice.title}$extra"
             }
