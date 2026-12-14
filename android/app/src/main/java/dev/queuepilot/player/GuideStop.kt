@@ -32,14 +32,14 @@ internal fun GuideStop(row: GuideRow, endsAt: String, modifier: Modifier = Modif
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(colors.borderVariant))
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
         Icon(
             painterResource(endIcon(row.end)),
             null,
             Modifier.size(20.dp),
             tint = colors.onBackground
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         Column {
             Text(
                 marker.title,

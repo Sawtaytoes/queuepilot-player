@@ -8,16 +8,18 @@ import java.util.Locale;
  * size fits more on screen, so a grid gains columns instead of leaving empty space.
  *
  * <p>Auto, the default, computes the size from the screen's diagonal and the viewing distance.
- * A large screen seen from close by fills more of the view, so it needs a smaller interface:
+ * A large screen seen from close by fills more of the view, so it scales gently down:
  *
  * <pre>
  * width = diagonal x 16 / sqrt(16^2 + 9^2)          a 16:9 screen, in inches
  * angle = 2 x atan(width / 2 / (distance x 12))     the horizontal viewing angle
- * scale = sqrt(angle of 55 in at 10 ft / angle)     55 in at 10 ft, about 22.6 degrees, is 100%
+ * scale = (angle of 55 in at 10 ft / angle)^0.25    55 in at 10 ft, about 22.6 degrees, is 100%
  * </pre>
  *
- * rounded to 5% and kept within 50% to 125%. The square root halves the change: matching the
- * angle exactly would make a 97 in screen at 6.5 ft 40%, too small to read comfortably.
+ * rounded to 5% and kept within 85% to 125% for Auto (manual choices run from 50% to 125%). The
+ * fourth root and 85% Auto floor keep a 97 in screen at 6.5 ft at 85% instead of shrinking every
+ * UI element below TV scale. Text also keeps a floor of 80% scale and 11 sp so manual small sizes
+ * never crush labels below readable size on a 1080p canvas.
  */
 final class DisplaySize {
   static final String PREFERENCE_KEY = "display-size",
@@ -27,8 +29,15 @@ final class DisplaySize {
   /** The stored value for Auto. Every other stored value is a percentage. */
   static final int AUTO = 0;
 
-  static final int DEFAULT_PERCENT = AUTO, MINIMUM = 50, MAXIMUM = 125, STEP = 5;
+  static final int DEFAULT_PERCENT = AUTO,
+      MINIMUM = 50,
+      AUTO_MINIMUM = 85,
+      MAXIMUM = 125,
+      STEP = 5;
   static final float DEFAULT_SCREEN_INCHES = 55, DEFAULT_DISTANCE_FEET = 9;
+
+  /** Floor on text scaling and final text size (sp) so labels stay crisp on a 1080p TV canvas. */
+  static final float TEXT_SCALE_MINIMUM = 0.8f, MINIMUM_TEXT_SP = 11f;
 
   /** The screen and distance a viewer can enter; anything outside reads as the default. */
   static final float MINIMUM_SCREEN_INCHES = 20,
@@ -76,10 +85,11 @@ final class DisplaySize {
   /** Auto's percentage for a screen and a distance. */
   static int autoPercent(float diagonalInches, float distanceFeet) {
     double scale =
-        Math.sqrt(
-            REFERENCE_ANGLE / angle(screenInches(diagonalInches), distanceFeet(distanceFeet)));
+        Math.pow(
+            REFERENCE_ANGLE / angle(screenInches(diagonalInches), distanceFeet(distanceFeet)),
+            0.25);
     int percent = (int) Math.round(scale * 100 / STEP) * STEP;
-    return Math.max(MINIMUM, Math.min(MAXIMUM, percent));
+    return Math.max(AUTO_MINIMUM, Math.min(MAXIMUM, percent));
   }
 
   /** The percentage in effect: a manual choice, or Auto's computed value. */
@@ -99,7 +109,12 @@ final class DisplaySize {
     return percent / 100f;
   }
 
-  /** "100%", or "Auto · 65%" when Auto is chosen. */
+  /** Text scale never drops below {@link #TEXT_SCALE_MINIMUM}, even at small manual Display sizes. */
+  static float textScale(float scale) {
+    return Math.max(TEXT_SCALE_MINIMUM, scale);
+  }
+
+  /** "100%", or "Auto · 85%" when Auto is chosen. */
   static String label(int stored, float diagonalInches, float distanceFeet) {
     int choice = valid(stored);
     return choice == AUTO

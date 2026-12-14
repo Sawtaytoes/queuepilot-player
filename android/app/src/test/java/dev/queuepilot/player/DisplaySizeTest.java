@@ -20,18 +20,30 @@ public class DisplaySizeTest {
     // 97 in at 6.5 ft spans about 57 degrees, against 22.6 for 55 in at 10 ft.
     assertEquals(56.9, DisplaySize.angle(97, 6.5), 0.05);
     assertEquals(22.6, DisplaySize.angle(55, 10), 0.05);
-    assertEquals(65, DisplaySize.autoPercent(97, 6.5f));
-    assertEquals("Auto · 65%", DisplaySize.label(DisplaySize.AUTO, 97, 6.5f));
+    assertEquals(85, DisplaySize.autoPercent(97, 6.5f));
+    assertEquals("Auto · 85%", DisplaySize.label(DisplaySize.AUTO, 97, 6.5f));
     assertEquals(100, DisplaySize.autoPercent(55, 10));
-    assertEquals(90, DisplaySize.autoPercent(65, 10));
-    assertEquals(75, DisplaySize.autoPercent(77, 8));
-    assertEquals(115, DisplaySize.autoPercent(43, 10));
+    assertEquals(95, DisplaySize.autoPercent(65, 10));
+    assertEquals(90, DisplaySize.autoPercent(77, 8));
+    assertEquals(105, DisplaySize.autoPercent(43, 10));
   }
 
   @Test
-  public void autoStaysWithinFiftyAndOneHundredTwentyFivePercent() {
-    assertEquals(50, DisplaySize.autoPercent(150, 2));
+  public void autoStaysWithinEightyFiveAndOneHundredTwentyFivePercent() {
+    assertEquals(85, DisplaySize.autoPercent(150, 2));
     assertEquals(125, DisplaySize.autoPercent(20, 30));
+  }
+
+  @Test
+  public void textScaleAndViewTextSizeKeepAReadableFloor() {
+    assertEquals(0.8f, DisplaySize.textScale(0.5f), 0.0001f);
+    assertEquals(0.8f, DisplaySize.textScale(0.65f), 0.0001f);
+    assertEquals(0.85f, DisplaySize.textScale(0.85f), 0.0001f);
+    assertEquals(1.25f, DisplaySize.textScale(1.25f), 0.0001f);
+    assertEquals(DisplaySize.MINIMUM_TEXT_SP, TvUi.textSize(12, 0.5f), 0.0001f);
+    assertEquals(DisplaySize.MINIMUM_TEXT_SP, TvUi.textSize(14, 0.85f), 0.0001f);
+    assertTrue(TvUi.textSize(16, 0.85f) >= 12.2f);
+    assertTrue(TvUi.textSize(23, 0.85f) >= 16.0f);
   }
 
   @Test

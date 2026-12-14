@@ -28,40 +28,42 @@ import androidx.tv.material3.darkColorScheme
 fun QueuePilotTvTheme(scale: Float = 1f, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val context = LocalContext.current
-    val type = remember(context) { queuePilotType(context) }
+    val safeScale = if (scale > 0f) scale else 1f
+    val textRatio = DisplaySize.textScale(safeScale) / safeScale
+    val type = remember(context, safeScale) { queuePilotType(context, safeScale) }
     CompositionLocalProvider(
-        LocalDensity provides Density(density.density * scale, density.fontScale)
+        LocalDensity provides Density(density.density * safeScale, density.fontScale * textRatio)
     ) {
         MaterialTheme(colorScheme = queuePilotColors, typography = type, content = content)
     }
 }
 
 /**
- * The type ramp, in Charcuterie's font.sans, Outfit, at the View screens' sizes
- * ([TvUi.typeSize]). Each weight is the typeface the View screens draw ([TvTheme.regular] and
+ * The Compose TV type ramp, in Charcuterie's font.sans, Outfit, without double-shrinking through
+ * [TvUi.typeSize]. Each weight is the typeface the View screens draw ([TvTheme.regular] and
  * [TvTheme.medium]), read from the bundled variable font's named weights; Compose's own weight
- * setting left that font at its thinnest. Each role names the View size it copies: a 52 hero
- * title, a 26 section line, an 18 name or button, a 17 body line, and 16 for chips, the smallest
- * text a Compose screen draws. The guide Home adds an 80 title for the focused show or movie and
- * a 22 name on each guide block and queue.
+ * setting left that font at its thinnest. Text scales with [DisplaySize.textScale] (at least 80%)
+ * and never drops below [DisplaySize.MINIMUM_TEXT_SP] (11 sp in unscaled device sp), so every
+ * label stays readable on a 1080p canvas even at small manual Display sizes.
  */
-private fun queuePilotType(context: Context): Typography {
+private fun queuePilotType(context: Context, scale: Float): Typography {
     val regular = FontFamily(Typeface(TvTheme.regular(context)))
     val medium = FontFamily(Typeface(TvTheme.medium(context)))
-    fun style(size: Int, family: FontFamily) = TextStyle(
+    val floorSp = DisplaySize.MINIMUM_TEXT_SP / DisplaySize.textScale(scale)
+    fun style(sizeSp: Float, family: FontFamily) = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = TvUi.typeSize(size).sp
+        fontSize = maxOf(floorSp, sizeSp).sp
     )
     return Typography(
-        displayMedium = style(80, medium),
-        displaySmall = style(52, medium),
-        headlineSmall = style(26, medium),
-        titleLarge = style(22, medium),
-        titleMedium = style(18, medium),
-        bodyLarge = style(17, regular),
-        bodyMedium = style(16, regular),
-        labelLarge = style(18, medium)
+        displayMedium = style(42f, medium),
+        displaySmall = style(34f, medium),
+        headlineSmall = style(23f, medium),
+        titleLarge = style(17f, medium),
+        titleMedium = style(15.5f, medium),
+        bodyLarge = style(15f, regular),
+        bodyMedium = style(13.8f, regular),
+        labelLarge = style(15.5f, medium)
     )
 }
 

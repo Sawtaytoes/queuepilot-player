@@ -128,10 +128,11 @@ TV, and with no PIN set nothing is locked.
 
 **Display size** in Settings scales the whole interface and applies at once. **Auto**, the
 default, sets the size from the screen's diagonal and the viewing distance, both entered in
-the same panel (55 in and 9 ft until changed): the size is the square root of the ratio
+the same panel (55 in and 9 ft until changed): the size is the fourth root of the ratio
 between a 55 in screen's viewing angle at 10 ft (22.6°) and this screen's, rounded to 5% and
-kept within 50% to 125%. A 97 in screen at 6.5 ft is **Auto · 65%**. A manual size from 50% to
-125% in 5% steps overrides it. Grids gain columns at smaller sizes. The Media3 control groups
+kept within 85% to 125%. A 97 in screen at 6.5 ft is **Auto · 85%**. A manual size from 50% to
+125% in 5% steps overrides it, while text keeps an 80% scale floor and an 11 sp minimum so
+labels stay crisp on a 1080p canvas. Grids gain columns at smaller sizes. The Media3 control groups
 are scaled about their anchored edge. The title screen keeps a long title to two lines and a
 summary to four, with **More** for the full text.
 

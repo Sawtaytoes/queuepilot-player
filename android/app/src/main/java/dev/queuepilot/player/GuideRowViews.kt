@@ -273,7 +273,7 @@ private fun GuideBlockView(
         }
         if (label != null) {
             Column(
-                Modifier.padding(start = 10.dp + label.inset.dp, end = 8.dp, top = 6.dp),
+                Modifier.padding(start = 8.dp + label.inset.dp, end = 6.dp, top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(

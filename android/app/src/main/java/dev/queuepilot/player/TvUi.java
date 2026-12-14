@@ -16,14 +16,17 @@ final class TvUi {
       WHITE = TvTheme.CONTENT_PRIMARY;
 
   /**
-   * The size a text style is drawn at, in sp at 100%, before the viewer's Display size. Type was
-   * far too large on a large panel seen from close by. Body sizes are reduced by a fifth, and
-   * every sp above 16 counts a little over half, so a 34 sp page title becomes 22.7 sp while a
-   * 16 sp label becomes 12.8 sp: closer to Charcuterie's ramp at 1 rem = 12 dp (page title 19.5,
-   * card title 12.75, body 11.25).
+   * The size a View text style is drawn at, in sp at 100%, before the viewer's Display size. Body
+   * sizes stay near full TV scale (90%), and larger display headings compress gently above 16 sp
+   * so titles stay bounded without crushing small labels.
    */
   static float typeSize(int size) {
-    return size <= 16 ? size * 0.8f : 12.8f + (size - 16) * 0.55f;
+    return size <= 16 ? size * 0.9f : 14.4f + (size - 16) * 0.65f;
+  }
+
+  /** Final View text size in sp: respects Display size without dropping below the readable floor. */
+  static float textSize(int size, float scale) {
+    return Math.max(DisplaySize.MINIMUM_TEXT_SP, typeSize(size) * DisplaySize.textScale(scale));
   }
 
   final Context context;
@@ -58,7 +61,7 @@ final class TvUi {
   TextView text(String value, int size, int color) {
     TextView v = new TextView(context);
     v.setText(value);
-    v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, typeSize(size) * scale);
+    v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSize(size, scale));
     v.setTextColor(color);
     v.setTypeface(TvTheme.regular(context));
     v.setFontFeatureSettings("kern");

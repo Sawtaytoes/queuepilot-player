@@ -2,7 +2,7 @@
 """Look C and the automatic Display size, screen by screen; emulator only.
 
 Run after queue_history_smoke.py, signed in as Ada with the fixture QueuePilot server
-connected. Enters a 97 in screen at 6.5 ft, checks that Auto reads 65% in the panel and in
+connected. Enters a 97 in screen at 6.5 ft, checks that Auto reads 85% in the panel and in
 Settings and that the Films grid gains columns, then photographs Home, the queue cards, the
 full queue, the player controls, and Settings -> Display size at Auto and at 100%. Checks the
 focus ring is the theme's lime. Leaves Display size at 100% for the checks after it.
@@ -62,7 +62,7 @@ def cancel_panel():
     else:raise AssertionError('Could not focus Cancel in the Display size panel')
     key(23);wait(lambda:'Make everything smaller' not in texts(),'the Display size panel to close')
 def choose(label,expected_setting):
-    open_panel();s.click(label);wait_text(expected_setting)
+    open_panel();s.choose_display_size(label.removesuffix('%'));wait_text(expected_setting)
 def ring_at(node):
     x1,y1,x2,y2=bounds(node);image=s.pixels(s.adb('exec-out','screencap','-p'));w,h,step,rows=image
     row=rows[(y1+y2)//2];pixel=tuple(row[(x1+1)*step:(x1+1)*step+3])
@@ -81,17 +81,17 @@ s.post('_online');s.post('_native_reset')
 s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Home');s.home()
 if s.has_desc('Switch profile, Morgan'):s.click('Switch profile, Morgan');s.click('Ada');s.home()
 
-# Auto from the screen and the distance: 97 in at 6.5 ft is 65%.
+# Auto from the screen and the distance: 97 in at 6.5 ft is 85%.
 open_panel()
 measure('Screen size, ','97','Screen · 97 in')
 measure('Viewing distance, ','6.5','Distance · 6.5 ft')
-wait_text('Auto · 65%')
+wait_text('Auto · 85%')
 assert texts().count('50%')+texts().count('125%')>=1,'The manual sizes run from 50% to 125%'
-press('Auto · 65%');wait_text('Display size · Auto · 65%')
+press('Auto · 85%');wait_text('Display size · Auto · 85%')
 state=s.app_file('shared_prefs/state.xml');assert state is None or '<int name="display-size" value="0" />' in state
 
 columns={}
-for mode,setting in (('auto','Display size · Auto · 65%'),('100','Display size · 100%')):
+for mode,setting in (('auto','Display size · Auto · 85%'),('100','Display size · 100%')):
     if mode=='100':choose('100%',setting)
     assert size_label()==setting,(size_label(),setting)
     open_panel();time.sleep(.6);s.shot(f'restyle-{mode}-settings-display-size');cancel_panel()
@@ -114,6 +114,6 @@ for mode,setting in (('auto','Display size · Auto · 65%'),('100','Display size
     s.back();wait_text('Show whole queue · 10 items')
     s.click('Home');s.home()
     columns[mode]=films_columns();s.shot(f'restyle-{mode}-films');s.click('Home')
-assert columns['auto']>columns['100'],('Auto at 65% must show more columns than 100%',columns)
+assert columns['auto']>columns['100'],('Auto at 85% must show more columns than 100%',columns)
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
-print(f'PASS: Auto is 65% for 97 in at 6.5 ft and persists as Auto, Films shows {columns["auto"]} columns at Auto and {columns["100"]} at 100%, the focus ring is lime, and the restyle screens were captured at both sizes',flush=True)
+print(f'PASS: Auto is 85% for 97 in at 6.5 ft and persists as Auto, Films shows {columns["auto"]} columns at Auto and {columns["100"]} at 100%, the focus ring is lime, and the restyle screens were captured at both sizes',flush=True)

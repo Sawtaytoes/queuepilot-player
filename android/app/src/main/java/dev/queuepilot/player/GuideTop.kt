@@ -274,7 +274,7 @@ internal fun WatchingControl(
     GuidePlaceEffect(GuideFocus.Watch, focusers)
     Row(
         modifier
-            .height(34.dp)
+            .height(36.dp)
             .guidePlace(GuideFocus.Watch, state, focusers, focus) { actions.changePeople() }
             .semantics(mergeDescendants = true) {
                 contentDescription = "Watching, ${watching.label}. Change people"

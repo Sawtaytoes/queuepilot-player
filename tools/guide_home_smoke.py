@@ -88,7 +88,7 @@ def markers_whole(scene):
     timeline starts 10 dp right of it and ends 16 dp before the screen's right edge. A node's
     bounds stop at the edge that cuts it, and a line cut short by an ellipsis fills its room."""
     tree=nodes()
-    head=next(n for n in tree if (n.get('content-desc') or '').endswith('. Up next'))
+    head=next(n for n in tree if (n.get('content-desc') or '').endswith('. Up next') and box(n)[2]>box(n)[0])
     hx1,_,hx2,_=box(head);dp=(hx2-hx1)/240
     left=hx2+10*dp;right=box(tree[0])[2]-16*dp
     found=[]
@@ -117,7 +117,7 @@ def ruler_whole(scene):
     label touches the edge, and a whole one keeps 4 dp of room. Now starts at the edge when it is
     shown, so it is checked by its width instead."""
     tree=nodes()
-    head=next(n for n in tree if (n.get('content-desc') or '').endswith('. Up next'))
+    head=next(n for n in tree if (n.get('content-desc') or '').endswith('. Up next') and box(n)[2]>box(n)[0])
     hx1,_,hx2,_=box(head);dp=(hx2-hx1)/240
     left=hx2+10*dp;right=box(tree[0])[2]-16*dp
     control=next(n for n in tree if (n.get('content-desc') or '').startswith('Watching, '))

@@ -83,21 +83,21 @@ internal interface GuideActions {
 /** The guide's sizes, in dp at the 1080p baseline. */
 internal object GuideSize {
     val Head = 250.dp
-    val Row = 68.dp
+    val Row = 72.dp
     val RowGap = 6.dp
 
     /** Room for the top area's lines at a larger system font size, too. */
-    val Hero = 168.dp
+    val Hero = 172.dp
 
     /** The ruler's times; the flag lane, when there is one, is above them. */
     val Ruler = 40.dp
 
     /**
-     * A flag is about 20 dp tall; the lane keeps room for the largest system font size. It takes
-     * room only when someone has a bedtime (GuideState.flagLane): with 28 dp less for the rows,
+     * A flag is about 22 dp tall; the lane keeps room for the largest system font size. It takes
+     * room only when someone has a bedtime (GuideState.flagLane): with 30 dp less for the rows,
      * moving down to the last queue and back scrolls the rows twice more.
      */
-    val FlagLane = 28.dp
+    val FlagLane = 30.dp
     val PadStart = 24.dp
     val PadEnd = 16.dp
 

@@ -10,7 +10,7 @@
    sentinels look like colors, so they are skipped; the subtitle renderer takes its colors from
    the subtitle file.
 2. The XML colors (window theme and launcher banner) are TvTheme values.
-3. Auto's formula, recomputed here, gives 65% for a 97 in screen at 6.5 ft and 95% for the
+3. Auto's formula, recomputed here, gives 85% for a 97 in screen at 6.5 ft and 95% for the
    55 in, 9 ft default, and DisplaySize.java states the same defaults.
 """
 import math
@@ -70,16 +70,16 @@ def angle(diagonal, feet):
 
 
 def auto(diagonal, feet):
-    percent = round(math.sqrt(angle(55, 10) / angle(diagonal, feet)) * 100 / 5) * 5
-    return max(50, min(125, percent))
+    percent = round((angle(55, 10) / angle(diagonal, feet)) ** 0.25 * 100 / 5) * 5
+    return max(85, min(125, percent))
 
 
-for (diagonal, feet), expected in {(97, 6.5): 65, (55, 9): 95, (55, 10): 100, (150, 2): 50}.items():
+for (diagonal, feet), expected in {(97, 6.5): 85, (55, 9): 95, (55, 10): 100, (150, 2): 85}.items():
     if auto(diagonal, feet) != expected:
         failures.append(f'Auto for {diagonal} in at {feet} ft is {auto(diagonal, feet)}%, expected {expected}%')
 size = (JAVA / 'DisplaySize.java').read_text()
 for fragment in ('DEFAULT_PERCENT = AUTO', 'DEFAULT_SCREEN_INCHES = 55', 'DEFAULT_DISTANCE_FEET = 9',
-                 'MINIMUM = 50', 'MAXIMUM = 125', 'STEP = 5', 'angle(55, 10)'):
+                 'MINIMUM = 50', 'AUTO_MINIMUM = 85', 'MAXIMUM = 125', 'STEP = 5', 'angle(55, 10)'):
     if fragment not in size:
         failures.append(f'DisplaySize.java no longer states {fragment!r}')
 

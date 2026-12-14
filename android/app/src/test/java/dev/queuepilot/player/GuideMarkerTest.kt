@@ -69,7 +69,7 @@ class GuideMarkerTest {
 
     /**
      * Every line fits the marker's width whole: 240 dp, less its edge line, space, and icon,
-     * leaves about 197 dp, and on the emulator 30 letters of its title take about 185 dp.
+     * leaves about 203 dp, enough for 30 letters of its title at the un-shrunk Compose ramp.
      */
     @Test
     fun everyMarkerLineIsShortEnoughToFitWhole() {
@@ -92,16 +92,17 @@ class GuideMarkerTest {
 
     @Test
     fun theMarkerFollowsTheLastBlockOnlyWhenItFitsWhole() {
-        // Four episodes end at 512 dp; the marker needs 240 more.
+        // Four episodes end at 512 dp; the marker needs STOP_WIDTH more.
         val plan = GuideLayout.plan((1..4).map { episode(it) }, now)
         assertEquals(512f, plan.endX, 0.01f)
         assertEquals(512f, GuideLayout.markerX(plan, 0f, 900f))
         // A view 700 dp wide would cut it at the right edge: it is not drawn at all.
         assertNull(GuideLayout.markerX(plan, 0f, 700f))
-        // Scrolled 60 dp right, it fits whole again.
-        assertEquals(512f, GuideLayout.markerX(plan, 60f, 700f))
+        val exact = plan.endX + GuideLayout.STOP_WIDTH - 700f
+        // Scrolled right past the exact edge, it fits whole again.
+        assertEquals(512f, GuideLayout.markerX(plan, exact + 8f, 700f))
         // Exactly at the right edge still counts as whole.
-        assertEquals(512f, GuideLayout.markerX(plan, 52f, 700f))
+        assertEquals(512f, GuideLayout.markerX(plan, exact, 700f))
     }
 
     @Test

@@ -33,7 +33,7 @@ internal data class BlockLabel(
  */
 internal object GuideLayout {
     const val DP_PER_MINUTE = 16f / 3f
-    const val MIN_BLOCK = 120f
+    const val MIN_BLOCK = 128f
 
     /**
      * The room kept after the last block for the stop marker at the normal system font size. Its
@@ -55,8 +55,8 @@ internal object GuideLayout {
     /** The space between blocks, inside each block's own width. */
     const val GAP = 4f
 
-    /** The text's padding inside a block: 10 dp before it and 8 after. */
-    const val TEXT_PAD = 18f
+    /** The text's padding inside a block: 8 dp before it and 6 after. */
+    const val TEXT_PAD = 14f
 
     /** Less room than this is a sliver at the edge, which carries no words. */
     const val SLIVER = 40f

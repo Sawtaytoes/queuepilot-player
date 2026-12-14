@@ -66,7 +66,7 @@ final class SearchScreen {
         android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
-    field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TvUi.typeSize(18) * host.ui.scale);
+    field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TvUi.textSize(18, host.ui.scale));
     field.setTextColor(TvUi.WHITE);
     field.setHintTextColor(TvUi.MUTED);
     field.setHint("Search titles");
