@@ -54,10 +54,17 @@ internal class PlayerOsdMedia(
         val signed = direction * step
         Log.i(MainActivity.QUEUE_LOG, "Seek ${if (signed >= 0) "+" else ""}$signed ms -> $target")
         syncScrubState()
-        state.mode = OsdMode.SeekHud
-        updatePreviewAt(target)
-        onScheduleHide(SEEK_HUD_HIDE_MS)
-        onSyncSubtitleLift()
+        val isMinimal = state.mode == OsdMode.Hidden || state.mode == OsdMode.SeekHud
+        if (isMinimal) {
+            state.mode = OsdMode.SeekHud
+            updatePreviewAt(target)
+            onScheduleHide(SEEK_HUD_HIDE_MS)
+            onSyncSubtitleLift()
+        } else {
+            state.popover = null
+            updatePreviewAt(target)
+            onScheduleHide(null)
+        }
     }
 
     fun performHoldScrub(direction: Int, isTimeline: Boolean, onCancelHide: () -> Unit) {
@@ -154,7 +161,11 @@ internal class PlayerOsdMedia(
         val current = Chapters.current(chapters, pos)
         val targetMs =
             if (direction > 0) {
-                val next = chapters.getOrNull(current + 1) ?: return
+                val next = chapters.getOrNull(current + 1)
+                if (next == null) {
+                    if (state.hasNextQueueItem) onNextQueueItem()
+                    return
+                }
                 Chapters.seekTarget(next.startMs(), host.sectionFloor, host.sectionEnd)
             } else {
                 val cur = chapters.getOrNull(current)
@@ -225,6 +236,63 @@ internal class PlayerOsdMedia(
 
     fun openFullQueue() {
         host.nativeQueue?.let { host.nativeQueuePlayback.leaveForFullQueue(it) }
+    }
+
+    fun infoPinKey() = "player-info-pinned-${host.activeId.ifEmpty { "default" }}"
+
+    fun toggleInfo(onSync: () -> Unit) {
+        state.isInfoVisible = !state.isInfoVisible
+        if (!state.isInfoVisible && state.isInfoPinned) {
+            state.isInfoPinned = false
+            host.prefs().edit().putBoolean(infoPinKey(), false).apply()
+        }
+        onSync()
+        onScheduleHide(null)
+    }
+
+    fun togglePinInfo(onSync: () -> Unit) {
+        state.isInfoPinned = !state.isInfoPinned
+        if (state.isInfoPinned) state.isInfoVisible = true
+        host.prefs().edit().putBoolean(infoPinKey(), state.isInfoPinned).apply()
+        onSync()
+        onScheduleHide(null)
+    }
+
+    fun seekToTarget(positionMs: Long): Long {
+        val target = Chapters.seekTarget(positionMs, host.sectionFloor, host.sectionEnd)
+        player.seekTo(target)
+        state.positionMs = target
+        return target
+    }
+
+    fun shouldAutoHide(isErrorShowing: Boolean): Boolean {
+        val pbState = player.playbackState
+        if (state.mode == OsdMode.Hidden ||
+            isErrorShowing ||
+            !host.panels.isEmpty() ||
+            pbState == androidx.media3.common.Player.STATE_IDLE ||
+            pbState == androidx.media3.common.Player.STATE_ENDED
+        ) {
+            return false
+        }
+        return state.mode == OsdMode.SeekHud ||
+            (state.isPlaying && state.popover == null && !state.isScrubbing)
+    }
+
+    fun syncSubtitleLift() {
+        val lift = if (state.mode == OsdMode.Controls ||
+            state.mode == OsdMode.Rows
+        ) {
+            0.28f
+        } else {
+            0.08f
+        }
+        host.playerView?.subtitleView?.setBottomPaddingFraction(lift)
+    }
+
+    fun refreshPopover(kind: PopoverKind) {
+        state.popoverTitle = PlayerOsdData.popoverTitle(kind)
+        state.popoverChoices = PlayerOsdData.popoverChoices(host, kind)
     }
 
     fun close() {

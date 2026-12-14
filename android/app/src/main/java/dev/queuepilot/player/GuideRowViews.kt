@@ -264,7 +264,7 @@ private fun GuideBlockView(
             .background(if (isFocused) colors.surfaceVariant else colors.surface)
             .ring(isFocused, colors.border)
     ) {
-        val artWidth = minOf(width, 480.dp)
+        val artWidth = minOf(width, GuideSize.BlockArtMax)
         Box(Modifier.matchParentSize()) {
             GuideArtImage(
                 item.art.forBlock(item.isEpisode),

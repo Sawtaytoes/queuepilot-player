@@ -129,8 +129,9 @@ in both builds. On a Shield, the GPU renders, and the UI thread numbers are the 
 
 ## Playback stats cost
 
-`PlaybackStats` (pull request #25) costs nothing unless its hidden readout is on: without it the
-player is built with Media3's own bandwidth meter and extractors, unchanged. With it on:
+`PlaybackStats` (introduced in pull request #25 and enabled in every build in `0.6.14-preview` to
+power the player's format chips and top-right Info panel) attaches lightweight counters to every
+playback while keeping 1 Hz main-thread sampling off unless the controls or Info panel are visible:
 
 - **Counting**, on the loading thread: each demuxed sample is one short synchronized call that
   adds its size to a per-track, per-second counter, and each network read is one atomic add.

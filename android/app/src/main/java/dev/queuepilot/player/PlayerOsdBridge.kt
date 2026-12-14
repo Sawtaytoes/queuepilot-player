@@ -25,6 +25,7 @@ internal class PlayerOsdBridge private constructor(
     private val handler = Handler(Looper.getMainLooper())
     private var isClosed = false
     private var isStatsRunning = false
+    private var isErrorShowing = false
     private val autoHideTask = Runnable { hideAll() }
     private val media = PlayerOsdMedia(
         host = host,
@@ -33,12 +34,12 @@ internal class PlayerOsdBridge private constructor(
         handler = handler,
         isClosed = { isClosed },
         onScheduleHide = { delay -> scheduleAutoHide(delay) },
-        onSyncSubtitleLift = ::syncSubtitleLift
+        onSyncSubtitleLift = { syncSubtitleLift() }
     )
 
     init {
         PlayerOsdData.initMetadata(state, host)
-        state.isInfoPinned = host.prefs().getBoolean(infoPinKey(), false)
+        state.isInfoPinned = host.prefs().getBoolean(media.infoPinKey(), false)
         state.isInfoVisible = state.isInfoPinned
         if (isDebugStatsActive) stats.setSecondaryListener(::onStatsSample)
         refreshPosition()
@@ -70,7 +71,7 @@ internal class PlayerOsdBridge private constructor(
     fun onTracksOrVideoChanged() {
         if (isClosed) return
         PlayerOsdData.updateFormatChips(state, host, player, stats)
-        state.popover?.let { refreshPopover(it) }
+        state.popover?.let { media.refreshPopover(it) }
     }
 
     fun setStatusText(text: String) {
@@ -78,7 +79,29 @@ internal class PlayerOsdBridge private constructor(
     }
 
     fun showErrorControls() {
-        if (!isClosed) showControls(ControlFocusTarget.PlayPause)
+        if (isClosed) return
+        isErrorShowing = true
+        showControls(ControlFocusTarget.PlayPause)
+    }
+
+    fun onHostPanelOpened() {
+        if (isClosed) return
+        handler.removeCallbacks(autoHideTask)
+    }
+
+    fun onHostPanelClosed() {
+        if (isClosed || !host.panels.isEmpty()) return
+        if (state.mode == OsdMode.Controls || state.mode == OsdMode.Rows) {
+            showControls(state.lastTransportTarget)
+        }
+    }
+
+    fun onHostForegroundChanged(isForeground: Boolean) {
+        if (isClosed) return
+        if (!isForeground) {
+            handler.removeCallbacks(autoHideTask)
+        }
+        syncStatsSampling()
     }
 
     fun setSkipMarker(label: String?, pullFocus: Boolean) {
@@ -94,6 +117,7 @@ internal class PlayerOsdBridge private constructor(
     fun onPlaybackPausedChanged(isPlaying: Boolean) {
         if (isClosed) return
         state.isPlaying = isPlaying
+        if (isPlaying) isErrorShowing = false
         if (!isPlaying && state.mode == OsdMode.Hidden) {
             showControls(ControlFocusTarget.PlayPause)
         } else {
@@ -230,6 +254,7 @@ internal class PlayerOsdBridge private constructor(
     private fun hideAll() {
         handler.removeCallbacks(autoHideTask)
         media.resetScrub()
+        isErrorShowing = false
         state.popover = null
         state.mode = OsdMode.Hidden
         state.focusZone = FocusZone.Transport
@@ -241,12 +266,7 @@ internal class PlayerOsdBridge private constructor(
 
     private fun scheduleAutoHide(delayMs: Long? = null) {
         handler.removeCallbacks(autoHideTask)
-        if (state.mode == OsdMode.Hidden) return
-        if (state.mode != OsdMode.SeekHud &&
-            (!state.isPlaying || state.popover != null || state.isScrubbing)
-        ) {
-            return
-        }
+        if (!media.shouldAutoHide(isErrorShowing)) return
         handler.postDelayed(
             autoHideTask,
             delayMs ?: if (state.mode == OsdMode.Rows) ROWS_HIDE_MS else CONTROLS_HIDE_MS
@@ -254,24 +274,16 @@ internal class PlayerOsdBridge private constructor(
     }
 
     private fun syncSubtitleLift() {
-        val subtitleView = host.playerView?.subtitleView ?: return
-        subtitleView.setBottomPaddingFraction(
-            if (state.mode == OsdMode.Controls || state.mode == OsdMode.Rows) 0.28f else 0.08f
-        )
+        media.syncSubtitleLift()
     }
 
     private fun syncStatsSampling() {
         if (isDebugStatsActive) return
         val isOpen = state.mode == OsdMode.Controls || state.mode == OsdMode.Rows
-        val shouldRun = isOpen || state.isInfoVisible || state.isInfoPinned
+        val shouldRun = host.isInForeground && (isOpen || state.isInfoVisible || state.isInfoPinned)
         if (shouldRun == isStatsRunning) return
         isStatsRunning = shouldRun
         if (shouldRun) stats.start(::onStatsSample) else stats.stop()
-    }
-
-    private fun refreshPopover(kind: PopoverKind) {
-        state.popoverTitle = PlayerOsdData.popoverTitle(kind)
-        state.popoverChoices = PlayerOsdData.popoverChoices(host, kind)
     }
 
     private fun switchPopover(direction: Int) {
@@ -287,8 +299,6 @@ internal class PlayerOsdBridge private constructor(
         state.requestControlFocus(PlayerOsdData.chipForPopover(kind))
         scheduleAutoHide()
     }
-
-    private fun infoPinKey() = "player-info-pinned-${host.activeId.ifEmpty { "default" }}"
 
     override fun onTogglePlayPause() {
         if (player.playWhenReady) player.pause() else player.play()
@@ -325,7 +335,7 @@ internal class PlayerOsdBridge private constructor(
         }
         state.popover = kind
         state.focusZone = FocusZone.Popover
-        refreshPopover(kind)
+        media.refreshPopover(kind)
         handler.removeCallbacks(autoHideTask)
     }
 
@@ -335,36 +345,17 @@ internal class PlayerOsdBridge private constructor(
         closePopover()
     }
 
-    override fun onToggleInfo() {
-        state.isInfoVisible = !state.isInfoVisible
-        if (!state.isInfoVisible && state.isInfoPinned) {
-            state.isInfoPinned = false
-            host.prefs().edit().putBoolean(infoPinKey(), false).apply()
-        }
-        syncStatsSampling()
-        scheduleAutoHide()
-    }
-
-    override fun onTogglePinInfo() {
-        state.isInfoPinned = !state.isInfoPinned
-        if (state.isInfoPinned) state.isInfoVisible = true
-        host.prefs().edit().putBoolean(infoPinKey(), state.isInfoPinned).apply()
-        syncStatsSampling()
-        scheduleAutoHide()
-    }
+    override fun onToggleInfo() = media.toggleInfo(::syncStatsSampling)
+    override fun onTogglePinInfo() = media.togglePinInfo(::syncStatsSampling)
 
     override fun onSelectChapter(startMs: Long) {
-        val target = Chapters.seekTarget(startMs, host.sectionFloor, host.sectionEnd)
-        player.seekTo(target)
-        state.positionMs = target
+        media.seekToTarget(startMs)
         showControls(ControlFocusTarget.PlayPause)
         scheduleAutoHide(2_000L)
     }
 
     override fun onSeekTo(positionMs: Long) {
-        val target = Chapters.seekTarget(positionMs, host.sectionFloor, host.sectionEnd)
-        player.seekTo(target)
-        state.positionMs = target
+        media.seekToTarget(positionMs)
         scheduleAutoHide()
     }
 

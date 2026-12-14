@@ -75,7 +75,7 @@ private fun queuePilotType(context: Context, scale: Float): Typography {
 
 /**
  * Charcuterie's tokens mapped onto every TV Material color role, shifted one step darker so TV
- * pages sit on `surface.sunken` (#0B0F16) with `surface.base` cards and `surface.raised` focus.
+ * pages sit on `surface.sunken` with `surface.base` cards and `surface.raised` focus.
  * Tertiary roles use the neutral intent, error roles the danger intent, and inverse roles carry
  * crisp white focus surfaces over dark chrome.
  */

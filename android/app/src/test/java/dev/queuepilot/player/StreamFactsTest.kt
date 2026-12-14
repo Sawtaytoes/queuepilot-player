@@ -21,6 +21,9 @@ class StreamFactsTest {
 
         val hdr10 = dv.copy(mimeType = "video/hevc", codecs = "hvc1", frameRate = 24f)
         assertEquals("4K · HEVC · HDR10 · 24", StreamFacts.videoLabel(hdr10, null, true))
+
+        val dvAvc = dv.copy(codecs = "dvav.09.06")
+        assertEquals("4K · AVC · Dolby Vision", StreamFacts.videoLabel(dvAvc, null, false))
     }
 
     @Test
@@ -42,6 +45,14 @@ class StreamFactsTest {
 
         val eac3 = trueHd.copy(mimeType = "audio/eac3", channelCount = 6, language = "jpn")
         assertEquals("EAC3 5.1 · JA", StreamFacts.audioLabel(eac3, null))
+
+        val dtsHd = trueHd.copy(mimeType = "audio/vnd.dts.hd", channelCount = 6, language = "eng")
+        assertEquals("DTS-HD 5.1 · EN", StreamFacts.audioLabel(dtsHd, null))
+        val plexDtsMa = PlexTracks.Stream(
+            2, PlexTracks.AUDIO, 2, "eng", "DTS-HD MA 5.1", "dca",
+            false, false, false, "", 0.0, 3200, 6, "English (DTS-HD MA 5.1)", "English"
+        )
+        assertEquals("DTS-HD MA 5.1 · EN", StreamFacts.audioLabel(dtsHd, plexDtsMa))
     }
 
     @Test

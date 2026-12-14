@@ -74,6 +74,7 @@ final class TvTheme {
   static final int ACCENT_BORDER = 0xff5b7a2d;
   /** {@code categorical.4.content} at 35%: soft glow for the Now line and timeline knob. */
   static final int ACCENT_GLOW = 0x59a3cf68;
+  /** Audio bitrate sparkline stroke in the player Info panel (Charcuterie categorical blue). */
   static final int AUDIO_SPARKLINE = 0xff6fa8f5;
 
   // Danger: Charcuterie's intent.danger in the same scheme and variant (tokens at Charcuterie

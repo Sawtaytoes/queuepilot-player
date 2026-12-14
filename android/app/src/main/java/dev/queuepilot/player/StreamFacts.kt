@@ -189,6 +189,7 @@ internal object StreamFacts {
 
             m == "video/dolby-vision" -> when {
                 c.startsWith("dvhe") || c.startsWith("dvh1") || p == "hevc" -> "HEVC"
+                c.startsWith("dvav") || c.startsWith("dva1") || p == "h264" || p == "avc" -> "AVC"
                 c.startsWith("dav1") || p == "av1" -> "AV1"
                 else -> "HEVC"
             }
@@ -233,7 +234,8 @@ internal object StreamFacts {
             m == "audio/eac3-joc" || (m == "audio/eac3" && e.contains("atmos")) -> "EAC3"
             m == "audio/eac3" || p == "eac3" -> "EAC3"
             m == "audio/ac3" || p == "ac3" -> "AC3"
-            m == "audio/vnd.dts.hd" || e.contains("dts-hd ma") -> "DTS-HD MA"
+            e.contains("dts-hd ma") || (m == "audio/vnd.dts.hd" && e.contains("ma")) -> "DTS-HD MA"
+            m == "audio/vnd.dts.hd" || e.contains("dts-hd") -> "DTS-HD"
             m == "audio/vnd.dts.uhd" || e.contains("dts:x") -> "DTS:X"
             m == "audio/vnd.dts" || p == "dts" || p == "dca" -> "DTS"
             m == "audio/flac" || p == "flac" -> "FLAC"

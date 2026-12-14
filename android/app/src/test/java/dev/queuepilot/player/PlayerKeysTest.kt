@@ -142,6 +142,15 @@ class PlayerKeysTest {
             PlayerKeys.handle(timelineScrub, PlayerKey.Center, isDown = true, repeatCount = 0)
         )
         assertEquals(
+            PlayerKeyAction.Consume,
+            PlayerKeys.handle(
+                timelineScrub.copy(isTimelineScrubbing = false),
+                PlayerKey.Center,
+                isDown = true,
+                repeatCount = 1
+            )
+        )
+        assertEquals(
             PlayerKeyAction.CancelTimelineScrub,
             PlayerKeys.handle(timelineScrub, PlayerKey.Back, isDown = true, repeatCount = 0)
         )

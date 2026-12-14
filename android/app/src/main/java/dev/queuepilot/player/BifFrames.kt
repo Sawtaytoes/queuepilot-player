@@ -24,7 +24,7 @@ internal class BifFrames(
     private val main = Handler(Looper.getMainLooper())
     private val decoder = Executors.newSingleThreadExecutor()
     private val cache = object : LruCache<Int, ImageBitmap>(CACHE_SIZE) {}
-    private val inFlight = HashSet<Int>()
+    private val waiters = HashMap<Int, MutableList<(Int, ImageBitmap) -> Unit>>()
 
     @Volatile
     private var index: BifIndex? = null
@@ -86,7 +86,18 @@ internal class BifFrames(
     private fun decode(bif: BifIndex, frame: Int, onDecoded: ((Int, ImageBitmap) -> Unit)?) {
         if (isClosed) return
         synchronized(cache) {
-            if (cache.get(frame) != null || !inFlight.add(frame)) return
+            cache.get(frame)?.let { existing ->
+                if (onDecoded != null) main.post { if (!isClosed) onDecoded(frame, existing) }
+                return
+            }
+            val list = waiters[frame]
+            if (list != null) {
+                if (onDecoded != null) list.add(onDecoded)
+                return
+            }
+            val created = ArrayList<(Int, ImageBitmap) -> Unit>()
+            if (onDecoded != null) created.add(onDecoded)
+            waiters[frame] = created
         }
         decoder.execute {
             try {
@@ -98,15 +109,19 @@ internal class BifFrames(
                         bif.frameLength(frame)
                     )
                 val image = raw?.asImageBitmap()
-                synchronized(cache) {
-                    inFlight.remove(frame)
+                val pending = synchronized(cache) {
                     if (image != null && !isClosed) cache.put(frame, image)
+                    waiters.remove(frame)
                 }
-                if (image != null && onDecoded != null && !isClosed) {
-                    main.post { if (!isClosed) onDecoded(frame, image) }
+                if (image != null && pending != null && !isClosed) {
+                    main.post {
+                        if (!isClosed) {
+                            for (cb in pending) cb(frame, image)
+                        }
+                    }
                 }
             } catch (_: Exception) {
-                synchronized(cache) { inFlight.remove(frame) }
+                synchronized(cache) { waiters.remove(frame) }
             }
         }
     }
@@ -116,7 +131,7 @@ internal class BifFrames(
         decoder.shutdownNow()
         synchronized(cache) {
             cache.evictAll()
-            inFlight.clear()
+            waiters.clear()
         }
         index = null
     }

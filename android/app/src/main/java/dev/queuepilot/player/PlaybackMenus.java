@@ -32,7 +32,14 @@ final class PlaybackMenus {
   }
 
   TvPanel.Builder playbackPanel(TvPanel.Builder builder, View anchor) {
-    return builder.setAnchor(anchor, () -> {}, () -> {});
+    return builder.setAnchor(
+        anchor,
+        () -> {
+          if (host.playerOsd != null) host.playerOsd.onHostPanelOpened();
+        },
+        () -> {
+          if (host.playerOsd != null) host.playerOsd.onHostPanelClosed();
+        });
   }
 
   List<PopoverChoice> speedChoices() {
@@ -140,6 +147,7 @@ final class PlaybackMenus {
                 i));
       }
     }
+    // Containers do not always expose track titles; never show indistinguishable rows.
     Map<String, Integer> counts = new HashMap<>();
     for (TrackEntry entry : entries) counts.merge(entry.title(), 1, Integer::sum);
     for (int i = 1; i < entries.size(); i++) {
@@ -229,6 +237,7 @@ final class PlaybackMenus {
             .setTrackTypeDisabled(type, text && index == 0);
     if (index > 0) parameters.setOverrideForType(entries.get(index).override());
     host.player.setTrackSelectionParameters(parameters.build());
+    // Confirming the row that is already playing changes nothing to save.
     if (index != selectedRow)
       saveTrackChoice(type, entries.get(index).group(), entries.get(index).index());
   }
@@ -277,7 +286,7 @@ final class PlaybackMenus {
     if (host.player == null || known == null || !known.hasStreams() || host.playingEntry == null)
       return;
     boolean isText = type == C.TRACK_TYPE_TEXT;
-    if (group == null && !isText) return;
+    if (group == null && !isText) return; // Automatic audio is not a choice to save.
     long streamId =
         group == null ? 0 : known.streamId(host.player.getCurrentTracks(), type, group, index);
     String origin = host.playingOrigin, secret = host.playingToken;

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,7 @@ internal fun PlayerPopover(
     val selectedIndex = remember(kind, choices) {
         choices.indexOfFirst { it.isSelected }.coerceAtLeast(0)
     }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
     Column(
         modifier
             .width(340.dp)
@@ -98,7 +100,8 @@ internal fun PlayerPopover(
         }
         Spacer(Modifier.height(4.dp))
         LazyColumn(
-            Modifier.fillMaxWidth(),
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             itemsIndexed(choices, key = { idx, c -> "${c.id}-$idx" }) { index, choice ->
@@ -115,8 +118,9 @@ internal fun PlayerPopover(
             }
         }
     }
-    LaunchedEffect(kind, choices.size) {
+    LaunchedEffect(kind, selectedIndex, choices.size) {
         if (choices.isNotEmpty()) {
+            listState.scrollToItem(selectedIndex)
             try {
                 firstFocus.requestFocus()
             } catch (_: IllegalStateException) {

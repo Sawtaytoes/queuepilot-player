@@ -339,7 +339,9 @@ internal object PlayerKeys {
                 }
 
                 PlayerKey.Center ->
-                    if (state.isTimelineScrubbing) {
+                    if (repeatCount > 0) {
+                        PlayerKeyAction.Consume
+                    } else if (state.isTimelineScrubbing) {
                         PlayerKeyAction.CommitTimelineScrub
                     } else {
                         PlayerKeyAction.TogglePlayPause

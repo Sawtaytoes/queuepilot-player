@@ -103,6 +103,9 @@ internal object GuideSize {
 
     /** The art on a block's right end, and on a Continue card. */
     val BlockArt = 170.dp
+
+    /** Maximum requested pixel width for full-bleed guide block artwork. */
+    val BlockArtMax = 480.dp
 }
 
 /**

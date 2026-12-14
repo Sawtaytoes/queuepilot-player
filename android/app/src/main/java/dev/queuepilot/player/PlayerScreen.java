@@ -82,6 +82,7 @@ final class PlayerScreen {
             if (host.playbackTracks != null) host.playbackTracks.apply(host.player, tracks);
             host.playbackMenus.matchFrameRate();
             if (host.playerOsd != null) host.playerOsd.onTracksOrVideoChanged();
+            // A file can open and still have no video or audio this TV decodes.
             boolean hasVideo = tracks.containsType(androidx.media3.common.C.TRACK_TYPE_VIDEO),
                 hasAudio = tracks.containsType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
             DirectPlayFailure.Reason undecodable =
@@ -126,6 +127,7 @@ final class PlayerScreen {
           public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_READY) {
               boolean isPlaying = host.player.getPlayWhenReady();
+              // The emulator checks read this to tell a ready player from one still buffering.
               android.util.Log.i(
                   MainActivity.QUEUE_LOG,
                   "Player ready, "
@@ -174,6 +176,8 @@ final class PlayerScreen {
             .build());
     if (host.playbackTracks != null) host.playbackTracks.prepare(host.player);
     host.player.prepare();
+    // An item whose answer came after the person left the app (the next queue item, a converted
+    // stream, a start) waits paused; leaving pauses any player that already plays (onStop).
     if (host.isInForeground) host.player.play();
     host.playerView.requestFocus();
     final ExoPlayer observedPlayer = host.player;

@@ -959,8 +959,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   TvPanel.Builder panel() {
     TvPanel.Builder builder = new TvPanel.Builder(this).setLifecycle(panels::add, panels::remove);
     if (playerView != null) {
-      View anchor = getCurrentFocus();
-      return playbackMenus.playbackPanel(builder, anchor);
+      return playbackMenus.playbackPanel(builder, null);
     }
     return builder;
   }
@@ -1116,21 +1115,52 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   public boolean onKeyDown(int keyCode, KeyEvent event) {
     // Keep foreground media keys with the visible player, including when Cast or
     // another overlay owns focus. Shield's legacy session fallback can supply
-    // an empty controller package for injected media keys.
-    if (playerView != null && playerView.dispatchMediaKeyEvent(event)) return true;
+    // an empty controller package for injected media keys, and PlayerView's
+    // dispatchMediaKeyEvent returns false with setUseController(false).
+    if (player != null && handleMediaKey(keyCode, event, true)) return true;
     return super.onKeyDown(keyCode, event);
   }
 
   @Override
   public boolean onKeyUp(int keyCode, KeyEvent event) {
-    if (playerView != null && playerView.dispatchMediaKeyEvent(event)) return true;
+    if (player != null && handleMediaKey(keyCode, event, false)) return true;
     return super.onKeyUp(keyCode, event);
+  }
+
+  private boolean handleMediaKey(int keyCode, KeyEvent event, boolean isDown) {
+    return switch (keyCode) {
+      case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+        if (isDown && event.getRepeatCount() == 0) {
+          if (player.getPlayWhenReady()) player.pause();
+          else player.play();
+        }
+        yield true;
+      }
+      case KeyEvent.KEYCODE_MEDIA_PLAY -> {
+        if (isDown && event.getRepeatCount() == 0) player.play();
+        yield true;
+      }
+      case KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+        if (isDown && event.getRepeatCount() == 0) player.pause();
+        yield true;
+      }
+      case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+        if (isDown && event.getRepeatCount() == 0) player.seekForward();
+        yield true;
+      }
+      case KeyEvent.KEYCODE_MEDIA_REWIND -> {
+        if (isDown && event.getRepeatCount() == 0) player.seekBack();
+        yield true;
+      }
+      default -> false;
+    };
   }
 
   @Override
   protected void onStart() {
     super.onStart();
     isInForeground = true;
+    if (playerOsd != null) playerOsd.onHostForegroundChanged(true);
   }
 
   @Override
@@ -1146,6 +1176,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   protected void onStop() {
     super.onStop();
     isInForeground = false;
+    if (playerOsd != null) playerOsd.onHostForegroundChanged(false);
     foregroundVisit++;
     // An unlock lasts until the app leaves the foreground (decision 2026-10-23). A sitting that
     // already started keeps playing: its session key, not the unlock, authorizes it.
