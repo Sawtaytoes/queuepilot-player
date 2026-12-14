@@ -111,7 +111,7 @@ for mode,setting in (('auto','Display size · Auto · 85%'),('100','Display size
     s.click('4. Harbor Lights, S2 · E3 · The return. Not watched');s.click('Play only this item')
     time.sleep(3);key(127);wait_text('S2 · E3 · The return');time.sleep(.8)
     s.shot(f'restyle-{mode}-player')
-    s.back();wait_text('Show whole queue · 10 items')
+    s.back();s.back();wait_text('Show whole queue · 10 items')
     s.click('Home');s.home()
     columns[mode]=films_columns();s.shot(f'restyle-{mode}-films');s.click('Home')
 assert columns['auto']>columns['100'],('Auto at 85% must show more columns than 100%',columns)

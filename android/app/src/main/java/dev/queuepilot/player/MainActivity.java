@@ -60,6 +60,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   TextView status;
   ExoPlayer player;
   PlayerView playerView;
+  PlayerOsdBridge playerOsd;
   volatile int generation;
   /**
    * True from a queue start until its first item reaches the player or fails, the TV PIN panel
@@ -430,7 +431,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     railSelected = null;
     isRailExpanded = false;
     rail.setPadding(dp(12), dp(28), dp(12), dp(22));
-    rail.setBackgroundColor(TvTheme.SURFACE_BASE);
+    rail.setBackgroundColor(TvTheme.SURFACE_SUNKEN);
     rail.setTag("rail");
     rail.setContentDescription("Navigation, collapsed");
     // Seven entries and the avatar are taller than a 1080p screen at density 320 and the largest
@@ -540,18 +541,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout entry = ui.row();
     entry.setGravity(Gravity.CENTER_VERTICAL);
     entry.setPadding(dp(15), 0, dp(12), 0);
-    int color = isSelected ? TvTheme.CONTENT_PRIMARY : TvTheme.CONTENT_MUTED;
+    int color = isSelected ? TvTheme.ACCENT_CONTENT : TvTheme.CONTENT_MUTED;
     ImageView glyph = ui.icon(icon, color, 22);
     entry.addView(glyph);
     TextView text = ui.text(label, 16, color);
-    text.setTypeface(ui.medium());
+    text.setTypeface(TvTheme.semibold(this));
     text.setPadding(dp(14), 0, 0, 0);
     text.setSingleLine(true);
     text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     entry.addView(text);
     railLabels.add(text);
     entry.setContentDescription(label);
-    int fill = isSelected ? TvTheme.NEUTRAL_SURFACE : Color.TRANSPARENT;
+    int fill = isSelected ? TvTheme.ACCENT_SURFACE : Color.TRANSPARENT;
     ui.focusable(entry, action, fill, 8);
     // Focus fills the entry with the accent and draws the icon and label in the background
     // color: the "filled" state, using only existing colors.
@@ -959,8 +960,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     TvPanel.Builder builder = new TvPanel.Builder(this).setLifecycle(panels::add, panels::remove);
     if (playerView != null) {
       View anchor = getCurrentFocus();
-      if (anchor == null || anchor == playerView)
-        anchor = playerView.findViewById(androidx.media3.ui.R.id.exo_settings);
       return playbackMenus.playbackPanel(builder, anchor);
     }
     return builder;
@@ -1104,6 +1103,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     TvPanel d = panel().setTitle(title).setMessage(text).setPositiveButton("Close", null).create();
     d.show();
     d.setPanelSize(dp(360), -2);
+  }
+
+  @Override
+  @android.annotation.SuppressLint("RestrictedApi")
+  public boolean dispatchKeyEvent(KeyEvent event) {
+    if (playerOsd != null && panels.isEmpty() && playerOsd.onKey(event)) return true;
+    return super.dispatchKeyEvent(event);
   }
 
   @Override

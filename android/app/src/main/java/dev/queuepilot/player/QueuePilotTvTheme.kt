@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
@@ -49,28 +50,34 @@ fun QueuePilotTvTheme(scale: Float = 1f, content: @Composable () -> Unit) {
 private fun queuePilotType(context: Context, scale: Float): Typography {
     val regular = FontFamily(Typeface(TvTheme.regular(context)))
     val medium = FontFamily(Typeface(TvTheme.medium(context)))
+    val semibold = FontFamily(Typeface(TvTheme.semibold(context)))
+    val bold = FontFamily(Typeface(TvTheme.bold(context)))
     val floorSp = DisplaySize.MINIMUM_TEXT_SP / DisplaySize.textScale(scale)
-    fun style(sizeSp: Float, family: FontFamily) = TextStyle(
+    fun style(sizeSp: Float, family: FontFamily, spacingEm: Float = 0f) = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = maxOf(floorSp, sizeSp).sp
+        fontSize = maxOf(floorSp, sizeSp).sp,
+        letterSpacing = if (spacingEm == 0f) TextStyle.Default.letterSpacing else spacingEm.em
     )
     return Typography(
-        displayMedium = style(42f, medium),
-        displaySmall = style(34f, medium),
-        headlineSmall = style(23f, medium),
-        titleLarge = style(17f, medium),
-        titleMedium = style(15.5f, medium),
+        displayMedium = style(42f, bold, -0.01f),
+        displaySmall = style(34f, bold),
+        headlineSmall = style(23f, semibold),
+        titleLarge = style(17f, semibold),
+        titleMedium = style(15.5f, semibold),
         bodyLarge = style(15f, regular),
-        bodyMedium = style(13.8f, regular),
-        labelLarge = style(15.5f, medium)
+        bodyMedium = style(14f, regular),
+        labelLarge = style(15.5f, semibold),
+        labelMedium = style(12f, semibold, 0.08f),
+        labelSmall = style(12f, medium)
     )
 }
 
 /**
- * Charcuterie's tokens mapped onto every TV Material color role, so no role falls back to
- * Material's own palette. Tertiary roles use the neutral intent, error roles the danger intent,
- * and the inverse roles swap the page and its text.
+ * Charcuterie's tokens mapped onto every TV Material color role, shifted one step darker so TV
+ * pages sit on `surface.sunken` (#0B0F16) with `surface.base` cards and `surface.raised` focus.
+ * Tertiary roles use the neutral intent, error roles the danger intent, and inverse roles carry
+ * crisp white focus surfaces over dark chrome.
  */
 private val queuePilotColors =
     darkColorScheme(
@@ -84,18 +91,18 @@ private val queuePilotColors =
         secondaryContainer = Color(TvTheme.NEUTRAL_SURFACE),
         onSecondaryContainer = Color(TvTheme.CONTENT_PRIMARY),
         tertiary = Color(TvTheme.CONTENT_SECONDARY),
-        onTertiary = Color(TvTheme.SURFACE_BASE),
+        onTertiary = Color(TvTheme.SURFACE_SUNKEN),
         tertiaryContainer = Color(TvTheme.NEUTRAL_SURFACE),
         onTertiaryContainer = Color(TvTheme.CONTENT_PRIMARY),
-        background = Color(TvTheme.SURFACE_BASE),
+        background = Color(TvTheme.SURFACE_SUNKEN),
         onBackground = Color(TvTheme.CONTENT_PRIMARY),
-        surface = Color(TvTheme.SURFACE_RAISED),
+        surface = Color(TvTheme.SURFACE_BASE),
         onSurface = Color(TvTheme.CONTENT_PRIMARY),
-        surfaceVariant = Color(TvTheme.SURFACE_OVERLAY),
+        surfaceVariant = Color(TvTheme.SURFACE_RAISED),
         onSurfaceVariant = Color(TvTheme.CONTENT_SECONDARY),
         surfaceTint = Color(TvTheme.SURFACE_OVERLAY),
-        inverseSurface = Color(TvTheme.CONTENT_PRIMARY),
-        inverseOnSurface = Color(TvTheme.SURFACE_BASE),
+        inverseSurface = Color(TvTheme.SURFACE_INVERSE),
+        inverseOnSurface = Color(TvTheme.SURFACE_SUNKEN),
         error = Color(TvTheme.DANGER_SOLID),
         onError = Color(TvTheme.DANGER_ON_SOLID),
         errorContainer = Color(TvTheme.DANGER_SURFACE),
@@ -106,12 +113,24 @@ private val queuePilotColors =
     )
 
 /**
- * The colors the Material roles have no place for, from [TvTheme] like every other color. The
- * warning intent is the guide's bedtime: the flag on the ruler, the notches on a row, and
- * "Runs past bedtime" in the top area.
+ * The colors the Material roles have no place for, from [TvTheme] like every other color. Includes
+ * warning (bedtimes), translucent OSD surfaces over video, and accent glow tokens.
  */
 internal object QueuePilotTvColors {
     val warning = Color(TvTheme.WARNING_SOLID)
     val onWarning = Color(TvTheme.WARNING_ON_SOLID)
     val warningContent = Color(TvTheme.WARNING_CONTENT)
+    val osdScrim = Color(TvTheme.OSD_SCRIM)
+    val osdScrimClear = Color(TvTheme.OSD_SCRIM_CLEAR)
+    val osdPanel = Color(TvTheme.OSD_PANEL)
+    val osdChip = Color(TvTheme.OSD_CHIP)
+    val osdChipBorder = Color(TvTheme.OSD_CHIP_BORDER)
+    val trackRest = Color(TvTheme.TRACK_REST)
+    val trackBuffered = Color(TvTheme.TRACK_BUFFERED)
+    val accentGlow = Color(TvTheme.ACCENT_GLOW)
+    val accentSolidHover = Color(TvTheme.ACCENT_SOLID_HOVER)
+    val neutralBorder = Color(TvTheme.NEUTRAL_BORDER)
+    val contentMuted = Color(TvTheme.CONTENT_MUTED)
+    val audioSparkline = Color(TvTheme.AUDIO_SPARKLINE)
+    val surfaceOverlay = Color(TvTheme.SURFACE_OVERLAY)
 }

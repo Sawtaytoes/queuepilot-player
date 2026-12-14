@@ -63,7 +63,7 @@ size=re.search(r'size=(\d+)',line)
 assert size and int(size.group(1))>=6,('Title, display title, subtitle, artist, album, type and artwork',line)
 posters=[r for r in requests_after(mark) if r['path']=='/photo/:/transcode' and r['query'].get('width')==['400']]
 assert posters and posters[-1]['profile']=='ada' and posters[-1]['query'].get('url')==['/art/show-orbit.jpg'],('The show poster, fetched with the queue grant',posters)
-s.back();wait_text('Your watching queues')
+s.back();s.back();wait_text('Your watching queues')
 
 # 3. A single title outside a queue keeps the profile the viewer chose: Grace's token.
 mark=len(get('/_requests'))
@@ -73,7 +73,7 @@ playing('library playback')
 media=[r for r in requests_after(mark) if r['path'] in ('/library/metadata/102','/video/sample.mp4')]
 assert media and all(r['profile']=='grace' for r in media),('A library title plays as the chosen profile',media)
 s.shot('library-title-chosen-profile')
-s.back();s.contains('Watch with Grace');s.click('Home');s.home()
+s.back();s.back();s.contains('Watch with Grace');s.click('Home');s.home()
 
 # 4. A locked queue asks for the TV PIN. Wrong PINs count down, the fifth waits, the right PIN
 # plays the queue as its own profile, and the unlock rides on later requests.
@@ -92,7 +92,7 @@ started=[c for c in get('/_native_calls') if c['path']=='/api/native/sessions'][
 assert started['hasUnlock'] and started['device']==session['device'],started
 media=[r for r in requests_after(mark) if r['path'] in ('/library/metadata/102','/video/sample.mp4')]
 assert media and all(r['profile']=='morgan' for r in media),media
-s.back();wait_text('Your watching queues')
+s.back();s.back();wait_text('Your watching queues')
 
 # The queue page of the unlocked queue opens while the app stays in the foreground.
 s.click('Up next. Movies. Ada, Grace');wait_text('North of Tomorrow');s.shot('fullqueue-unlocked')

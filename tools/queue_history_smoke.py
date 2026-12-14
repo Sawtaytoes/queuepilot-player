@@ -156,7 +156,7 @@ s.click('7. Harbor Lights, S2 · E3 · The return. Not watched');s.click('Play o
 wait(lambda:get('/_native_starts'),'a chosen start')
 assert get('/_native_starts')[-1]=={'setId':'ada-watch','start':{'entryKey':'harbor-lights-s2','ratingKey':'103','mode':'only'}},get('/_native_starts')
 time.sleep(3);key(127);wait_text('S2 · E3 · The return');wait_text('Harbor Lights')
-s.back();wait(lambda:'Hide 3 watched items' in texts() or 'Show 3 watched items' in texts(),'the full queue again')
+s.back();s.back();wait(lambda:'Hide 3 watched items' in texts() or 'Show 3 watched items' in texts(),'the full queue again')
 returned=wait(focused,'focus');assert returned.get('content-desc','').startswith('7. Harbor Lights, S2 · E3 · The return'),returned.get('content-desc')
 
 # Start here, then continue; the player's Up next action leaves playback for the queue page,

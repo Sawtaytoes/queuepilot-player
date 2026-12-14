@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
-"""Real TV menus: placement, focus, persisted choices and playback track changes."""
+"""Real TV menus: placement, focus, persisted choices, and non-center-blocking playback popovers."""
 import smoke as s
 import re,time
 
+def nodes():return list(s.screen().iter('node'))
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
-def focused():return next((n for n in s.screen().iter('node') if n.get('focused')=='true'),None)
-def selected():return [n.get('content-desc') for n in s.screen().iter('node') if n.get('selected')=='true' and n.get('content-desc')]
-def key(value):s.adb('shell','input','keyevent',str(value));time.sleep(.2)
-def node_id(suffix):return next(n for n in s.screen().iter('node') if n.get('resource-id','').endswith('/'+suffix))
-def open_gear():
-    key(19)
-    box=bounds(node_id('exo_settings'))
-    s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));s.contains('Playback speed')
+def focused():return next((n for n in nodes() if n.get('focused')=='true'),None)
+def selected():return [n.get('content-desc') for n in nodes() if n.get('selected')=='true' and n.get('content-desc')]
+def key(value):s.adb('shell','input','keyevent',str(value));time.sleep(.25)
+def chip(prefix):
+    if not any((n.get('content-desc') or '').startswith(prefix) for n in nodes()):
+        key(23);time.sleep(.3)
+    return next(n for n in nodes() if (n.get('content-desc') or '').startswith(prefix))
+def open_chip(prefix):
+    node=chip(prefix);box=bounds(node)
+    s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));time.sleep(.4)
     return box
-
-def anchored(box):
-    root=s.screen();panel=bounds(next(root.iter('node')))
-    assert panel[3] <= box[1],('Panel must end above launching bottom control',panel,box)
-    assert box[1]-panel[3]<70,('Panel must stay near control',panel,box)
-    assert panel[2]>=box[0]-50,('Panel must align with control',panel,box)
-    assert panel[0]>0 and panel[1]>0 and panel[2]<1920 and panel[3]<1080,panel
-
-def gear_focus():
-    f=focused();assert f is not None and f.get('resource-id','').endswith('/exo_settings'),str(f.attrib if f is not None else None)
+def tap_row(fragment):
+    node=next(n for n in nodes() if fragment in (n.get('content-desc','') or n.get('text','')))
+    box=bounds(node)
+    s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));time.sleep(.4)
+def popover_right_side(chip_box):
+    # Every popover choice row must sit in the right half and above the bottom chip bar, never over center video.
+    rows=[n for n in nodes() if (n.get('content-desc') or '').endswith(', selected') or ', ' in (n.get('content-desc') or '') and n.get('clickable')=='true' and bounds(n)[3]<=chip_box[1]]
+    assert rows,'No popover rows found above chip'
+    for r in rows:
+        b=bounds(r)
+        assert b[0]>=960 and b[2]<=1920,('Popover must stay on the right side without covering center video',b)
+        assert b[3]<=chip_box[1],('Popover must stay above chip bar',b,chip_box)
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online')
@@ -40,21 +45,24 @@ for density in (240,320):
     s.adb('shell','am','force-stop',s.PACKAGE);s.launch();s.click('Settings');s.click('Rewind on resume · 1 second');assert selected()==['1 second']
     key(19);key(23);s.contains('Rewind on resume · Off')
     s.post('_tracks');s.click('Series');s.open_library('Series');s.click('Orbit Nine');s.click('Season 1');s.click('Orbit Nine, S1 · E9 · The signal');s.click('Play');s.answer_resume('Resume from 0:04');time.sleep(2);key(127)
-    box=open_gear();anchored(box);assert focused().get('content-desc')=='Audio';time.sleep(4);s.shot('panel-playback-'+str(density));s.back();gear_focus()
-    box=open_gear();s.click('Playback speed');anchored(box);assert selected()==['Normal · 1×'];s.click('1.5×');gear_focus()
-    box=open_gear();s.click('Playback speed');assert selected()==['1.5×'];s.shot('panel-speed-'+str(density));s.click('Normal · 1×')
-    box=open_gear();s.click('Audio');anchored(box);assert selected()==['Automatic'];s.contains('Commentary')
-    row=next(n for n in s.screen().iter('node') if 'Commentary' in n.get('content-desc',''));s.click(row.get('content-desc'))
-    open_gear();s.click('Audio');assert len(selected())==1 and 'Commentary' in selected()[0],selected();s.shot('panel-audio-'+str(density));s.back();gear_focus()
-    box=open_gear();s.click('Subtitles');anchored(box);s.contains('Signs and songs')
-    row=next(n for n in s.screen().iter('node') if 'Signs and songs' in n.get('content-desc',''));s.click(row.get('content-desc'))
-    open_gear();s.click('Subtitles');assert len(selected())==1 and 'Signs and songs' in selected()[0],selected();s.shot('panel-subtitles-'+str(density));s.click('Off')
-    open_gear();s.click('Subtitles');assert selected()==['Off'];s.back();gear_focus();s.back();s.contains('Watch with Ada')
+    box=open_chip('Playback speed, ');popover_right_side(box);assert any('Normal · 1×' in x for x in selected()),selected()
+    tap_row('1.5×');assert (focused().get('content-desc') or '').startswith('Playback speed, '),focused().attrib
+    open_chip('Playback speed, ');assert any('1.5×' in x for x in selected()),selected();s.shot('panel-speed-'+str(density));tap_row('Normal · 1×')
+    box=open_chip('Audio, ');popover_right_side(box);assert any('Automatic' in x for x in selected()),selected();s.contains('Commentary')
+    tap_row('Commentary')
+    open_chip('Audio, ');assert any('Commentary' in x for x in selected()),selected();s.shot('panel-audio-'+str(density));s.back()
+    assert (focused().get('content-desc') or '').startswith('Audio, '),focused().attrib
+    box=open_chip('Subtitles, ');popover_right_side(box);s.contains('Signs and songs')
+    tap_row('Signs and songs')
+    open_chip('Subtitles, ');assert any('Signs and songs' in x for x in selected()),selected();s.shot('panel-subtitles-'+str(density));tap_row('Off')
+    open_chip('Subtitles, ');assert any(x.startswith('Off') for x in selected()),selected();s.back()
+    assert (focused().get('content-desc') or '').startswith('Subtitles, '),focused().attrib
+    s.back();s.back();s.contains('Watch with Ada')
 s.post('_unnamed_tracks');s.click('Play');s.answer_resume('Resume from 0:04');time.sleep(2);key(127)
-open_gear();s.click('Audio')
-choices=[n.get('content-desc') for n in s.screen().iter('node') if ' · Track ' in n.get('content-desc','')]
+open_chip('Audio, ')
+choices=[n.get('content-desc') for n in nodes() if ' · Track ' in (n.get('content-desc') or '')]
 assert len(choices)==2 and choices[0]!=choices[1],choices
-s.click(choices[1]);open_gear();s.click('Audio');assert selected()==[choices[1]];s.back();s.back()
+tap_row(' · Track 2');open_chip('Audio, ');assert any(' · Track 2' in x for x in selected()),selected();s.back();s.back();s.back()
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
 s.post('_online')
-print('PASS: 240/320dpi side panels, rewind default Off and persisted choice, D-pad selection/cancel, control-anchored playback menus, focus return, speed/audio/subtitle switching and subtitle Off')
+print('PASS: 240/320dpi side panels, rewind default Off and persisted choice, D-pad selection/cancel, right-anchored playback popovers, focus return, speed/audio/subtitle switching and subtitle Off')

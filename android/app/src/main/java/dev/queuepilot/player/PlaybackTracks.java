@@ -215,6 +215,12 @@ final class PlaybackTracks {
 
   /** The Plex stream id the player's track plays, or -1 when it is not known. */
   long streamId(Tracks tracks, int type, Tracks.Group group, int trackIndex) {
+    PlexTracks.Stream stream = streamFor(tracks, type, group, trackIndex);
+    return stream == null ? -1 : stream.id();
+  }
+
+  /** The Plex stream matching a Media3 track, or null when it is not known. */
+  PlexTracks.Stream streamFor(Tracks tracks, int type, Tracks.Group group, int trackIndex) {
     List<PlexTracks.Track> list = new ArrayList<>();
     int position = -1;
     for (Tracks.Group g : tracks.getGroups()) {
@@ -224,9 +230,13 @@ final class PlaybackTracks {
         list.add(track(g.getTrackFormat(i)));
       }
     }
-    PlexTracks.Stream stream =
-        PlexTracks.streamFor(streams, plexType(type), list, position);
-    return stream == null ? -1 : stream.id();
+    return PlexTracks.streamFor(streams, plexType(type), list, position);
+  }
+
+  /** The first Plex video stream of the playing part, or null. */
+  PlexTracks.Stream primaryVideoStream() {
+    List<PlexTracks.Stream> videos = PlexTracks.ofType(streams, PlexTracks.VIDEO);
+    return videos.isEmpty() ? null : videos.get(0);
   }
 
   private TrackSelectionOverride override(Tracks tracks, int type, PlexTracks.Stream target) {
@@ -253,6 +263,7 @@ final class PlaybackTracks {
   }
 
   private static int plexType(int media3Type) {
+    if (media3Type == C.TRACK_TYPE_VIDEO) return PlexTracks.VIDEO;
     return media3Type == C.TRACK_TYPE_AUDIO ? PlexTracks.AUDIO : PlexTracks.SUBTITLE;
   }
 }

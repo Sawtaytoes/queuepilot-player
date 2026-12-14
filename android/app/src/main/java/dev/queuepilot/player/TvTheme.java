@@ -26,36 +26,55 @@ final class TvTheme {
   static final int SURFACE_SUNKEN = 0xff0b0f16;
   /** {@code surface.overlay}: side panels and dialogs. */
   static final int SURFACE_OVERLAY = 0xff252d3b;
+  /** {@code surface.inverse}: focused pills and crisp inverse buttons over media. */
+  static final int SURFACE_INVERSE = 0xfff5f7fa;
 
   // Text and icons.
   /** {@code content.primary}. */
   static final int CONTENT_PRIMARY = 0xffedf0f5;
   /** {@code content.secondary}: supporting text. */
   static final int CONTENT_SECONDARY = 0xffa9b2c1;
-  /** {@code content.muted}: inactive rail entries. */
-  static final int CONTENT_MUTED = 0xff8b94a5;
+  /** {@code content.muted}: inactive rail entries (Charcuterie 1.11.0). */
+  static final int CONTENT_MUTED = 0xff99a1b0;
+  /** {@code content.disabled}: disabled labels and subtle dividers. */
+  static final int CONTENT_DISABLED = 0xff5b6474;
 
   // Borders.
   /** {@code border.subtle}: the resting edge of a card. */
   static final int BORDER_SUBTLE = 0xff212936;
   /** {@code border.default}: panel edges and progress tracks. */
   static final int BORDER_DEFAULT = 0xff2e3745;
+  /** {@code border.strong}: emphasized borders and active tracks. */
+  static final int BORDER_STRONG = 0xff737d8e;
 
   // Neutral intent: secondary buttons, chips, and the rail's current page.
   /** {@code intent.neutral.surface}. */
   static final int NEUTRAL_SURFACE = 0xff222a37;
+  /** {@code intent.neutral.surfaceHover}. */
+  static final int NEUTRAL_SURFACE_HOVER = 0xff2b3442;
+  /** {@code intent.neutral.border}. */
+  static final int NEUTRAL_BORDER = 0xff374152;
+  /** {@code intent.neutral.content}. */
+  static final int NEUTRAL_CONTENT = 0xffb7c0ce;
 
   // Accent: categorical.4 (Lime), in place of the daylight indigo intent.accent.
   /** {@code categorical.4.solid}: primary buttons and progress fill behind dark ink. */
   static final int ACCENT_SOLID = 0xff73a40a;
+  /** {@code categorical.4.solidHover}: focused primary button fill. */
+  static final int ACCENT_SOLID_HOVER = 0xff82b429;
   /** {@code categorical.4.content}: accent text, icons, and progress. */
   static final int ACCENT_CONTENT = 0xffa3cf68;
   /** {@code categorical.4.onSolid}: text and icons on {@link #ACCENT_SOLID}. */
   static final int ACCENT_ON_SOLID = 0xff0c1204;
   /** {@code categorical.4.surface}: a tinted card, such as the queue to resume. */
   static final int ACCENT_SURFACE = 0xff1f2910;
+  /** {@code categorical.4.surfaceHover}. */
+  static final int ACCENT_SURFACE_HOVER = 0xff2a3719;
   /** {@code categorical.4.border}. */
   static final int ACCENT_BORDER = 0xff5b7a2d;
+  /** {@code categorical.4.content} at 35%: soft glow for the Now line and timeline knob. */
+  static final int ACCENT_GLOW = 0x59a3cf68;
+  static final int AUDIO_SPARKLINE = 0xff6fa8f5;
 
   // Danger: Charcuterie's intent.danger in the same scheme and variant (tokens at Charcuterie
   // db44bcd). Compose's error roles use them; no View screen draws an error color yet.
@@ -113,10 +132,24 @@ final class TvTheme {
 
   // Translucent surfaces. Charcuterie has no translucent surface token except the scrim, so
   // these are the named surface at a stated opacity.
-  /** {@code surface.base} at 82%: the player's title bar over video. */
+  /** {@code surface.base} at 82%: the debug playback-stats readout over video. */
   static final int PLAYER_BAR = 0xd0131822;
   /** {@code surface.base} at 80%: a position number over artwork. */
   static final int ART_LABEL = 0xcc131822;
+  /** {@code surface.sunken} at 92%: opaque edge of top and bottom gradients over video. */
+  static final int OSD_SCRIM = 0xeb0b0f16;
+  /** {@code surface.sunken} at 0%: transparent edge of gradients over video. */
+  static final int OSD_SCRIM_CLEAR = 0x000b0f16;
+  /** {@code surface.base} at 94%: anchored player pickers and info card. */
+  static final int OSD_PANEL = 0xf0131822;
+  /** {@code content.primary} at 12%: translucent resting chip over video. */
+  static final int OSD_CHIP = 0x1fedf0f5;
+  /** {@code content.primary} at 16%: translucent chip border over video. */
+  static final int OSD_CHIP_BORDER = 0x29edf0f5;
+  /** {@code content.primary} at 25%: unplayed timeline track over video. */
+  static final int TRACK_REST = 0x40edf0f5;
+  /** {@code content.primary} at 45%: buffered timeline range over video. */
+  static final int TRACK_BUFFERED = 0x73edf0f5;
   /** {@code surface.raised} at 40%: a focused Media3 control. */
   static final int CONTROL_FOCUSED = 0x661d2430;
   /** {@code surface.raised} at 53%: a pressed Media3 control. */
@@ -166,10 +199,14 @@ final class TvTheme {
   // variable font with named weights in res/font/outfit.xml.
   /** {@code fontWeight.normal}. */
   static final int WEIGHT_NORMAL = 400;
-  /** {@code fontWeight.medium}: titles, labels, and buttons. */
+  /** {@code fontWeight.medium}: supporting labels and buttons. */
   static final int WEIGHT_MEDIUM = 500;
+  /** {@code fontWeight.semibold}: headings, card titles, and chips. */
+  static final int WEIGHT_SEMIBOLD = 600;
+  /** {@code fontWeight.bold}: hero display titles. */
+  static final int WEIGHT_BOLD = 700;
 
-  private static Typeface regular, medium;
+  private static Typeface regular, medium, semibold, bold;
 
   /** Outfit at {@link #WEIGHT_NORMAL}. */
   static Typeface regular(Context context) {
@@ -181,6 +218,18 @@ final class TvTheme {
   static Typeface medium(Context context) {
     if (medium == null) medium = Typeface.create(family(context), WEIGHT_MEDIUM, false);
     return medium;
+  }
+
+  /** Outfit at {@link #WEIGHT_SEMIBOLD}. */
+  static Typeface semibold(Context context) {
+    if (semibold == null) semibold = Typeface.create(family(context), WEIGHT_SEMIBOLD, false);
+    return semibold;
+  }
+
+  /** Outfit at {@link #WEIGHT_BOLD}. */
+  static Typeface bold(Context context) {
+    if (bold == null) bold = Typeface.create(family(context), WEIGHT_BOLD, false);
+    return bold;
   }
 
   private static Typeface family(Context context) {

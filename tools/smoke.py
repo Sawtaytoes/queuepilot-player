@@ -331,7 +331,7 @@ def main():
     click('Morgan');enter_pin('1111');contains("Plex couldn't unlock that profile");click('Choose profile');click('Ada');home();contains('Demo Cinema');shot('signed-in-home')
     click('Series');open_library('Series');contains('Orbit Nine');shot('library')
     click('Orbit Nine');contains('Season 1');click('Season 1');contains('S1 · E9 · The signal');click('Orbit Nine, S1 · E9 · The signal');contains('Watch with Ada');contains('Orbit Nine');shot('title')
-    click('Play');answer_resume('Resume from 0:04');time.sleep(3);adb('shell','input','keyevent','127');adb('shell','input','keyevent','19');contains('Decoded video: 1280 × 720');click('Cast');contains('Nadia Lane');contains('Omar Reed');cast_photos('Nadia Lane','Omar Reed');shot('cast');click('Close');back();contains('Watch with Ada')
+    click('Play');answer_resume('Resume from 0:04');time.sleep(3);adb('shell','input','keyevent','127');contains('Decoded video: 1280 × 720');adb('shell','input','keyevent','20');time.sleep(.5);contains('CAST & X-RAY');click('Nadia Lane, Captain Mira');contains('Nadia Lane');contains('Omar Reed');cast_photos('Nadia Lane','Omar Reed');shot('cast');click('Close');back();back();back();contains('Watch with Ada')
     back();contains('The signal');back();contains('Season 1');back();contains('Orbit Nine')
     click('Home');click('Switch profile, Ada');click('Grace');home();contains('Demo Cinema');click('Series');open_library('Series');contains('Orbit Nine')
     post('_cloud_offline');post('_offline');click('Home');click('Switch profile, Grace');click('Ada');home();click('Series');contains('Saved listing');open_library('Series');contains('Saved listing');contains('Orbit Nine');shot('cached-library')

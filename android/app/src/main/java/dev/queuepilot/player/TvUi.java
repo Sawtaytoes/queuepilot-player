@@ -9,8 +9,8 @@ import android.widget.*;
 /** Bounded TV controls and shared styling for the approved queue-first presentation. */
 final class TvUi {
   /** Short names for the theme roles the screens use most; the values live in {@link TvTheme}. */
-  static final int BG = TvTheme.SURFACE_BASE,
-      PANEL = TvTheme.SURFACE_RAISED,
+  static final int BG = TvTheme.SURFACE_SUNKEN,
+      PANEL = TvTheme.SURFACE_BASE,
       MUTED = TvTheme.CONTENT_SECONDARY,
       ACCENT = TvTheme.ACCENT_CONTENT,
       WHITE = TvTheme.CONTENT_PRIMARY;

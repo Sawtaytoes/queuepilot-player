@@ -1,19 +1,30 @@
 package dev.queuepilot.player;
 
 import android.view.View;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.DefaultTrackNameProvider;
+import androidx.media3.ui.SubtitleView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The player's menus: playback options, speed, audio and subtitle tracks with choices saved
- * per profile, chapters, frame-rate matching, and caption style.
+ * The player's track, speed, video, chapter, frame-rate, and caption helpers. Supplies data and
+ * selection handlers for [PlayerPopover] while saving audio and subtitle choices to Plex.
  */
 @androidx.media3.common.util.UnstableApi
 final class PlaybackMenus {
+  private static final float[] SPEEDS = {.5f, .75f, 1f, 1.25f, 1.5f, 2f};
+  private static final String[] SPEED_LABELS = {
+    "0.5×", "0.75×", "Normal · 1×", "1.25×", "1.5×", "2×"
+  };
+
   private final MainActivity host;
 
   PlaybackMenus(MainActivity host) {
@@ -21,165 +32,206 @@ final class PlaybackMenus {
   }
 
   TvPanel.Builder playbackPanel(TvPanel.Builder builder, View anchor) {
-    PlayerView controls = host.playerView;
-    return builder.setAnchor(
-        anchor,
-        () -> {
-          controls.setControllerShowTimeoutMs(0);
-          controls.showController();
-        },
-        () -> {
-          if (host.playerView == controls && host.panels.isEmpty()) {
-            controls.setControllerShowTimeoutMs(3500);
-            controls.showController();
-          }
-        });
+    return builder.setAnchor(anchor, () -> {}, () -> {});
   }
 
-  private TvPanel.Builder playbackPanel(View anchor) {
-    return playbackPanel(
-        new TvPanel.Builder(host).setLifecycle(host.panels::add, host.panels::remove), anchor);
+  List<PopoverChoice> speedChoices() {
+    List<PopoverChoice> list = new ArrayList<>();
+    float current = host.player == null ? 1f : host.player.getPlaybackParameters().speed;
+    for (int i = 0; i < SPEEDS.length; i++) {
+      boolean isSelected = Math.abs(current - SPEEDS[i]) < .001f;
+      list.add(new PopoverChoice("speed-" + i, SPEED_LABELS[i], "", isSelected, false));
+    }
+    return list;
   }
 
-  void installPlaybackMenus() {
-    bindPlaybackMenu(androidx.media3.ui.R.id.exo_settings, this::playbackOptions);
-    bindPlaybackMenu(
-        androidx.media3.ui.R.id.exo_subtitle,
-        anchor -> trackOptions(anchor, androidx.media3.common.C.TRACK_TYPE_TEXT));
-    bindPlaybackMenu(
-        androidx.media3.ui.R.id.exo_audio_track,
-        anchor -> trackOptions(anchor, androidx.media3.common.C.TRACK_TYPE_AUDIO));
-    bindPlaybackMenu(androidx.media3.ui.R.id.exo_playback_speed, this::speedOptions);
+  void selectSpeedChoice(int index) {
+    if (host.player == null || index < 0 || index >= SPEEDS.length) return;
+    host.player.setPlaybackSpeed(SPEEDS[index]);
   }
 
-  private void bindPlaybackMenu(int id, java.util.function.Consumer<View> open) {
-    View control = host.playerView.findViewById(id);
-    if (control == null) return;
-    control.setOnClickListener(
-        view -> {
-          view.requestFocusFromTouch();
-          open.accept(view);
-        });
+  List<PopoverChoice> videoChoices() {
+    List<PopoverChoice> list = new ArrayList<>();
+    if (host.player != null) {
+      Tracks tracks = host.player.getCurrentTracks();
+      DefaultTrackNameProvider names = new DefaultTrackNameProvider(host.getResources());
+      int count = 0;
+      for (Tracks.Group group : tracks.getGroups()) {
+        if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+        for (int i = 0; i < group.length; i++) {
+          if (!group.isTrackSupported(i)) continue;
+          Format f = group.getTrackFormat(i);
+          String detail = StreamFacts.INSTANCE.formatRate(f.averageBitrate > 0 ? f.averageBitrate : f.peakBitrate);
+          list.add(new PopoverChoice("video-" + count++, names.getTrackName(f), detail, group.isTrackSelected(i), false));
+        }
+      }
+    }
+    boolean matched = PlaybackSettings.isFrameRateMatched(host.prefs());
+    list.add(
+        new PopoverChoice(
+            "match-frame-rate",
+            "Match frame rate",
+            matched ? "On" : "Off",
+            matched,
+            true));
+    list.add(new PopoverChoice("playback-settings", "Playback settings…", "", false, true));
+    return list;
   }
 
-  private void playbackOptions(View anchor) {
+  void selectVideoChoice(int index) {
     if (host.player == null) return;
-    List<String> items =
-        new ArrayList<>(List.of("Audio", "Subtitles", "Playback speed", "Playback settings"));
-    if (!playingChapters().isEmpty()) items.add(3, "Chapters");
-    playbackPanel(anchor)
-        .setTitle("Playback")
-        .setItems(
-            items.toArray(new String[0]),
-            (d, index) -> {
-              switch (items.get(index)) {
-                case "Playback speed" -> speedOptions(anchor);
-                case "Chapters" -> chapterOptions(anchor);
-                case "Playback settings" -> playbackSettings().show();
-                default ->
-                    trackOptions(
-                        anchor,
-                        index == 0
-                            ? androidx.media3.common.C.TRACK_TYPE_AUDIO
-                            : androidx.media3.common.C.TRACK_TYPE_TEXT);
-              }
-            })
-        .setNegativeButton("Close", null)
-        .create()
-        .show();
+    List<TrackSelectionOverride> overrides = new ArrayList<>();
+    for (Tracks.Group group : host.player.getCurrentTracks().getGroups()) {
+      if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+      for (int i = 0; i < group.length; i++) {
+        if (group.isTrackSupported(i))
+          overrides.add(new TrackSelectionOverride(group.getMediaTrackGroup(), i));
+      }
+    }
+    if (index >= 0 && index < overrides.size()) {
+      TrackSelectionParameters params =
+          host.player
+              .getTrackSelectionParameters()
+              .buildUpon()
+              .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+              .setOverrideForType(overrides.get(index))
+              .build();
+      host.player.setTrackSelectionParameters(params);
+      return;
+    }
+    int action = index - overrides.size();
+    if (action == 0) {
+      boolean next = !PlaybackSettings.isFrameRateMatched(host.prefs());
+      host.prefs().edit().putBoolean(FrameRateMatch.PREFERENCE_KEY, next).apply();
+      matchFrameRate();
+    } else if (action == 1) {
+      playbackSettings().show();
+    }
   }
 
-  private void speedOptions(View anchor) {
-    if (host.player == null) return;
-    ExoPlayer target = host.player;
-    float[] speeds = {.5f, .75f, 1f, 1.25f, 1.5f, 2f};
-    String[] labels = {"0.5×", "0.75×", "Normal · 1×", "1.25×", "1.5×", "2×"};
-    int selected = -1;
-    for (int i = 0; i < speeds.length; i++)
-      if (Math.abs(target.getPlaybackParameters().speed - speeds[i]) < .001f) selected = i;
-    playbackPanel(anchor)
-        .setTitle("Playback speed")
-        .setSelected(selected)
-        .setItems(
-            labels,
-            (d, i) -> {
-              if (host.player == target) target.setPlaybackSpeed(speeds[i]);
-            })
-        .setNegativeButton("Back", (d, i) -> playbackOptions(anchor))
-        .create()
-        .show();
-  }
+  private record TrackEntry(
+      String title, String detail, TrackSelectionOverride override, Tracks.Group group, int index) {}
 
-  private void trackOptions(View anchor, int type) {
-    if (host.player == null) return;
-    ExoPlayer target = host.player;
-    boolean text = type == androidx.media3.common.C.TRACK_TYPE_TEXT;
-    List<String> labels = new ArrayList<>();
-    List<androidx.media3.common.TrackSelectionOverride> overrides = new ArrayList<>();
-    labels.add(text ? "Off" : "Automatic");
-    overrides.add(null);
-    List<androidx.media3.common.Tracks.Group> rowGroups = new ArrayList<>();
-    List<Integer> rowIndexes = new ArrayList<>();
-    rowGroups.add(null);
-    rowIndexes.add(-1);
-    int selected = 0;
-    boolean disabled = target.getTrackSelectionParameters().disabledTrackTypes.contains(type);
-    boolean automatic =
-        !text
-            && target.getTrackSelectionParameters().overrides.values().stream()
-                .noneMatch(override -> override.getType() == type);
-    androidx.media3.ui.DefaultTrackNameProvider names =
-        new androidx.media3.ui.DefaultTrackNameProvider(host.getResources());
-    for (androidx.media3.common.Tracks.Group group : target.getCurrentTracks().getGroups()) {
+  private List<TrackEntry> buildTracks(int type) {
+    List<TrackEntry> entries = new ArrayList<>();
+    if (host.player == null) return entries;
+    boolean text = type == C.TRACK_TYPE_TEXT;
+    entries.add(new TrackEntry(text ? "Off" : "Automatic", "", null, null, -1));
+    DefaultTrackNameProvider names = new DefaultTrackNameProvider(host.getResources());
+    Tracks tracks = host.player.getCurrentTracks();
+    for (Tracks.Group group : tracks.getGroups()) {
       if (group.getType() != type) continue;
       for (int i = 0; i < group.length; i++) {
         if (!group.isTrackSupported(i)) continue;
-        androidx.media3.common.Format format = group.getTrackFormat(i);
+        Format format = group.getTrackFormat(i);
         String name = names.getTrackName(format);
         if (format.label != null && !name.contains(format.label)) name += " · " + format.label;
-        labels.add(name);
-        overrides.add(
-            new androidx.media3.common.TrackSelectionOverride(group.getMediaTrackGroup(), i));
-        rowGroups.add(group);
-        rowIndexes.add(i);
-        if (!disabled && !automatic && group.isTrackSelected(i)) selected = labels.size() - 1;
+        PlexTracks.Stream plex =
+            host.playbackTracks == null
+                ? null
+                : host.playbackTracks.streamFor(tracks, type, group, i);
+        String detail = trackDetail(type, format, plex);
+        entries.add(
+            new TrackEntry(
+                name,
+                detail,
+                new TrackSelectionOverride(group.getMediaTrackGroup(), i),
+                group,
+                i));
       }
     }
-    // Containers do not always expose track titles; never show indistinguishable rows.
     Map<String, Integer> counts = new HashMap<>();
-    for (String label : labels) counts.merge(label, 1, Integer::sum);
-    for (int i = 1; i < labels.size(); i++) {
-      String label = labels.get(i);
-      if (counts.get(label) > 1) labels.set(i, label + " · Track " + i);
+    for (TrackEntry entry : entries) counts.merge(entry.title(), 1, Integer::sum);
+    for (int i = 1; i < entries.size(); i++) {
+      TrackEntry e = entries.get(i);
+      if (counts.get(e.title()) > 1)
+        entries.set(i, new TrackEntry(e.title() + " · Track " + i, e.detail(), e.override(), e.group(), e.index()));
     }
-    int selectedRow = selected;
-    TvPanel.Builder builder =
-        playbackPanel(anchor)
-            .setTitle(text ? "Subtitles" : "Audio")
-            .setSelected(selected)
-            .setItems(
-                labels.toArray(new String[0]),
-                (d, i) -> {
-                  if (host.player != target) return;
-                  androidx.media3.common.TrackSelectionParameters.Builder parameters =
-                      target
-                          .getTrackSelectionParameters()
-                          .buildUpon()
-                          .clearOverridesOfType(type)
-                          .setTrackTypeDisabled(type, text && i == 0);
-                  if (i > 0) parameters.setOverrideForType(overrides.get(i));
-                  target.setTrackSelectionParameters(parameters.build());
-                  // Confirming the row that is already playing changes nothing to save.
-                  if (i != selectedRow) saveTrackChoice(type, rowGroups.get(i), rowIndexes.get(i));
-                })
-            .setNegativeButton("Back", (d, i) -> playbackOptions(anchor));
-    if (labels.size() == 1)
-      builder.setMessage(
-          text ? "No subtitle tracks in this video." : "No selectable audio tracks in this video.");
-    builder.create().show();
+    return entries;
   }
 
-  // Playback features that live in their own classes; these are only their call sites.
+  private static String trackDetail(int type, Format f, PlexTracks.Stream plex) {
+    if (type == C.TRACK_TYPE_TEXT) {
+      return StreamFacts.INSTANCE.subtitleCodec(
+          f.sampleMimeType == null ? "" : f.sampleMimeType, plex == null ? "" : plex.codec());
+    }
+    String codec =
+        StreamFacts.INSTANCE.audioCodec(
+            f.sampleMimeType == null ? "" : f.sampleMimeType,
+            f.codecs == null ? "" : f.codecs,
+            plex == null ? "" : plex.codec(),
+            plex == null ? "" : plex.extendedDisplayTitle());
+    int ch = f.channelCount > 0 ? f.channelCount : (plex == null ? 0 : plex.channels());
+    String channels = StreamFacts.INSTANCE.channelsLabel(ch);
+    long bps =
+        StreamFacts.INSTANCE.resolveTrackBps(
+            -1L,
+            0,
+            plex == null ? 0L : plex.bitrateKbps(),
+            f.averageBitrate,
+            f.peakBitrate,
+            10);
+    String rate = StreamFacts.INSTANCE.formatRate(bps);
+    List<String> parts = new ArrayList<>();
+    if (!codec.isEmpty()) parts.add(codec);
+    if (!channels.isEmpty()) parts.add(channels);
+    if (!rate.isEmpty()) parts.add(rate);
+    return String.join(" · ", parts);
+  }
+
+  List<PopoverChoice> trackChoices(int type) {
+    List<PopoverChoice> choices = new ArrayList<>();
+    if (host.player == null) return choices;
+    boolean text = type == C.TRACK_TYPE_TEXT;
+    List<TrackEntry> entries = buildTracks(type);
+    boolean disabled = host.player.getTrackSelectionParameters().disabledTrackTypes.contains(type);
+    boolean automatic =
+        !text
+            && host.player.getTrackSelectionParameters().overrides.values().stream()
+                .noneMatch(override -> override.getType() == type);
+    int selected = 0;
+    for (int i = 1; i < entries.size(); i++) {
+      TrackEntry e = entries.get(i);
+      if (!disabled && !automatic && e.group().isTrackSelected(e.index())) selected = i;
+    }
+    for (int i = 0; i < entries.size(); i++) {
+      TrackEntry e = entries.get(i);
+      choices.add(new PopoverChoice("track-" + type + "-" + i, e.title(), e.detail(), i == selected, false));
+    }
+    if (text) choices.add(new PopoverChoice("subtitle-style", "Subtitle style…", "", false, true));
+    return choices;
+  }
+
+  void selectTrackChoice(int type, int index) {
+    if (host.player == null) return;
+    boolean text = type == C.TRACK_TYPE_TEXT;
+    List<TrackEntry> entries = buildTracks(type);
+    if (text && index == entries.size()) {
+      playbackSettings().show();
+      return;
+    }
+    if (index < 0 || index >= entries.size()) return;
+    boolean disabled = host.player.getTrackSelectionParameters().disabledTrackTypes.contains(type);
+    boolean automatic =
+        !text
+            && host.player.getTrackSelectionParameters().overrides.values().stream()
+                .noneMatch(override -> override.getType() == type);
+    int selectedRow = 0;
+    for (int i = 1; i < entries.size(); i++) {
+      TrackEntry e = entries.get(i);
+      if (!disabled && !automatic && e.group().isTrackSelected(e.index())) selectedRow = i;
+    }
+    TrackSelectionParameters.Builder parameters =
+        host.player
+            .getTrackSelectionParameters()
+            .buildUpon()
+            .clearOverridesOfType(type)
+            .setTrackTypeDisabled(type, text && index == 0);
+    if (index > 0) parameters.setOverrideForType(entries.get(index).override());
+    host.player.setTrackSelectionParameters(parameters.build());
+    if (index != selectedRow)
+      saveTrackChoice(type, entries.get(index).group(), entries.get(index).index());
+  }
 
   PlaybackSettings playbackSettings() {
     return new PlaybackSettings(host, host.prefs(), host::panel, this::matchFrameRate, () -> {});
@@ -189,25 +241,6 @@ final class PlaybackMenus {
     return host.playingEntry == null
         ? List.of()
         : Chapters.fromJson(host.playingEntry.facts().optJSONArray("chapters"));
-  }
-
-  void chapterOptions(View anchor) {
-    List<Chapters.Chapter> chapters = playingChapters();
-    if (host.player == null || chapters.isEmpty()) return;
-    ExoPlayer target = host.player;
-    String origin = host.playingOrigin, secret = host.playingToken;
-    long floor = host.sectionFloor, end = host.sectionEnd;
-    ChapterMenu.show(
-        host,
-        playbackPanel(anchor),
-        chapters,
-        target.getCurrentPosition(),
-        host.network,
-        thumb -> host.artwork(origin, secret, thumb, 240),
-        start -> {
-          if (host.player == target)
-            target.seekTo(Chapters.seekTarget(start, floor, end));
-        });
   }
 
   void matchFrameRate() {
@@ -221,7 +254,7 @@ final class PlaybackMenus {
 
   /** Text subtitles follow Android's caption settings; ASS keeps its own styles. */
   void applyCaptionStyle() {
-    androidx.media3.ui.SubtitleView subtitles =
+    SubtitleView subtitles =
         host.playerView == null ? null : host.playerView.getSubtitleView();
     if (subtitles == null) return;
     subtitles.setUserDefaultStyle();
@@ -239,11 +272,12 @@ final class PlaybackMenus {
   }
 
   /** Saves a track the viewer chose to Plex, for the profile that is playing the item. */
-  private void saveTrackChoice(int type, androidx.media3.common.Tracks.Group group, int index) {
+  private void saveTrackChoice(int type, Tracks.Group group, int index) {
     PlaybackTracks known = host.playbackTracks;
-    if (host.player == null || known == null || !known.hasStreams() || host.playingEntry == null) return;
-    boolean isText = type == androidx.media3.common.C.TRACK_TYPE_TEXT;
-    if (group == null && !isText) return; // Automatic audio is not a choice to save.
+    if (host.player == null || known == null || !known.hasStreams() || host.playingEntry == null)
+      return;
+    boolean isText = type == C.TRACK_TYPE_TEXT;
+    if (group == null && !isText) return;
     long streamId =
         group == null ? 0 : known.streamId(host.player.getCurrentTracks(), type, group, index);
     String origin = host.playingOrigin, secret = host.playingToken;

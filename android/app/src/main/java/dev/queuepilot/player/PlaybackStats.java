@@ -99,7 +99,7 @@ final class PlaybackStats implements AnalyticsListener {
   private long ticks, tickCpuNanos, lastTickCpuNanos;
   @Nullable private ExoPlayer player;
   @Nullable private Handler handler;
-  @Nullable private Listener listener;
+  @Nullable private Listener listener, secondaryListener;
   @Nullable private Probe probe;
   @Nullable private BandwidthMeter meter;
   private final Runnable sampler = this::sampleNow;
@@ -171,6 +171,11 @@ final class PlaybackStats implements AnalyticsListener {
     return isSampling;
   }
 
+  /** Optional second listener notified alongside the primary sampling listener. */
+  void setSecondaryListener(@Nullable Listener listener) {
+    this.secondaryListener = listener;
+  }
+
   /** Stops sampling. The counters keep counting; the next start continues the history. */
   void stop() {
     if (sampling == this) sampling = null;
@@ -202,6 +207,8 @@ final class PlaybackStats implements AnalyticsListener {
     ticks++;
     Listener shown = listener;
     if (shown != null) shown.onSample(this);
+    Listener extra = secondaryListener;
+    if (extra != null && extra != shown) extra.onSample(this);
     // The listener may have stopped sampling.
     if (isSampling) handler.postDelayed(sampler, 1000);
   }

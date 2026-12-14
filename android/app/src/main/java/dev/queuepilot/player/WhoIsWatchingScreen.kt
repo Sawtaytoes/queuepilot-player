@@ -1,28 +1,29 @@
 package dev.queuepilot.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,13 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,22 +51,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import java.util.Locale
 
 /** The id the Everyone choice uses for focus; no QueuePilot person id is empty. */
 private const val EVERYONE = ""
 
+private val CardShape = RoundedCornerShape(TvTheme.RADIUS_XL.dp)
+
+private data class ChoiceEntry(
+    val id: String,
+    val name: String,
+    val isEveryone: Boolean,
+    val isPicked: Boolean,
+    val isDimmed: Boolean,
+    val photo: ImageBitmap?
+)
+
 /**
- * Who's watching? Everyone first, then each QueuePilot person. Enter picks or removes a person;
- * Everyone clears the people. The line under the faces is QueuePilot's count for the choice, and
- * the button goes to Home with it. Focus starts on the first picked choice (Everyone by default),
- * Down reaches the button, and Up returns to the face that had focus.
+ * Who's watching? A dedicated full-screen selector that scales large, easy-to-hit cards to fill
+ * the screen for the number of people in the household. Enter picks or removes a person; Everyone
+ * clears the people. Focus starts on the first picked choice (Everyone by default), Down reaches
+ * the Show button, and Up returns to the card that had focus.
  */
 @Composable
 internal fun WhoIsWatchingScreen(
@@ -76,260 +85,283 @@ internal fun WhoIsWatchingScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val first = remember { FocusRequester() }
-    // Focus starts on Everyone, which is always on screen, so focus can start before QueuePilot
-    // answers. When the people arrive, it moves to the first one picked at that moment: a press
-    // on Everyone before then keeps Everyone.
     val start =
         remember(state.people) {
             state.people.firstOrNull { state.choice.isPicked(it.id) }?.id ?: EVERYONE
         }
-    // Read at once by onFocusChanged, so the start focus below never acts on a stale value.
     var isOnEveryone by remember { mutableStateOf(false) }
     var hasFocus by remember { mutableStateOf(false) }
-    val everyoneFocus = Modifier.onFocusChanged { isOnEveryone = it.hasFocus }
-    Box(modifier.fillMaxSize().background(colors.background)) {
-        Text(
-            "QueuePilot",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.onBackground,
-            modifier = Modifier.padding(start = 40.dp, top = 28.dp)
-        )
+    val entries =
+        buildList {
+            add(ChoiceEntry(EVERYONE, "Everyone", true, state.choice.isEveryone, false, null))
+            for (person in state.people) {
+                val isPicked = state.choice.isPicked(person.id)
+                add(
+                    ChoiceEntry(
+                        id = person.id,
+                        name = person.name,
+                        isEveryone = false,
+                        isPicked = isPicked,
+                        isDimmed = !state.choice.isEveryone && !isPicked,
+                        photo = state.faces[person.id]
+                    )
+                )
+            }
+        }
+    BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
+        val isCompact = maxHeight < 470.dp
+        val padH = if (isCompact) 36.dp else 48.dp
+        val padTop = if (isCompact) 18.dp else 28.dp
+        val padBottom = if (isCompact) 18.dp else 28.dp
         Column(
             Modifier
                 .onFocusChanged { hasFocus = it.hasFocus }
                 .fillMaxSize()
-                .padding(top = 64.dp, bottom = 40.dp),
+                .padding(start = padH, end = padH, top = padTop, bottom = padBottom),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                "Who's watching?",
-                style = MaterialTheme.typography.displaySmall,
-                color = colors.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Pick everyone on the couch, or Everyone. Home shows the queues that fit.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant
-            )
-            // The faces always show; the count and then the queue chips show only when they fit
-            // whole, so the button stays on screen at 320 dpi and the largest Display size.
-            WholeOrNone(
-                main = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(20.dp))
-                        Row(
-                            Modifier
-                                .focusRestorer(first)
-                                .focusGroup()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 40.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp)
-                        ) {
-                            Choice(
-                                name = "Everyone",
-                                isPicked = state.choice.isEveryone,
-                                isDimmed = false,
-                                role = Role.RadioButton,
-                                onClick = { onPick(WatchingChoice.EVERYONE) },
-                                modifier =
-                                    if (start == EVERYONE) {
-                                        everyoneFocus.focusRequester(first)
-                                    } else {
-                                        everyoneFocus
-                                    }
-                            ) { EveryoneFace() }
-                            for (person in state.people) {
-                                val isStart = person.id == start
-                                val isPicked = state.choice.isPicked(person.id)
-                                Choice(
-                                    name = person.name,
-                                    isPicked = isPicked,
-                                    isDimmed = !state.choice.isEveryone && !isPicked,
-                                    onClick = { onPick(state.choice.toggle(person.id)) },
-                                    modifier =
-                                        if (isStart) Modifier.focusRequester(first) else Modifier
-                                ) { Face(person.name, state.faces[person.id], 74.dp) }
-                            }
-                        }
+            Header(state, isCompact)
+            Spacer(Modifier.height(if (isCompact) 12.dp else 18.dp))
+            ChoiceGrid(
+                entries = entries,
+                start = start,
+                first = first,
+                onEveryoneFocus = { isOnEveryone = it },
+                isCompact = isCompact,
+                onPick = { entry ->
+                    if (entry.isEveryone) {
+                        onPick(WatchingChoice.EVERYONE)
+                    } else {
+                        onPick(state.choice.toggle(entry.id))
                     }
                 },
-                extras =
-                    listOf<@Composable () -> Unit>(
-                        {
-                            Column {
-                                Spacer(Modifier.height(20.dp))
-                                SummaryLine(state)
-                            }
-                        },
-                        { QueueChips(state) }
-                    ),
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
-            StatusNote(state)
-            Spacer(Modifier.height(12.dp))
-            val count = if (state.isUnavailable && state.queues == null) 0 else state.queues?.size
-            Button(
-                onClick = onShow,
-                colors =
-                    ButtonDefaults.colors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary,
-                        focusedContainerColor = colors.primary,
-                        focusedContentColor = colors.onPrimary
-                    ),
-                border = ButtonDefaults.border(
-                    focusedBorder = Border(BorderStroke(3.dp, colors.border))
-                )
-            ) {
-                Icon(
-                    painterResource(R.drawable.lucide_chevron_right),
-                    contentDescription = null,
-                    Modifier.size(22.dp)
-                )
-                Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.height(if (isCompact) 10.dp else 14.dp))
+            WatchingFooter(state, onShow, isCompact)
+        }
+    }
+    LaunchedEffect(start) { if (!hasFocus || isOnEveryone) first.requestFocus() }
+}
+
+@Composable
+private fun Header(state: WatchingState, isCompact: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "QUEUEPILOT",
+                style = type.labelMedium,
+                color = colors.secondary,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Who's watching?",
+                style = if (isCompact) type.headlineSmall else type.displaySmall,
+                color = colors.onBackground,
+                maxLines = 1,
+                modifier = Modifier.semantics { heading() }
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            SummaryLine(state)
+            if (!isCompact) {
                 Text(
-                    WatchingText.show(count, state.choice.isEveryone),
-                    style = MaterialTheme.typography.labelLarge
+                    "Pick everyone on the couch, or Everyone.",
+                    style = type.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }
     }
-    // Focus starts on Everyone, and moves to a stored person once QueuePilot lists them, but
-    // only while focus is still on Everyone or nowhere: a person who has moved keeps their place.
-    LaunchedEffect(start) { if (!hasFocus || isOnEveryone) first.requestFocus() }
 }
 
-/** One choice: a face, a check when picked, and the name. Focus draws the ring and lifts it. */
 @Composable
-private fun Choice(
-    name: String,
-    isPicked: Boolean,
-    isDimmed: Boolean,
+private fun ChoiceGrid(
+    entries: List<ChoiceEntry>,
+    start: String,
+    first: FocusRequester,
+    onEveryoneFocus: (Boolean) -> Unit,
+    isCompact: Boolean,
+    onPick: (ChoiceEntry) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val rowCount =
+        when {
+            entries.size <= 5 -> 1
+            entries.size <= 10 -> 2
+            else -> 3
+        }
+    val columns = (entries.size + rowCount - 1) / rowCount
+    val rows = entries.chunked(columns)
+    val gap = if (isCompact) 12.dp else 18.dp
+    BoxWithConstraints(modifier) {
+        val cardWidth = (maxWidth - gap * (columns - 1)) / columns
+        val cardHeight = (maxHeight - gap * (rows.size - 1)) / rows.size
+        val faceSize =
+            minOf(cardHeight * 0.48f, cardWidth * 0.46f)
+                .coerceIn(if (isCompact) 56.dp else 76.dp, 132.dp)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .focusRestorer(first)
+                .focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            for (row in rows) {
+                Row(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    for (entry in row) {
+                        val everyoneMod = Modifier.onFocusChanged {
+                            onEveryoneFocus(it.hasFocus)
+                        }
+                        val baseModifier =
+                            when {
+                                entry.isEveryone && start == EVERYONE ->
+                                    everyoneMod.focusRequester(first)
+
+                                entry.isEveryone -> everyoneMod
+
+                                entry.id == start -> Modifier.focusRequester(first)
+
+                                else -> Modifier
+                            }
+                        ChoiceCard(
+                            entry = entry,
+                            faceSize = faceSize,
+                            isCompact = isCompact,
+                            onClick = { onPick(entry) },
+                            modifier = baseModifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One large tile: avatar, check badge when picked, and name. Focus lifts and rings the card. */
+@Composable
+private fun ChoiceCard(
+    entry: ChoiceEntry,
+    faceSize: Dp,
+    isCompact: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    role: Role = Role.Checkbox,
-    face: @Composable () -> Unit
+    modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val isFocused by interaction.collectIsFocusedAsState()
-    // One node takes focus, the click, and the spoken state, so a screen reader and the checks
-    // read "Selected" on the focused choice. toggleable() answers OK on the remote.
-    val scale = if (isFocused) 1.08f else 1f
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.05f else 1f,
+        animationSpec = tween(120),
+        label = "choiceScale"
+    )
+    val role = if (entry.isEveryone) Role.RadioButton else Role.Checkbox
+    val borderColor =
+        when {
+            isFocused -> colors.border
+            entry.isPicked -> colors.secondary
+            else -> colors.borderVariant
+        }
+    val borderWidth = if (isFocused) {
+        TvTheme.FOCUS_RING_WIDTH.dp
+    } else if (entry.isPicked) {
+        2.dp
+    } else {
+        1.dp
+    }
+    val surface =
+        when {
+            isFocused -> colors.surfaceVariant
+            entry.isPicked -> colors.primaryContainer
+            else -> colors.surface
+        }
+    val fade = if (entry.isDimmed && !isFocused) 0.55f else 1f
     Box(
         modifier
+            .zIndex(if (isFocused) 1f else 0f)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }.toggleable(
-                value = isPicked,
+            }
+            .shadow(if (isFocused) 16.dp else 0.dp, CardShape, clip = false)
+            .clip(CardShape)
+            .background(surface)
+            .border(BorderStroke(borderWidth, borderColor), CardShape)
+            .toggleable(
+                value = entry.isPicked,
                 interactionSource = interaction,
                 indication = null,
                 role = role,
                 onValueChange = { onClick() }
-            ).semantics(mergeDescendants = true) {
-                contentDescription = name
-                stateDescription = if (isPicked) "Selected" else "Not selected"
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = entry.name
+                stateDescription = if (entry.isPicked) "Selected" else "Not selected"
             }
+            .padding(horizontal = 16.dp, vertical = if (isCompact) 10.dp else 16.dp)
+            .alpha(fade)
     ) {
-        val fade = if (isDimmed && !isFocused) 0.55f else 1f
+        if (entry.isPicked) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(if (isCompact) 26.dp else 30.dp)
+                    .background(colors.primary, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.lucide_check),
+                    null,
+                    Modifier.size(if (isCompact) 16.dp else 18.dp),
+                    tint = colors.onPrimary
+                )
+            }
+        }
         Column(
-            Modifier.width(112.dp).padding(vertical = 8.dp).alpha(fade),
-            horizontalAlignment = Alignment.CenterHorizontally
+            Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Box {
-                val ring = if (isFocused) {
-                    colors.border
-                } else if (isPicked) {
+            if (entry.isEveryone) {
+                EveryoneFace(faceSize)
+            } else {
+                Face(entry.name, entry.photo, faceSize)
+            }
+            Spacer(Modifier.height(if (isCompact) 8.dp else 12.dp))
+            Text(
+                entry.name,
+                style =
+                    if (isCompact) {
+                        MaterialTheme.typography.titleLarge
+                    } else {
+                        MaterialTheme.typography.headlineSmall
+                    },
+                color = if (entry.isPicked ||
+                    isFocused
+                ) {
                     colors.onBackground
                 } else {
-                    colors.background
-                }
-                Box(
-                    Modifier.border(
-                        BorderStroke(TvTheme.FOCUS_RING_WIDTH.dp, ring),
-                        CircleShape
-                    ).padding(5.dp)
-                ) {
-                    face()
-                }
-                if (isPicked) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 2.dp, y = 2.dp)
-                            .size(30.dp)
-                            .background(colors.primary, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.lucide_check),
-                            null,
-                            Modifier.size(18.dp),
-                            tint = colors.onPrimary
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                name,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isPicked || isFocused) colors.onBackground else colors.onSurfaceVariant,
+                    colors.onSurfaceVariant
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
         }
-    }
-}
-
-@Composable
-private fun EveryoneFace() {
-    Box(
-        Modifier.size(74.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painterResource(R.drawable.lucide_users),
-            null,
-            Modifier.size(40.dp),
-            tint = MaterialTheme.colorScheme.onBackground
-        )
-    }
-}
-
-/** A person's photo, or their first letter on a disc when QueuePilot has no photo. */
-@Composable
-internal fun Face(name: String, photo: ImageBitmap?, size: Dp) {
-    if (photo != null) {
-        Image(
-            photo,
-            contentDescription = null,
-            Modifier.size(size).clip(CircleShape),
-            contentScale = ContentScale.Crop
-        )
-        return
-    }
-    Box(
-        Modifier
-            .size(size)
-            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.borderVariant), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            name.take(1).uppercase(Locale.ROOT),
-            style = if (size >
-                40.dp
-            ) {
-                MaterialTheme.typography.displaySmall
-            } else {
-                MaterialTheme.typography.bodyMedium
-            },
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }

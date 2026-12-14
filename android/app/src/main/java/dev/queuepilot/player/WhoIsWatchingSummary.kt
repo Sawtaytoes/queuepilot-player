@@ -1,26 +1,41 @@
 package dev.queuepilot.player
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import java.util.Locale
 
 /** At most this many queues are named under the faces; the rest are counted. */
 private const val NAMED_QUEUES = 9
@@ -131,5 +146,93 @@ private fun QueueChip(title: String, faces: @Composable () -> Unit) {
             color = colors.onBackground,
             maxLines = 1
         )
+    }
+}
+
+@Composable
+internal fun EveryoneFace(size: Dp) {
+    Box(
+        Modifier
+            .size(size)
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.borderVariant), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(R.drawable.lucide_users),
+            null,
+            Modifier.size(size * 0.52f),
+            tint = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+/** A person's photo, or their first letter on a disc when QueuePilot has no photo. */
+@Composable
+internal fun Face(name: String, photo: ImageBitmap?, size: Dp) {
+    if (photo != null) {
+        Image(
+            photo,
+            contentDescription = null,
+            Modifier.size(size).clip(CircleShape),
+            contentScale = ContentScale.Crop
+        )
+        return
+    }
+    Box(
+        Modifier
+            .size(size)
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.borderVariant), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            name.take(1).uppercase(Locale.ROOT),
+            style =
+                if (size > 40.dp) {
+                    MaterialTheme.typography.displaySmall
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
+internal fun WatchingFooter(state: WatchingState, onShow: () -> Unit, isCompact: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val count = if (state.isUnavailable && state.queues == null) 0 else state.queues?.size
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
+    ) {
+        StatusNote(state)
+        Button(
+            onClick = onShow,
+            colors =
+                ButtonDefaults.colors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
+                    focusedContainerColor = QueuePilotTvColors.accentSolidHover,
+                    focusedContentColor = colors.onPrimary
+                ),
+            border = ButtonDefaults.border(
+                focusedBorder = Border(BorderStroke(TvTheme.FOCUS_RING_WIDTH.dp, colors.border))
+            ),
+            modifier = Modifier.height(if (isCompact) 48.dp else 54.dp)
+        ) {
+            Icon(
+                painterResource(R.drawable.lucide_chevron_right),
+                contentDescription = null,
+                Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                WatchingText.show(count, state.choice.isEveryone),
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
     }
 }

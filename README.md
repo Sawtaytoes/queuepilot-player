@@ -71,9 +71,10 @@ people picked was the saved copy, and the note goes with them. With no saved cop
 that QueuePilot couldn't be reached and keeps the library and the Watching control.
 
 With QueuePilot connected, a cold start asks **Who's watching?** before Home. It lists
-QueuePilot's people, not Plex profiles, with **Everyone** first and chosen by default. OK on a
+QueuePilot's people, not Plex profiles, with **Everyone** first and chosen by default, in a
+space-filling grid of large cards that scales to the number of people in the household. OK on a
 person picks or removes them; picking a person ends Everyone, and removing the last person
-turns Everyone back on. Under the faces, QueuePilot's own answer for those people says how many
+turns Everyone back on. QueuePilot's own answer for those people says how many
 queues fit, and the button reads "Show N queues". The choice is the people filter that Home and
 Watching already use, so it survives a restart. Home's **Watching** control and Watching's
 **Who's watching** button open the screen again with the current choice; Back there leaves the
@@ -305,15 +306,28 @@ beginning**. Resuming honors Rewind on resume. Back closes the question and play
 queue continues where QueuePilot says, without asking: a queue's card or its first block on Home
 starts it where it left off.
 
-**Chapters.** When Plex has chapters for the title (`includeChapters=1`), the player's top bar
-and its options menu offer **Chapters**: a panel anchored to the control that opened it, with
-each chapter's start time, name, and Plex's chapter image when the server made one. Choosing a
-chapter seeks to it, inside a queue's authored section.
+**Chapters, Up next, and Cast & X-Ray.** Press **Down** during playback (from hidden controls or
+the bottom transport bar) to reveal stacked rows below the timeline: **Chapters** (with Plex
+chapter images or BIF frames and a **NOW** badge), **Up next** (the queue's upcoming items with
+projected start times), and **Cast & X-Ray** (actors and crew). Selecting a chapter seeks to it
+inside a queue's authored section; selecting the first Up next card advances the queue, and other
+cards open the full queue page.
 
-**Skip amounts** follow the item's length, not its kind: under an hour the forward skip is
-10 seconds, an hour or longer it is 30 seconds. Back is 10 seconds. All three are set in
-**Settings → Playback** and apply to the next video started. The remote's rewind and
-fast-forward keys use the same amounts.
+**Direct D-pad seeking and Plex-style player controls.** The player replaces Media3's stock
+controller with Compose for TV controls (`PlayerOsd`) that keep the center of the video clear:
+- With controls hidden, **Left/Right** skips immediately by the configured `SkipIntervals`
+  (under an hour forward is 10 seconds, an hour or longer is 30 seconds, back is 10 seconds; all
+  three are configurable in **Settings → Playback**), coalescing repeated taps within 800 ms, and
+  shows a minimal seek HUD with a BIF preview thumbnail on both taps and holds.
+- **Holding Left/Right** accelerates smoothly through **2×, 4×, 8×, 16×, and 32×** scrub tiers and
+  commits a single seek on release.
+- **OK/Center** opens the bottom controls on Play/Pause without pausing; **Up** focuses the
+  timeline; **Back** dismisses an active Skip Intro / Skip Credits prompt, closes open popovers or
+  rows, hides controls, or exits playback.
+- Right-aligned **format and bitrate chips** (`Video`, `Audio`, `Subtitles`, `Speed`, and `Info`
+  with total stream bitrate) open non-center-blocking bottom-right popovers (Left/Right switches
+  between neighboring pickers) without dimming or covering the center of the picture. Format chips
+  describe source streams only and never claim passthrough.
 
 **Match frame rate** (On by default) asks Android for the display mode whose refresh rate is the
 video's frame rate, or a whole multiple of it, at the current resolution, through the window's
@@ -353,34 +367,29 @@ when playback leaves the marker. Final credits (Plex's `final` flag, or credits 
 two seconds of the end) finish the title instead: Plex receives a finished timeline and a
 queue moves to its next item. Skips never leave an authored queue section, and nothing is
 skipped automatically.
-While the time bar is moved, by touch or with the D-pad, a preview of the frame at that time
-appears above the bar with the time beneath it. The thumbnails come from Plex's seek index
-(`/library/parts/<id>/indexes/sd`, a BIF file), fetched on the first seek of a title and
-only when Plex reports one; a file over 32 MB or one that does not parse is ignored, and the
-time is shown alone. Queue playback keeps the preview inside the authored section.
-Player focus highlights are rounded, including the seek buttons with interval labels.
-Options use QueuePilot panels with visible selections and D-pad focus. Browsing/settings
-use a side panel; playback audio, subtitle, speed and chapter menus stay beside their launching
-controls. Back closes a panel and returns focus; playback controls stay visible while
-a menu is open. Embedded Matroska ASS uses libass with attached fonts, authored
-styles, positioned signs, drawings and animation. See [ASS rendering](docs/ass-rendering.md)
-for its resource bounds and seek limitations.
+While seeking—whether via instant D-pad skips, hold-scrubbing, or the focused timeline—a preview
+of the frame at that time appears above the bar with the timestamp and chapter name beneath it. The
+thumbnails come from Plex's seek index (`/library/parts/<id>/indexes/sd`, a BIF file), preloaded
+at player start and decoded off the main thread into a 12-frame LRU with ±2 frame prefetch; a file
+over 32 MB or one that does not parse is ignored, and the time is shown alone. Queue playback keeps
+the preview inside the authored section.
+Browsing and settings use a side panel; playback audio, subtitle, video, and speed popovers stay
+anchored bottom-right above their launching chips. Back closes a popover and returns focus to its
+chip; playback controls stay visible while a popover is open. Embedded Matroska ASS uses libass
+with attached fonts, authored styles, positioned signs, drawings and animation. See
+[ASS rendering](docs/ass-rendering.md) for its resource bounds and seek limitations.
 See [native sessions](docs/native-sessions.md).
 
-**Playback stats** (for testing; the viewer's corner panel comes with the new player design).
-`PlaybackStats` measures, once a second while shown: the video and audio bitrates at the playhead
-of the selected tracks (from the size and timestamp of every sample the demuxer reads) and their
-averages over the title, and the whole stream's rate beside Plex's stated bitrate; the network's throughput and Media3's bandwidth
-estimate; the seconds buffered ahead; a verdict on whether the connection sustains the media; the
-rebuffers and their time; and dropped frames. Each series keeps 60 seconds for a graph. The
-media rates come from the demuxer of a file played directly; for a file the server converts,
-which plays as an HLS stream, they are unknown, and the verdict uses the stated rates. The rule
-for the verdict is in `Sustainability.java`. A debuggable build shows the numbers as plain text in
-the player's top right corner after one launch with
+**Playback stats and Info panel.** `PlaybackStats` runs in every build and samples once a second
+only while the controls or the top-right **Info** panel (toggled from the total-bitrate chip or
+the Info key, and pinnable per profile) are visible: video and audio bitrates at the playhead and
+their averages beside Plex's stated rates, 60-second sparklines, total stream rate, network
+throughput and Media3's bandwidth estimate, seconds buffered ahead with a `Sustainability` verdict,
+rebuffers, dropped frames, fps, and Direct play vs Converted status. On a debuggable build,
 `adb shell am start -n dev.queuepilot.player.prototype/dev.queuepilot.player.MainActivity --ez playback-stats true`
-(`false` turns it off). With it off, the player has no stats at all. Sampling stops whenever the
-readout is hidden. On the emulator a sample costs well under a millisecond of main-thread time
-and allocates nothing; see [performance](docs/performance-2026-11.md#playback-stats-cost).
+still enables the plain-text debug readout and `PlaybackStats` logcat samples (`false` turns it
+off). On the emulator a sample costs well under a millisecond of main-thread time and allocates
+nothing; see [performance](docs/performance-2026-11.md#playback-stats-cost).
 
 This preview converts on the server only when a file can't play directly; it does not lower
 quality for a slow network. It does not import real story ordering manifests, or download media. External ASS and ASS in other containers remain

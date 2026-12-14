@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -82,14 +84,8 @@ internal fun GuideRowView(
             } else {
                 GuideMessage(queue, cell, state, actions, focusers)
             }
-            // The Now line, at the timeline's start until it scrolls away.
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .width(3.dp)
-                    .graphicsLayer { translationX = -scroll.value.dp.toPx() }
-                    .background(MaterialTheme.colorScheme.primary)
-            )
+            // The Now line with a subtle accent glow, at the timeline's start until it scrolls away.
+            GuideNowLine(scroll)
             GuideBedtimeNotches(queue, state, scroll)
         }
     }
@@ -121,7 +117,9 @@ private fun GuideHead(
                         .joinToString(". ")
             }
             .clip(BlockShape)
-            .background(if (isFocused) colors.surface else colors.background.copy(alpha = 0f))
+            .background(
+                if (isFocused) colors.surfaceVariant else colors.background.copy(alpha = 0f)
+            )
             .ring(isFocused, colors.border)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.Center
@@ -172,7 +170,10 @@ private fun GuideBlocks(
             .fillMaxHeight()
             .wrapContentWidth(Alignment.Start, unbounded = true)
             .width((plan.endX + stop).dp)
-            .graphicsLayer { translationX = -scroll.value.dp.toPx() }
+            .graphicsLayer {
+                translationX = -scroll.value.dp.toPx()
+                clip = false
+            }
     ) {
         for (block in near) {
             key(block.index) {
@@ -234,12 +235,24 @@ private fun GuideBlockView(
     val isFocused by focus
     val item = block.item
     val width = (block.x1 - block.x0 - GuideLayout.GAP).dp
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.04f else 1f,
+        animationSpec = tween(MARKER_FADE_MS),
+        label = "blockScale"
+    )
     GuidePlaceEffect(place, focusers)
     Box(
         Modifier
             .offset(x = block.x0.dp)
             .width(width)
             .fillMaxHeight()
+            .zIndex(if (isFocused) 1f else 0f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                clip = false
+            }
+            .shadow(if (isFocused) 14.dp else 0.dp, BlockShape, clip = false)
             .guidePlace(place, state, focusers, focus) { actions.play(queue.id, block.index) }
             .semantics(mergeDescendants = true) {
                 contentDescription =
@@ -251,22 +264,22 @@ private fun GuideBlockView(
             .background(if (isFocused) colors.surfaceVariant else colors.surface)
             .ring(isFocused, colors.border)
     ) {
-        val art = minOf(width, GuideSize.BlockArt)
-        Box(Modifier.align(Alignment.CenterEnd).width(art).fillMaxHeight()) {
+        val artWidth = minOf(width, 480.dp)
+        Box(Modifier.matchParentSize()) {
             GuideArtImage(
                 item.art.forBlock(item.isEpisode),
-                art,
+                artWidth,
                 GuideSize.Row,
                 actions,
                 Modifier.matchParentSize()
             )
-            val ground = if (isFocused) colors.surfaceVariant else colors.surface
+            val scrim = colors.background
             Box(
                 Modifier.matchParentSize().background(
                     Brush.horizontalGradient(
-                        0f to ground,
-                        0.6f to ground.copy(alpha = 0.35f),
-                        1f to ground.copy(alpha = 0.15f)
+                        0f to scrim.copy(alpha = if (isFocused) 0.82f else 0.92f),
+                        0.60f to scrim.copy(alpha = if (isFocused) 0.35f else 0.55f),
+                        1f to scrim.copy(alpha = if (isFocused) 0f else 0.25f)
                     )
                 )
             )
@@ -287,7 +300,7 @@ private fun GuideBlockView(
                     Text(
                         label.detail,
                         style = type.bodyMedium,
-                        color = colors.onBackground,
+                        color = if (isFocused) colors.onBackground else colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -301,7 +314,7 @@ private fun GuideBlockView(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(watched)
                     .height(4.dp)
-                    .background(colors.primary)
+                    .background(colors.secondary)
             )
         }
     }

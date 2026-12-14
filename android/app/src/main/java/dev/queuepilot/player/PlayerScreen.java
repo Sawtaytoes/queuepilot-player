@@ -1,11 +1,7 @@
 package dev.queuepilot.player;
 
-import android.view.Gravity;
-import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -14,11 +10,10 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import java.util.List;
-import org.json.JSONObject;
 
 /**
- * The player screen: ExoPlayer with its view, styled subtitles, and media session, started for
- * one item and released when playback ends or the app stops.
+ * The player screen: ExoPlayer with its view, styled subtitles, media session, always-on
+ * [PlaybackStats], and the Compose Plex-style [PlayerOsdBridge] controls.
  */
 @androidx.media3.common.util.UnstableApi
 final class PlayerScreen {
@@ -40,76 +35,20 @@ final class PlayerScreen {
     FrameLayout root = new FrameLayout(host);
     root.setBackgroundColor(TvTheme.VIDEO_BACKDROP);
     host.playerView = new PlayerView(host);
+    host.playerView.setUseController(false);
     root.addView(host.playerView, new FrameLayout.LayoutParams(-1, -1));
-    LinearLayout overlay = host.ui.column();
-    overlay.setPadding(host.dp(26), host.dp(18), host.dp(26), host.dp(16));
-    overlay.setBackgroundColor(TvTheme.PLAYER_BAR);
-    TextView playingTitle = host.ui.title(host.playingEntry == null ? title : host.playingEntry.primary(), 23);
-    playingTitle.setTag("playing-title");
-    overlay.addView(playingTitle);
-    String playingLine = host.playingEntry == null ? "" : MainActivity.episodeLine(host.playingEntry, "");
-    if (!playingLine.isEmpty()) {
-      TextView episodeText = host.ui.text(playingLine, 16, TvUi.WHITE);
-      episodeText.setTag("playing-episode");
-      overlay.addView(episodeText);
-    }
     host.status = host.ui.text("Opening video…", 13, TvUi.MUTED);
-    overlay.addView(host.status);
-    host.ui.gap(overlay, 10);
-    LinearLayout actions = host.ui.row();
-    overlay.addView(actions);
-    host.ui.action(actions, "Cast", R.drawable.lucide_users, () -> host.castPanel.showCast(host.playingEntry), false);
-    if (!host.playbackMenus.playingChapters().isEmpty()) {
-      host.ui.action(
-          actions,
-          "Chapters",
-          R.drawable.lucide_bookmark,
-          () -> host.playbackMenus.chapterOptions(actions.findViewWithTag("player-chapters")),
-          false);
-      actions.getChildAt(actions.getChildCount() - 1).setTag("player-chapters");
-    }
-    if (host.nativePlan != null)
-      host.ui.action(
-          actions,
-          "Next queue item",
-          R.drawable.lucide_skip_forward,
-          () -> {
-            if (host.advancing) return;
-            host.playbackReports.reportPlayback("skip");
-            host.advancing = true;
-            host.nativeIndex++;
-            host.nativeQueuePlayback.loadNativeItem();
-          },
-          false);
-    if (host.nativePlan != null && host.nativeQueue != null) {
-      JSONObject playingQueue = host.nativeQueue;
-      host.ui.action(
-          actions,
-          "Up next",
-          R.drawable.lucide_list_start,
-          () -> host.nativeQueuePlayback.leaveForFullQueue(playingQueue),
-          false);
-    }
-    host.ui.action(actions, "Back to title", R.drawable.lucide_arrow_left, host::back, false);
-    root.addView(overlay, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
     host.playingMarkers = host.playingEntry == null ? List.of() : host.playingEntry.skipMarkers();
-    host.playerControls.skipMarker = null;
-    host.playerControls.isSkipDismissed = false;
-    host.playerControls.isControllerVisible = false;
-    host.playerControls.skipButton = host.ui.button("Skip Intro", R.drawable.lucide_chevrons_right, host.playerControls::skipMarker, true);
-    host.playerControls.skipButton.setTag("skip-marker");
-    host.playerControls.skipButton.setVisibility(View.GONE);
-    FrameLayout.LayoutParams skipLayout =
-        new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-    skipLayout.setMargins(0, 0, host.dp(40), host.dp(130));
-    root.addView(host.playerControls.skipButton, skipLayout);
+    host.playerControls.reset();
     host.setContentView(root);
     androidx.media3.datasource.DataSource.Factory dataSourceFactory =
         PlexDataSource.factory(host.playingOrigin.isEmpty() ? host.server() : host.playingOrigin, secret);
     AssPlayback ass = new AssPlayback(host, dataSourceFactory, android.net.Uri.parse(url));
     assPlayback = ass;
     host.playerView.getOverlayFrameLayout().addView(ass.overlay, new FrameLayout.LayoutParams(-1, -1));
-    PlaybackStats playbackStats = PlaybackStatsOverlay.create(host); // null unless turned on
+    PlaybackStats playbackStats = new PlaybackStats();
+    long statedKbps = host.playingEntry == null ? -1 : host.playingEntry.facts().optLong("bitrate", -1);
+    playbackStats.setStated(statedKbps > 0 ? statedKbps * 1000 : -1, -1, -1);
     host.player =
         PlaybackStatsTaps.tap(
                 playbackStats, new ExoPlayer.Builder(host, ass.renderers(host)), host)
@@ -128,24 +67,13 @@ final class PlayerScreen {
                 new DefaultMediaSourceFactory(
                     dataSourceFactory, PlaybackStatsTaps.tap(playbackStats, ass.extractors())))
             .build();
+    playbackStats.attach(host.player);
     mediaSession = new androidx.media3.session.MediaSession.Builder(host, host.player).build();
     host.playerView.setPlayer(host.player);
-    PlaybackStatsOverlay.show(playbackStats, host.player, root, host.playingEntry);
-    host.playerView.setShowSubtitleButton(true);
     host.playbackMenus.applyCaptionStyle();
-    host.playbackMenus.installPlaybackMenus();
-    host.playerControls.roundPlayerControls(host.playerView);
-    host.playerControls.scalePlayerControls(host.playerView);
-    host.playerControls.installSeekPreview(root);
+    boolean hasDebugStats = PlaybackStatsOverlay.attachDebug(host, playbackStats, root);
+    host.playerOsd = PlayerOsdBridge.install(host, root, host.player, playbackStats, hasDebugStats);
     host.rewind.reset();
-    host.playerView.setControllerShowTimeoutMs(3500);
-    host.playerView.setControllerVisibilityListener(
-        (androidx.media3.ui.PlayerView.ControllerVisibilityListener)
-            visibility -> {
-              overlay.setVisibility(visibility);
-              host.playerControls.isControllerVisible = visibility == View.VISIBLE;
-              host.playerControls.updateSkip();
-            });
     host.player.addListener(
         new Player.Listener() {
           @Override
@@ -153,7 +81,7 @@ final class PlayerScreen {
             if (host.player == null) return;
             if (host.playbackTracks != null) host.playbackTracks.apply(host.player, tracks);
             host.playbackMenus.matchFrameRate();
-            // A file can open and still have no video or audio this TV decodes.
+            if (host.playerOsd != null) host.playerOsd.onTracksOrVideoChanged();
             boolean hasVideo = tracks.containsType(androidx.media3.common.C.TRACK_TYPE_VIDEO),
                 hasAudio = tracks.containsType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
             DirectPlayFailure.Reason undecodable =
@@ -168,20 +96,28 @@ final class PlayerScreen {
           @Override
           public void onVideoSizeChanged(VideoSize size) {
             ass.videoSize(Math.round(size.width * size.pixelWidthHeightRatio), size.height);
-            host.status.setText("Decoded video: " + size.width + " × " + size.height);
+            String label = "Decoded video: " + size.width + " × " + size.height;
+            host.status.setText(label);
+            if (host.playerOsd != null) {
+              host.playerOsd.setStatusText(label);
+              host.playerOsd.onTracksOrVideoChanged();
+            }
           }
 
           @Override
           public void onPlayWhenReadyChanged(boolean ready, int reason) {
+            if (host.playerOsd != null) host.playerOsd.onPlaybackPausedChanged(ready);
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
               if (!ready) {
                 host.rewind.pause();
                 host.playbackReports.reportPlayback("paused");
               } else {
                 long currentPosition = host.player.getCurrentPosition(),
-                    resumePosition = host.rewind.resume(currentPosition, host.sectionFloor, host.rewindSeconds());
+                    resumePosition =
+                        host.rewind.resume(currentPosition, host.sectionFloor, host.rewindSeconds());
                 if (resumePosition != currentPosition) host.player.seekTo(resumePosition);
-                if (host.player.getPlaybackState() == Player.STATE_READY) host.playbackReports.reportPlayback("playing");
+                if (host.player.getPlaybackState() == Player.STATE_READY)
+                  host.playbackReports.reportPlayback("playing");
               }
             }
           }
@@ -190,13 +126,13 @@ final class PlayerScreen {
           public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_READY) {
               boolean isPlaying = host.player.getPlayWhenReady();
-              // The emulator checks read this to tell a ready player from one still buffering.
               android.util.Log.i(
                   MainActivity.QUEUE_LOG,
                   "Player ready, "
                       + (isPlaying ? "playing" : "paused")
                       + (host.conversionPlayback.conversion != null ? ", converted" : ", direct"));
               host.playbackReports.reportPlayback(isPlaying ? "playing" : "paused");
+              if (host.playerOsd != null) host.playerOsd.onTracksOrVideoChanged();
             }
             if (state == Player.STATE_ENDED) {
               host.playbackReports.reportPlayback("ended");
@@ -204,14 +140,15 @@ final class PlayerScreen {
                 host.advancing = true;
                 host.nativeIndex++;
                 host.nativeQueuePlayback.loadNativeItem();
-              } else if (host.nativePlan == null && !host.advancing) host.handler.post(() -> host.titleScreen.returnToTitle());
+              } else if (host.nativePlan == null && !host.advancing)
+                host.handler.post(() -> host.titleScreen.returnToTitle());
             }
           }
 
           @Override
           public void onPlayerError(PlaybackException error) {
             host.playbackReports.reportPlayback("error");
-            overlay.setVisibility(View.VISIBLE);
+            if (host.playerOsd != null) host.playerOsd.showErrorControls();
             host.conversionPlayback.cannotPlayDirectly(
                 DirectPlayFailure.fromError(
                     error.errorCode,
@@ -237,8 +174,6 @@ final class PlayerScreen {
             .build());
     if (host.playbackTracks != null) host.playbackTracks.prepare(host.player);
     host.player.prepare();
-    // An item whose answer came after the person left the app (the next queue item, a converted
-    // stream, a start) waits paused; leaving pauses any player that already plays (onStop).
     if (host.isInForeground) host.player.play();
     host.playerView.requestFocus();
     final ExoPlayer observedPlayer = host.player;
@@ -258,11 +193,13 @@ final class PlayerScreen {
               host.nativeQueuePlayback.loadNativeItem();
               return;
             }
+            if (host.playerOsd != null) host.playerOsd.refreshPosition();
             host.playerControls.updateSkip();
             long now = android.os.SystemClock.elapsedRealtime();
             if (now - reportedAt >= 10000) {
               host.playbackReports.reportPlayback(host.player.isPlaying() ? "playing" : "paused");
-              if (host.conversionPlayback.conversion != null && !host.player.isPlaying()) host.conversionPlayback.conversion.ping(host.progressNetwork);
+              if (host.conversionPlayback.conversion != null && !host.player.isPlaying())
+                host.conversionPlayback.conversion.ping(host.progressNetwork);
               reportedAt = now;
             }
             host.handler.postDelayed(this, 250);
@@ -282,9 +219,11 @@ final class PlayerScreen {
     DisplayModeSwitch.clear(host.getWindow());
     host.conversionPlayback.isDirectPlayHandled = false;
     host.conversionPlayback.endConversion();
-    host.playerControls.skipButton = null;
-    host.playerControls.seekPreview = null;
-    host.playerControls.seekIndex = null;
+    host.playerControls.reset();
+    if (host.playerOsd != null) {
+      host.playerOsd.close();
+      host.playerOsd = null;
+    }
     if (host.player != null) {
       if (!host.advancing) host.playbackReports.reportPlayback("stopped");
       if (mediaSession != null) {

@@ -65,7 +65,7 @@ assert ended['positionMs']>=0.9*ended['durationMs'],ended
 assert not any(e['index']==0 and e['state']=='skip' for e in events()),'Final credits complete the item; they are not a skip'
 wait_for(lambda:any(e['index']==1 and e['state']=='playing' for e in events()),'next queue item')
 s.adb('shell','input','keyevent','127');s.contains('The return');s.shot('marker-queue-next-item')
-s.back();s.contains('Your watching queues')
+s.back();s.back();s.contains('Your watching queues')
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
 s.post('_online')
 print('PASS: Skip Intro and Skip Credits take focus inside Plex markers, land after them on library and queue playback, and final credits complete the item (Plex stopped timeline past 90%, queue advances)',flush=True)

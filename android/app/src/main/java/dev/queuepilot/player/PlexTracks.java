@@ -52,7 +52,41 @@ final class PlexTracks {
       boolean isDefault,
       boolean isForced,
       String key,
-      double frameRate) {
+      double frameRate,
+      long bitrateKbps,
+      int channels,
+      String extendedDisplayTitle,
+      String displayTitle) {
+    Stream(
+        long id,
+        int type,
+        int index,
+        String language,
+        String title,
+        String codec,
+        boolean isSelected,
+        boolean isDefault,
+        boolean isForced,
+        String key,
+        double frameRate) {
+      this(
+          id,
+          type,
+          index,
+          language,
+          title,
+          codec,
+          isSelected,
+          isDefault,
+          isForced,
+          key,
+          frameRate,
+          0,
+          0,
+          "",
+          "");
+    }
+
     boolean isExternal() {
       return !key.isEmpty();
     }
@@ -69,7 +103,11 @@ final class PlexTracks {
           .put("default", isDefault)
           .put("forced", isForced)
           .put("key", key)
-          .put("frameRate", frameRate);
+          .put("frameRate", frameRate)
+          .put("bitrate", bitrateKbps)
+          .put("channels", channels)
+          .put("extendedDisplayTitle", extendedDisplayTitle)
+          .put("displayTitle", displayTitle);
     }
 
     static Stream fromJson(JSONObject j) {
@@ -84,7 +122,11 @@ final class PlexTracks {
           j.optBoolean("default"),
           j.optBoolean("forced"),
           j.optString("key"),
-          j.optDouble("frameRate", 0));
+          j.optDouble("frameRate", 0),
+          j.optLong("bitrate", 0),
+          j.optInt("channels", 0),
+          j.optString("extendedDisplayTitle"),
+          j.optString("displayTitle"));
     }
   }
 

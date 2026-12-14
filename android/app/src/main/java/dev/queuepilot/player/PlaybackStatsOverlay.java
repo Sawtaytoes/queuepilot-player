@@ -40,19 +40,39 @@ final class PlaybackStatsOverlay extends TextView implements PlaybackStats.Liste
   private final androidx.lifecycle.LifecycleEventObserver lifecycleObserver =
       (owner, event) -> updateSampling();
 
-  /** New stats for a player about to be built, or null when the readout is off. */
-  @Nullable
-  static PlaybackStats create(Activity activity) {
-    if ((activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null;
+  /** Whether the debug-only text readout is enabled on this build. */
+  static boolean isEnabled(Activity activity) {
+    if ((activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return false;
     SharedPreferences preferences =
         activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
     if (activity.getIntent().hasExtra(EXTRA)) {
       boolean isOn = activity.getIntent().getBooleanExtra(EXTRA, false);
       if (isOn != preferences.getBoolean(KEY, false))
         preferences.edit().putBoolean(KEY, isOn).apply();
-      return isOn ? new PlaybackStats() : null;
+      return isOn;
     }
-    return preferences.getBoolean(KEY, false) ? new PlaybackStats() : null;
+    return preferences.getBoolean(KEY, false);
+  }
+
+  /** New stats for a player about to be built, or null when the readout is off. */
+  @Nullable
+  static PlaybackStats create(Activity activity) {
+    return isEnabled(activity) ? new PlaybackStats() : null;
+  }
+
+  /** Attaches the debug-only text readout over {@code root} when enabled. */
+  static boolean attachDebug(
+      Activity activity,
+      PlaybackStats stats,
+      FrameLayout root) {
+    if (!isEnabled(activity)) return false;
+    PlaybackStatsOverlay overlay = new PlaybackStatsOverlay(root.getContext(), stats);
+    float density = root.getResources().getDisplayMetrics().density;
+    FrameLayout.LayoutParams layout =
+        new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+    layout.setMargins(0, Math.round(24 * density), Math.round(24 * density), 0);
+    root.addView(overlay, layout);
+    return true;
   }
 
   /**
@@ -83,7 +103,7 @@ final class PlaybackStatsOverlay extends TextView implements PlaybackStats.Liste
     setTag("playback-stats");
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
     setTextColor(TvTheme.CONTENT_PRIMARY);
-    setBackgroundColor(TvTheme.PLAYER_BAR);
+    setBackgroundColor(TvTheme.OSD_PANEL);
     setTypeface(android.graphics.Typeface.MONOSPACE);
     int padding = Math.round(10 * density);
     setPadding(padding, padding, padding, padding);

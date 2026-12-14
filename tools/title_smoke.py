@@ -31,7 +31,7 @@ def settle():
     """A library's Recently Added row arrives above its grid; wait for it before a tap, so the
     grid has stopped moving."""
     wait(lambda:any((n.get('content-desc') or '').startswith('Recently added, ') for n in nodes()),'the Recently Added row')
-def on_player():return any(n.get('resource-id','').endswith(':id/exo_play_pause') for n in nodes())
+def on_player():return any(n.get('resource-id','').endswith(':id/exo_content_frame') or n.get('content-desc','') in ('Play','Pause') for n in nodes())
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online');s.post('_native_reset')

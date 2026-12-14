@@ -119,7 +119,7 @@ internal fun GuideBackdrop(
             Modifier.matchParentSize().background(
                 Brush.horizontalGradient(
                     0f to colors.background,
-                    0.4f to colors.background.copy(alpha = 0.55f),
+                    0.35f to colors.background.copy(alpha = 0.70f),
                     1f to colors.background.copy(alpha = 0f)
                 )
             )
@@ -127,7 +127,7 @@ internal fun GuideBackdrop(
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0.55f to colors.background.copy(alpha = 0f),
+                    0.50f to colors.background.copy(alpha = 0f),
                     1f to colors.background
                 )
             )
@@ -162,7 +162,7 @@ internal fun GuideHero(state: GuideState, actions: GuideActions, modifier: Modif
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                     .uppercase(LocalConfiguration.current.locales[0]),
-                style = type.bodyMedium,
+                style = type.labelMedium,
                 color = colors.secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -176,7 +176,7 @@ internal fun GuideHero(state: GuideState, actions: GuideActions, modifier: Modif
             )
             val line = GuideText.itemLine(item)
             if (line.isNotEmpty()) {
-                Text(line, style = type.bodyLarge, color = colors.onBackground, maxLines = 1)
+                Text(line, style = type.bodyLarge, color = colors.onSurfaceVariant, maxLines = 1)
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,14 +184,19 @@ internal fun GuideHero(state: GuideState, actions: GuideActions, modifier: Modif
                     painterResource(R.drawable.lucide_clock),
                     null,
                     Modifier.size(18.dp),
-                    tint = colors.onBackground
+                    tint = colors.secondary
                 )
                 Spacer(Modifier.width(6.dp))
                 val left =
                     if (item.offsetMs > 0) " · ${GuideText.length(item.remainingMs)} left" else ""
                 Text(
-                    actions.clock(shown.block.startMs) + " → " + actions.clock(shown.block.endMs) +
-                        " · " + GuideText.length(item.durationMs) + left,
+                    actions.clock(shown.block.startMs) + " → " + actions.clock(shown.block.endMs),
+                    style = type.titleMedium,
+                    color = colors.secondary,
+                    maxLines = 1
+                )
+                Text(
+                    " · " + GuideText.length(item.durationMs) + left,
                     style = type.titleMedium,
                     color = colors.onBackground,
                     maxLines = 1
@@ -280,7 +285,7 @@ internal fun WatchingControl(
                 contentDescription = "Watching, ${watching.label}. Change people"
             }
             .background(
-                if (isFocused) colors.surfaceVariant else colors.background.copy(alpha = 0.7f),
+                if (isFocused) colors.inverseSurface else colors.surface.copy(alpha = 0.86f),
                 shape
             )
             .border(
@@ -294,34 +299,47 @@ internal fun WatchingControl(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        val textInk = if (isFocused) colors.inverseOnSurface else colors.onBackground
+        val mutedInk = if (isFocused) {
+            colors.inverseOnSurface.copy(
+                alpha = 0.72f
+            )
+        } else {
+            colors.onSurfaceVariant
+        }
         if (isCaptionShown) {
-            Text("WATCHING", style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+            Text("WATCHING", style = type.labelMedium, color = mutedInk, maxLines = 1)
         }
         if (watching.isEveryone) {
             Icon(
                 painterResource(R.drawable.lucide_users),
                 null,
                 Modifier.size(18.dp),
-                tint = colors.onBackground
+                tint = textInk
             )
         } else {
             GuideFaces(GuidePeople(watching.people.map { it.id }), state, 20.dp)
         }
         Text(
             watching.label,
-            style = type.bodyMedium,
-            color = colors.onBackground,
+            style = type.titleMedium,
+            color = textInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
             onTextLayout = { if (it.hasVisualOverflow) isCaptionShown = false }
         )
-        Text("Change", style = type.bodyMedium, color = colors.secondary, maxLines = 1)
+        Text(
+            "Change",
+            style = type.titleMedium,
+            color = if (isFocused) colors.inverseOnSurface else colors.secondary,
+            maxLines = 1
+        )
     }
 }
 
 private const val MAX_FACES = 3
-private const val BACKDROP_SHARE = 0.62f
-private val BACKDROP_HEIGHT = 250.dp
-private const val BACKDROP_ALPHA = 0.85f
+private const val BACKDROP_SHARE = 0.70f
+private val BACKDROP_HEIGHT = 300.dp
+private const val BACKDROP_ALPHA = 1.0f
 private const val BACKDROP_DELAY_MS = 150L

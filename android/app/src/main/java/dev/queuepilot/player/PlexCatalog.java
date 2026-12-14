@@ -451,8 +451,11 @@ final class PlexCatalog {
     } catch (NumberFormatException e) {
       frameRate = 0;
     }
+    String displayTitle = attribute(parser, "displayTitle");
     String title = attribute(parser, "title");
-    if (title.isEmpty()) title = attribute(parser, "displayTitle");
+    if (title.isEmpty()) title = displayTitle;
+    long bitrate = Math.max(0, number(attribute(parser, "bitrate")));
+    int channels = (int) Math.max(0, number(attribute(parser, "channels")));
     return new PlexTracks.Stream(
         number(attribute(parser, "id")),
         (int) number(attribute(parser, "streamType")),
@@ -466,7 +469,11 @@ final class PlexCatalog {
         "1".equals(attribute(parser, "default")),
         "1".equals(attribute(parser, "forced")),
         attribute(parser, "key"),
-        frameRate);
+        frameRate,
+        bitrate,
+        channels,
+        attribute(parser, "extendedDisplayTitle"),
+        displayTitle);
   }
 
   private static int seasonNumber(String value) {

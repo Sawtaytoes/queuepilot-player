@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-"""Plex's audio and subtitle choices, the resume question, chapters, skip amounts, frame-rate
-matching and the playback options panel; emulator only.
-
-Run after library_smoke.py, with the fixture QueuePilot server still connected: its queue that
-plays as Grace proves a choice is saved for the queue's own profile. layout_smoke.py, which
-clears the app's data, follows it."""
+"""Plex's audio and subtitle choices, the resume question, chapters row, skip amounts, frame-rate
+matching and playback options; emulator only."""
 import smoke as s
 import json,re,time,urllib.request
 
@@ -22,15 +18,23 @@ def nodes():return list(s.screen().iter('node'))
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
 def focused():return next((n for n in nodes() if n.get('focused')=='true'),None)
 def selected():return [n.get('content-desc') for n in nodes() if n.get('selected')=='true' and n.get('content-desc')]
-def by_id(suffix):return next(n for n in nodes() if n.get('resource-id','').endswith('/'+suffix))
-def gear(item):
-    """Opens the player's options from its bottom-bar control, then one of its entries."""
-    key(19);box=bounds(by_id('exo_settings'))
-    s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));s.contains('Playback speed')
-    s.click(item)
+def tap_desc_prefix(prefix):
+    if not any((n.get('content-desc') or '').startswith(prefix) for n in nodes()):
+        key(23);time.sleep(.3)
+    node=next(n for n in nodes() if (n.get('content-desc') or '').startswith(prefix))
+    box=bounds(node)
+    s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));time.sleep(.4)
+def open_chip(kind):
+    prefix={'Audio':'Audio, ','Subtitles':'Subtitles, ','Video':'Video, ','Playback speed':'Playback speed, '}[kind]
+    tap_desc_prefix(prefix)
 def choose(fragment):
-    node=next(n for n in nodes() if fragment in n.get('content-desc',''))
-    s.click(node.get('content-desc'))
+    node=next(n for n in nodes() if fragment in (n.get('content-desc','') or n.get('text','')))
+    box=bounds(node)
+    s.adb('shell','input','tap',str((box[0]+box[2])//2),str((box[1]+box[3])//2));time.sleep(.4)
+def exit_player():
+    for _ in range(4):
+        if 'Watch with Ada' in s.text() or 'Your watching queues' in s.text():return
+        s.back();time.sleep(.4)
 def open_episode():
     s.click('Home');s.click('Series');s.open_library('Series');s.click('Orbit Nine');s.click('Season 1')
     s.click('Orbit Nine, S1 · E9 · The signal');s.click('Play')
@@ -38,8 +42,6 @@ def paused_at():
     known=len(timelines());key(127)
     wait_for(lambda:any(r['query'].get('state')==['paused'] for r in timelines()[known:]),'paused timeline')
     return int([r for r in timelines()[known:] if r['query'].get('state')==['paused']][-1]['query']['time'][0])
-def settings_row(prefix):
-    return next(n.get('content-desc') for n in nodes() if n.get('content-desc','').startswith(prefix))
 
 assert s.adb('shell','getprop','ro.hardware').decode().strip() in ('ranchu','goldfish')
 s.post('_online');s.adb('shell','am','force-stop',s.PACKAGE);s.adb('logcat','-c');s.launch();s.click('Home')
@@ -73,49 +75,43 @@ first=[r for r in timelines()[known:] if r['query'].get('state')==['playing']][0
 assert int(first['query']['time'][0])<3000,first
 key(127);time.sleep(1)
 # A 30-second episode skips forward 10 seconds; Back uses the stored 15.
-key(19);assert by_id('exo_ffwd_with_amount').get('text')=='10',by_id('exo_ffwd_with_amount').attrib
-assert by_id('exo_rew_with_amount').get('text')=='15',by_id('exo_rew_with_amount').attrib
-gear('Audio');assert len(selected())==1 and 'Commentary' in selected()[0],selected()
-# Confirming the track that is already playing saves nothing.
+assert s.has_desc('Fast-forward 10 seconds')
+assert s.has_desc('Rewind 15 seconds')
+open_chip('Audio');assert any('Commentary' in x for x in selected()),selected()
 choose('Commentary');time.sleep(2);assert not saves(),saves()
-gear('Audio');choose('Original stereo')
+open_chip('Audio');choose('Original stereo')
 wait_for(lambda:any(x['query'].get('audioStreamID')==['9001'] for x in saves()),'saved audio choice')
-gear('Subtitles');assert len(selected())==1 and 'Signs and songs' in selected()[0],selected();s.shot('plex-selected-subtitles')
-s.click('Off')
+open_chip('Subtitles');assert any('Signs and songs' in x for x in selected()),selected();s.shot('plex-selected-subtitles')
+choose('Off')
 wait_for(lambda:any(x['query'].get('subtitleStreamID')==['0'] for x in saves()),'saved subtitles off')
 assert all(x['profile']=='ada' and x['query'].get('allParts')==['1'] for x in saves()),saves()
 logs=s.adb('logcat','-d','-s','QueuePilotFrameRate').decode()
 assert 'frameRate=30.0 on=true' in logs,logs
 
-# 2. Chapters: anchored to their control, with Plex's chapter images; choosing one seeks.
-key(19);button=bounds(next(n for n in nodes() if n.get('text')=='Chapters'))
-s.click('Chapters');s.contains('0:10 · The relay')
-wait_for(lambda:all(s.has_desc('Picture of '+n) for n in ('Opening','The relay','Closing')),'chapter pictures',15)
-panel=bounds(nodes()[0]);assert panel[1]>=button[3],('Chapters open below their top control',panel,button)
-s.shot('player-chapters');s.click('0:20 · Closing');key(126);time.sleep(1.5)
+# 2. Chapters row (Down from controls): choosing a chapter seeks to its timestamp.
+key(20);s.contains('CHAPTERS · 3');s.contains('The relay');s.contains('Closing')
+s.shot('player-chapters');choose('Closing, 0:20');key(126);time.sleep(1.5)
 assert paused_at()>=20000
-s.back();s.contains('Watch with Ada')
+exit_player();s.contains('Watch with Ada')
 
 # 3. The saved choice comes back from Plex, and Resume continues at the saved point.
 s.click('Play');s.answer_resume('Resume from 0:04');time.sleep(2);key(127)
-gear('Audio');assert len(selected())==1 and 'Original stereo' in selected()[0],selected();s.back()
-gear('Subtitles');assert selected()==['Off'],selected();s.back();s.back();s.contains('Watch with Ada')
+open_chip('Audio');assert any('Original stereo' in x for x in selected()),selected();s.back()
+open_chip('Subtitles');assert any(x.startswith('Off') for x in selected()),selected();exit_player();s.contains('Watch with Ada')
 
 # 4. A subtitle file beside the media, selected by Plex, is loaded and played.
 s.post('_plex_tracks/external');s.click('Play');s.answer_resume('Start from the beginning');time.sleep(2);key(127)
-gear('Subtitles');assert len(selected())==1 and 'Sidecar' in selected()[0],selected();s.shot('plex-external-subtitles');s.back()
+open_chip('Subtitles');assert any('Sidecar' in x for x in selected()),selected();s.shot('plex-external-subtitles');s.back()
 assert any(r['path']=='/library/streams/9005' and r['profile']=='ada' for r in fetch('_requests'))
-s.back();s.contains('Watch with Ada')
+exit_player();s.contains('Watch with Ada')
 
 # 4b. An extra plays its own file's tracks: the trailer on the show's screen never loads the
 # episode's subtitle file that just played.
 def sidecars():return len([r for r in fetch('_requests') if r['path']=='/library/streams/9005'])
 s.back();s.back();wait_for(lambda:'Play trailer' in s.text(),'the show with Play trailer')
 before=sidecars()
-# The player's picture frame stays on screen after its controls hide.
-def is_playing():return any(n.get('resource-id','').endswith((':id/exo_play_pause',':id/exo_content_frame')) for n in nodes())
+def is_playing():return any(n.get('resource-id','').endswith(':id/exo_content_frame') or n.get('content-desc','') in ('Play','Pause') for n in nodes())
 for attempt in range(2):
-    # The emulator now and then loses a tap; tap again only while the show is still on screen.
     if attempt and (is_playing() or 'Play trailer' not in s.text()):break
     s.click('Play trailer')
     for _ in range(40):
@@ -123,28 +119,25 @@ for attempt in range(2):
         time.sleep(.25)
     if is_playing():break
 if not is_playing():
-    raise AssertionError('Timed out waiting for the trailer\n'+'\n'.join(n.get('content-desc') or n.get('text','') for n in nodes() if n.get('content-desc') or n.get('text')))
+    raise AssertionError('Timed out waiting for the trailer')
 time.sleep(3);assert sidecars()==before,'The trailer loaded the episode subtitle file'
 for _ in range(4):
     if 'Play trailer' in s.text():break
     s.back();time.sleep(.5)
 s.click('Season 1');s.click('Orbit Nine, S1 · E9 · The signal');s.contains('Watch with Ada')
 
-# 5. Plex selected nothing: the account's languages decide. Japanese audio is foreign to an
-# English account, so English subtitles show, and the full ones rather than the forced.
+# 5. Plex selected nothing: the account's languages decide.
 s.post('_plex_tracks/account');s.click('Play');s.answer_resume('Start from the beginning');time.sleep(2);key(127)
-gear('Audio');assert len(selected())==1 and 'Original stereo' in selected()[0],selected();s.back()
-gear('Subtitles');assert len(selected())==1 and 'Full subtitles' in selected()[0],selected();s.back()
+open_chip('Audio');assert any('Original stereo' in x for x in selected()),selected();s.back()
+open_chip('Subtitles');assert any('Full subtitles' in x for x in selected()),selected();s.back()
 
-# 6. Playback settings from the player: frame-rate matching off clears the display-mode request.
-s.adb('logcat','-c');gear('Playback settings');s.click('Match frame rate · On');s.click('Off');s.contains('Match frame rate · Off')
+# 6. Playback settings from the Video chip: frame-rate matching off clears the display-mode request.
+s.adb('logcat','-c');open_chip('Video');choose('Match frame rate')
 wait_for(lambda:'on=false preferredMode=0' in s.adb('logcat','-d','-s','QueuePilotFrameRate').decode(),'frame-rate request cleared')
-s.click('Match frame rate · Off');s.click('On');s.contains('Match frame rate · On');s.back()
-s.back();s.contains('Watch with Ada')
+open_chip('Video');choose('Match frame rate')
+exit_player();s.contains('Watch with Ada')
 
-# 7. Queues. When Plex selects nothing, the queue profile's own languages, sent with the plan,
-# decide: Ada's give full English subtitles for Japanese audio; Grace's, whose audio language is
-# Japanese, give only the forced signs. Ada's settings never apply to Grace's queue.
+# 7. Queues. When Plex selects nothing, the queue profile's own languages decide.
 def play_queue(who):
     s.post('_native_reset');s.click('Home');s.click('Watching');s.contains('Your watching queues')
     if any(n.get('text')=='Clear' for n in nodes()):s.click('Clear')
@@ -153,19 +146,16 @@ def play_queue(who):
     assert queue,'No queue plays as '+who
     s.click(queue);time.sleep(3);key(127)
 s.post('_plex_tracks/account')
-play_queue('Ada');gear('Subtitles');assert len(selected())==1 and 'Full subtitles' in selected()[0],selected();s.back()
-s.back();s.contains('Your watching queues')
-play_queue('Grace');gear('Subtitles');assert len(selected())==1 and 'Signs and songs' in selected()[0],selected();s.back()
-s.back();s.contains('Your watching queues')
-# In a queue that plays as Grace, a choice is saved with the queue profile's grant.
+play_queue('Ada');open_chip('Subtitles');assert any('Full subtitles' in x for x in selected()),selected();exit_player();s.contains('Your watching queues')
+play_queue('Grace');open_chip('Subtitles');assert any('Signs and songs' in x for x in selected()),selected();exit_player();s.contains('Your watching queues')
 s.post('_plex_tracks/selected');play_queue('Grace')
-gear('Audio');assert 'Commentary' in selected()[0],selected();choose('Original stereo')
+open_chip('Audio');assert any('Commentary' in x for x in selected()),selected();choose('Original stereo')
 wait_for(lambda:any(x['profile']=='grace' and x['query'].get('audioStreamID')==['9001'] for x in saves()),'queue profile save')
 assert all(x['profile']=='grace' for x in saves()),saves()
-s.back();s.contains('Your watching queues')
+exit_player();s.contains('Your watching queues')
 
 # Restore the stored skip amount for the checks that follow.
 s.click('Settings');s.click('Playback');s.click('Skip back · 15 seconds');s.click('10 seconds');s.contains('Skip back · 10 seconds');s.back()
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
 s.post('_online');s.post('_native_reset')
-print('PASS: Plex-selected audio and subtitles, choices saved per profile (library as Ada, queue as Grace), a sidecar subtitle that a trailer played next never loads, account languages when Plex selects nothing, the resume question, chapters with pictures, length-based skip amounts, frame-rate requests, and playback options from Settings and the player',flush=True)
+print('PASS: Plex-selected audio and subtitles, choices saved per profile (library as Ada, queue as Grace), a sidecar subtitle that a trailer played next never loads, account languages when Plex selects nothing, the resume question, chapters row, length-based skip amounts, frame-rate toggle, and playback options from Settings and the player',flush=True)

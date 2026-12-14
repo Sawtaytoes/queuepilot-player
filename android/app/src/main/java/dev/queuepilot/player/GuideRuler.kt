@@ -86,11 +86,14 @@ internal fun GuideRuler(
                 if (isNowShown) {
                     Text(
                         "Now",
-                        style = type.bodyMedium,
-                        color = colors.onPrimary,
+                        style = type.labelMedium,
+                        color = colors.onSecondary,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .background(colors.primary, RoundedCornerShape(TvTheme.RADIUS_FULL.dp))
+                            .background(
+                                colors.secondary,
+                                RoundedCornerShape(TvTheme.RADIUS_FULL.dp)
+                            )
                             .padding(horizontal = NOW_PAD.dp, vertical = 4.dp)
                     )
                 }
@@ -125,3 +128,32 @@ private const val TICK_LEAD = 9f
 
 /** Enough measured times for every tick the ruler reaches. */
 private const val TICK_CACHE = 32
+
+/** The glowing Now line drawn across each row at the start of the timeline. */
+@Composable
+internal fun GuideNowLine(scroll: GuideScroll) {
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .width(15.dp)
+            .graphicsLayer { translationX = -scroll.value.dp.toPx() }
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(15.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        0f to QueuePilotTvColors.accentGlow,
+                        1f to QueuePilotTvColors.accentGlow.copy(alpha = 0f)
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(3.dp)
+                .background(MaterialTheme.colorScheme.secondary)
+        )
+    }
+}

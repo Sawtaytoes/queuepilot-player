@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Title facts, the show header, Lucide player controls, and BIF seek thumbnails; emulator only.
+"""Title facts, the show header, Plex-style player controls, instant D-pad skip, and BIF thumbnails; emulator only.
 
 Run after rail_smoke.py, signed in as the fixture account."""
 import smoke as s
-import json,re,subprocess,time,urllib.request
+import json,re,time,urllib.request
 
 FIXTURE='http://127.0.0.1:9010/'
 def requests(path):return [r for r in json.load(urllib.request.urlopen(FIXTURE+'_requests')) if r['path']==path]
@@ -37,49 +37,50 @@ s.contains('2021 · TV-PG · 1 season · 12 episodes · Northlight Studio');s.co
 s.contains('A relay crew keeps a distant station talking to home.');s.contains('Season 1')
 s.shot('details-facts-show')
 
-# Player controls are icon buttons, each with a spoken name.
+# Instant D-pad Right while controls are hidden seeks immediately and shows a BIF thumbnail.
 BIF='/library/parts/1102/indexes/sd';fetched=len(requests(BIF))
+s.adb('logcat','-c')
 s.click('Season 1');s.click('Orbit Nine, S1 · E9 · The signal');s.click('Play');s.answer_resume('Resume from 0:04')
-time.sleep(2);s.adb('shell','input','keyevent','127')
-CONTROLS=('exo_prev','exo_rew_with_amount','exo_play_pause','exo_ffwd_with_amount','exo_next','exo_subtitle','exo_settings')
-def controls():
-    found={n.get('resource-id','').split(':id/')[-1]:n for n in nodes() if n.get('resource-id','').split(':id/')[-1] in CONTROLS}
-    return found if len(found)==len(CONTROLS) else None
-buttons=wait(controls,'player controls')
-unnamed=[name for name,n in buttons.items() if not n.get('content-desc')]
-assert not unnamed,('Every player control needs a spoken name',unnamed)
-# The icon is the control's only visible mark: none of them carries a text label, except the
-# seek interval drawn inside the rewind and fast-forward icons.
-labeled=[name for name,n in buttons.items() if n.get('text') and not n.get('text').isdigit()]
-assert not labeled,('Player controls are icons, not words',labeled)
-assert buttons['exo_play_pause'].get('content-desc') in ('Play','Pause'),buttons['exo_play_pause'].attrib
-s.shot('player-controls-icons')
-assert len(requests(BIF))==fetched,'Seek thumbnails are fetched only when the viewer seeks'
-
-# D-pad seeking on the time bar shows the frame for that time above the bar, inside the screen.
-for _ in range(8):
-    node=focused()
-    if node is not None and node.get('resource-id','').endswith(':id/exo_progress'):break
-    # The bar sits between the center controls and the bottom bar: Down from above, Up from below.
-    is_below=node is not None and node.get('resource-id','').split(':id/')[-1] in ('exo_subtitle','exo_settings')
-    s.adb('shell','input','keyevent','19' if is_below else '20');time.sleep(.3)
-else:raise AssertionError('The time bar never took focus: '+str(focused().attrib if focused() is not None else None))
-bar=bounds(next(n for n in nodes() if n.get('resource-id','').endswith(':id/exo_progress')))
-# Media3 ends a D-pad scrub one second after the last press, so presses continue while the
-# hierarchy is read.
-presses=subprocess.Popen(['adb','-s',s.SERIAL,'shell','for i in 1 2 3 4 5 6 7 8 9 10 11 12; do input keyevent 22; sleep 0.3; done'])
-try:
-    preview=wait(lambda:next((n for n in nodes() if (n.get('content-desc') or '').startswith('Seek preview, ') and 'frame' in n.get('content-desc')),None),'a seek preview with a frame',limit=20)
-    s.shot('player-seek-preview')
-finally:presses.wait()
+wait(lambda:len(requests(BIF))==fetched+1,'BIF fetched at player start',limit=30)
+time.sleep(1.5)
+s.adb('shell','input','keyevent','22')
+preview=wait(lambda:next((n for n in nodes() if (n.get('content-desc') or '').startswith('Seek preview, ') and 'frame' in n.get('content-desc')),None),'a seek preview with a frame on instant skip',limit=20)
+s.shot('player-instant-skip-preview')
+logs=s.adb('logcat','-d','-s','QueuePilotQueues').decode(errors='replace')
+assert 'Seek +10000 ms ->' in logs,('Instant D-pad right must seek immediately',logs)
 spoken=preview.get('content-desc');match=re.search(r'Seek preview, (\d+):(\d\d), frame (\d+) of 7$',spoken)
 assert match,spoken
 seconds,frame=int(match[1])*60+int(match[2]),int(match[3])
 assert frame==min(7,seconds//5+1),('The frame must match the time',spoken)
+bar=bounds(next(n for n in nodes() if (n.get('content-desc') or '').startswith('Timeline, ')))
 x1,y1,x2,y2=bounds(preview)
 assert 0<=x1<x2<=width and 0<=y1<y2<=bar[1],('The preview sits above the bar, inside the screen',(x1,y1,x2,y2),bar)
-assert len(requests(BIF))==fetched+1,'The BIF is fetched once, on the first seek'
-wait(lambda:not any((n.get('content-desc') or '').startswith('Seek preview') for n in nodes()),'the preview to hide')
+wait(lambda:not any((n.get('content-desc') or '').startswith('Seek preview') for n in nodes()),'the seek HUD to auto-hide',limit=20)
+
+# Pausing shows the Plex-style bottom controls with transport buttons and format/bitrate chips.
+s.adb('shell','input','keyevent','127')
+REQUIRED=('Rewind ','Play','Fast-forward ','Back to title','Video, ','Audio, ','Subtitles, ','Playback speed, ','Playback info')
+def has_controls():
+    descs=[n.get('content-desc') or '' for n in nodes()]
+    return all(any(d==req or d.startswith(req) for d in descs) for req in REQUIRED)
+wait(has_controls,'Plex-style player controls',limit=20)
+s.shot('player-controls-icons')
+
+# Toggle Info panel from the Info chip and verify bitrate/buffer/sustainability readout.
+info_chip=next(n for n in nodes() if (n.get('content-desc') or '').startswith('Playback info'))
+ix1,iy1,ix2,iy2=bounds(info_chip)
+s.adb('shell','input','tap',str((ix1+ix2)//2),str((iy1+iy2)//2))
+wait(lambda:any(n.get('text') in ('DIRECT PLAY','CONVERTED BY SERVER') for n in nodes()),'Info panel',limit=20)
+s.shot('player-info-panel')
+s.adb('shell','input','tap',str((ix1+ix2)//2),str((iy1+iy2)//2))
+
+# Up focuses the timeline; Right scrubs with BIF preview and Back cancels/hides.
+s.adb('shell','input','keyevent','19');time.sleep(.4)
+s.adb('shell','input','keyevent','22')
+preview2=wait(lambda:next((n for n in nodes() if (n.get('content-desc') or '').startswith('Seek preview, ') and 'frame' in n.get('content-desc')),None),'timeline seek preview',limit=20)
+s.shot('player-seek-preview')
+s.back();time.sleep(.4)
+s.back();time.sleep(.4)
 s.back();s.back();s.back();s.back()
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
-print(f'PASS: film and show details show facts, scores, progress, credits, and cast photos; player controls are named icon buttons; D-pad seeking shows BIF frame {frame} of 7 at {seconds} s above the bar, fetched once on first seek',flush=True)
+print(f'PASS: film and show details show facts, scores, progress, credits, and cast photos; instant D-pad skip shows BIF frame {frame} of 7 at {seconds} s above the bar; Plex-style controls, format chips, and Info panel verified',flush=True)
