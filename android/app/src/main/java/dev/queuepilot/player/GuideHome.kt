@@ -27,6 +27,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
     /** The profile and server the state belongs to; another one starts a fresh state. */
     private var owner = ""
     private var shownAt = -1
+    private var lastQueueRefreshMs = 0L
     private val rows: ExecutorService =
         Executors.newFixedThreadPool(3) { task ->
             Thread(task, "guide-rows").apply { isDaemon = true }
@@ -83,9 +84,21 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
             FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END)
         )
         host.shell("Home", frame)
+        lastQueueRefreshMs = SystemClock.elapsedRealtime()
         loadQueues(origin)
         loadContinue()
         host.handler.postDelayed(::tick, TICK_MS)
+    }
+
+    /** Re-reads the queue list and rows when returning to the app from the background. */
+    fun onResume() {
+        if (!isOpen()) return
+        val origin = origin()
+        val now = SystemClock.elapsedRealtime()
+        if (origin.isEmpty() || now - lastQueueRefreshMs < RESUME_DEBOUNCE_MS) return
+        lastQueueRefreshMs = now
+        loadQueues(origin)
+        loadContinue()
     }
 
     private fun isOpen(): Boolean = shownAt == host.generation && host.current?.kind() == "home"
@@ -131,13 +144,10 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
     }
 
     private fun listed(origin: String, all: JSONObject, shown: JSONObject) {
-        // QueuePilot answered the full list, so its rows can be read, and the note would wrongly
-        // say to reconnect. A saved list for the people picked is replaced when the loader's
-        // retry brings it live (QueueLoader.stateOf).
         val isSaved = all.optBoolean("cached")
         val list = shown.optJSONArray("queues") ?: JSONArray()
         val queues =
-            (0 until list.length()).mapNotNull { i -> list.optJSONObject(i) }.map { json ->
+            (0 until list.length()).mapNotNull { list.optJSONObject(it) }.map { json ->
                 host.knownQueues[json.optString("id")] = json
                 GuideQueue(
                     id = json.optString("id"),
@@ -166,12 +176,8 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
 
                 else -> null
             }
-        loadFaces(
-            origin,
-            queues.flatMap {
-                it.people.take(3)
-            } + state.watching.people.map { it.id }
-        )
+        val faceIds = queues.flatMap { it.people.take(3) } + state.watching.people.map { it.id }
+        loadFaces(origin, faceIds)
         val ids = queues.map { it.id }
         scheduler.setOrder(ids)
         if (isSaved) {
@@ -242,11 +248,17 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         pump()
     }
 
-    /** Every 30 seconds while Home shows: the clock, and rows past their age read again. */
+    /** Every 30 seconds while Home shows: clock, periodic queue-list check, and stale rows. */
     private fun tick() {
         if (!isOpen()) return
         state.nowMs = System.currentTimeMillis()
         val now = SystemClock.elapsedRealtime()
+        val origin = origin()
+        if (origin.isNotEmpty() && now - lastQueueRefreshMs >= QUEUE_REFRESH_MS) {
+            lastQueueRefreshMs = now
+            loadQueues(origin)
+            loadContinue()
+        }
         val stale =
             state.queues.map { it.id }.filter { id ->
                 when (val cell = state.cells[id]) {
@@ -291,27 +303,19 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         for (id in ids.distinct()) {
             if (id in state.faces || !asking.add(id)) continue
             val owned = owner
-            AvatarImage.background {
-                val face =
-                    try {
-                        val path = "/api/native/people/" + PlexAccount.encode(id) + "/avatar"
-                        MainActivity.portrait(AvatarImage.get(PlexCatalog.url(origin, path)))
-                    } catch (_: Exception) {
-                        null
-                    }
-                val image = face?.asImageBitmap()
-                host.runOnUiThread {
-                    if (owned != owner) return@runOnUiThread
-                    asking.remove(id)
-                    if (image != null) state.faces[id] = image
-                }
+            val path = "/api/native/people/" + PlexAccount.encode(id) + "/avatar"
+            AvatarImage.load(
+                host,
+                PlexCatalog.url(origin, path),
+                { owned == owner }
+            ) { face ->
+                asking.remove(id)
+                if (face != null) state.faces[id] = face.asImageBitmap()
             }
         }
     }
 
-    override fun changePeople() {
-        host.navigate(Screen("who"))
-    }
+    override fun changePeople() = host.navigate(Screen("who"))
 
     override fun play(id: String, index: Int) {
         val queue = state.queue(id) ?: return
@@ -326,25 +330,18 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
             index == 0 -> host.nativeQueuePlayback.startNativeQueue(queue.json)
 
             row.isPicks && item.entryKey.isNotEmpty() && item.ratingKey.isNotEmpty() -> {
-                val start =
-                    JSONObject()
-                        .put("entryKey", item.entryKey)
-                        .put("ratingKey", item.ratingKey)
-                        .put("mode", "continue")
+                val start = JSONObject().put("entryKey", item.entryKey)
+                    .put("ratingKey", item.ratingKey).put("mode", "continue")
                 if (item.plexServer.isNotEmpty()) start.put("plexServer", item.plexServer)
                 host.fullQueueFocus = item.ratingKey
                 host.nativeQueuePlayback.startNativeQueue(queue.json, start)
             }
 
-            // A Rules queue chooses its own titles, so it cannot start from one: its full
-            // queue opens on the title instead.
             else -> openQueue(id, item.ratingKey)
         }
     }
 
-    override fun openQueue(id: String) {
-        openQueue(id, null)
-    }
+    override fun openQueue(id: String) = openQueue(id, null)
 
     private fun openQueue(id: String, ratingKey: String?) {
         val queue = state.queue(id) ?: return
@@ -359,10 +356,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
 
     override fun toRail(): Boolean = host.focusRail()
 
-    /** Stops the row requests' threads, when the activity ends. */
-    fun close() {
-        rows.shutdownNow()
-    }
+    fun close() = rows.shutdownNow()
 
     override fun clock(ms: Long): String =
         GuideText.clock(ms, ZoneId.systemDefault(), DateFormat.is24HourFormat(host))
@@ -372,12 +366,14 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
     override fun art(thumb: String, width: Int, height: Int, done: (ImageBitmap) -> Unit) {
         if (thumb.isEmpty()) return
         val request = host.generation
+        val transcodeWidth =
+            if (width in 1..BLOCK_ARTWORK_CUTOFF) BLOCK_ARTWORK_WIDTH else BACKDROP_ARTWORK_WIDTH
         ArtworkLoader.load(
             host,
             host.server(),
             host.token(),
             thumb,
-            ARTWORK_WIDTH,
+            transcodeWidth,
             width,
             height,
             { request == host.generation }
@@ -386,8 +382,10 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
 
     private companion object {
         const val TICK_MS = 30_000L
-
-        /** The derivative the media server makes: wide enough for a backdrop at 1080p. */
-        const val ARTWORK_WIDTH = 960
+        const val QUEUE_REFRESH_MS = 60_000L
+        const val RESUME_DEBOUNCE_MS = 2_000L
+        const val BLOCK_ARTWORK_CUTOFF = 520
+        const val BLOCK_ARTWORK_WIDTH = 480
+        const val BACKDROP_ARTWORK_WIDTH = 960
     }
 }

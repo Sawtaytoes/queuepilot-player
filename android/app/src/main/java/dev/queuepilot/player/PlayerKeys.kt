@@ -13,7 +13,8 @@ internal enum class FocusZone {
     Timeline,
     Transport,
     Rows,
-    Popover
+    Popover,
+    SkipMarker
 }
 
 /** Right-side format chips that can open a non-center-blocking popover. */
@@ -113,94 +114,28 @@ internal object PlayerKeys {
     ): PlayerKeyAction {
         if (!isDown) return handleUp(state, key)
         // Global transport & hardware shortcut keys work in every mode.
-        when (key) {
-            PlayerKey.PlayPause -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.TogglePlayPause
-            } else {
-                PlayerKeyAction.Consume
+        val globalAction =
+            when (key) {
+                PlayerKey.PlayPause -> PlayerKeyAction.TogglePlayPause
+                PlayerKey.Play -> PlayerKeyAction.PlayOnly
+                PlayerKey.Pause -> PlayerKeyAction.PauseOnly
+                PlayerKey.FastForward -> PlayerKeyAction.InstantSkip(1)
+                PlayerKey.Rewind -> PlayerKeyAction.InstantSkip(-1)
+                PlayerKey.MediaNext -> PlayerKeyAction.NextChapterOrItem
+                PlayerKey.MediaPrevious -> PlayerKeyAction.PreviousChapterOrRestart
+                PlayerKey.Info -> PlayerKeyAction.ToggleInfo
+                PlayerKey.Captions -> PlayerKeyAction.OpenSubtitles
+                PlayerKey.Menu -> PlayerKeyAction.ShowControlsAudio
+                else -> null
             }
-
-            PlayerKey.Play -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.PlayOnly
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.Pause -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.PauseOnly
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.FastForward -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.InstantSkip(1)
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.Rewind -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.InstantSkip(-1)
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.MediaNext -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.NextChapterOrItem
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.MediaPrevious -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.PreviousChapterOrRestart
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.Info -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.ToggleInfo
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.Captions -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.OpenSubtitles
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            PlayerKey.Menu -> return if (repeatCount ==
-                0
-            ) {
-                PlayerKeyAction.ShowControlsAudio
-            } else {
-                PlayerKeyAction.Consume
-            }
-
-            else -> Unit
+        if (globalAction != null) {
+            return if (repeatCount == 0) globalAction else PlayerKeyAction.Consume
         }
         if (state.popover != null) return handlePopover(key, repeatCount)
         return when (state.mode) {
             OsdMode.Hidden, OsdMode.SeekHud -> handleHidden(state, key, repeatCount)
             OsdMode.Controls -> handleControls(state, key, repeatCount)
-            OsdMode.Rows -> handleRows(key, repeatCount)
+            OsdMode.Rows -> handleRows(state, key, repeatCount)
         }
     }
 
@@ -238,6 +173,10 @@ internal object PlayerKeys {
 
             PlayerKey.Up, PlayerKey.Down, PlayerKey.Center ->
                 if (state.mode == OsdMode.Hidden || state.mode == OsdMode.SeekHud) {
+                    PlayerKeyAction.Consume
+                } else if (key == PlayerKey.Center &&
+                    (state.isSkipPromptFocused || state.focusZone == FocusZone.SkipMarker)
+                ) {
                     PlayerKeyAction.Consume
                 } else {
                     PlayerKeyAction.PassThrough
@@ -320,6 +259,13 @@ internal object PlayerKeys {
                 PlayerKeyAction.HideControls
             }
         }
+        if (state.isSkipPromptFocused || state.focusZone == FocusZone.SkipMarker) {
+            return if (key == PlayerKey.Center) {
+                if (repeatCount == 0) PlayerKeyAction.TriggerSkipMarker else PlayerKeyAction.Consume
+            } else {
+                PlayerKeyAction.PassThrough
+            }
+        }
         if (state.focusZone == FocusZone.Timeline) {
             return when (key) {
                 PlayerKey.Left -> if (repeatCount ==
@@ -356,14 +302,20 @@ internal object PlayerKeys {
         return PlayerKeyAction.PassThrough
     }
 
-    private fun handleRows(key: PlayerKey, repeatCount: Int): PlayerKeyAction = when (key) {
-        PlayerKey.Back -> if (repeatCount ==
-            0
-        ) {
+    private fun handleRows(
+        state: PlayerKeyState,
+        key: PlayerKey,
+        repeatCount: Int
+    ): PlayerKeyAction = when {
+        key == PlayerKey.Back -> if (repeatCount == 0) {
             PlayerKeyAction.CloseRows
         } else {
             PlayerKeyAction.Consume
         }
+
+        key == PlayerKey.Center &&
+            (state.isSkipPromptFocused || state.focusZone == FocusZone.SkipMarker) ->
+            if (repeatCount == 0) PlayerKeyAction.TriggerSkipMarker else PlayerKeyAction.Consume
 
         else -> PlayerKeyAction.PassThrough
     }

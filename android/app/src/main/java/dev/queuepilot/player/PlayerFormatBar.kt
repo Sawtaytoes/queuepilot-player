@@ -100,7 +100,7 @@ internal fun PlayerFormatBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             TransportCircleButton(
                 icon = R.drawable.lucide_rotate_ccw,
@@ -140,13 +140,13 @@ internal fun PlayerFormatBar(
                     modifier = downToRows
                 )
             }
-            if (state.hasFullQueue) {
+            if (state.hasRows) {
                 TransportCircleButton(
                     icon = R.drawable.lucide_list_video,
                     badge = "",
-                    description = "Up next",
+                    description = "Chapters and Up next",
                     size = 44.dp,
-                    onClick = callbacks::onOpenFullQueue,
+                    onClick = callbacks::onOpenRows,
                     onFocus = { state.lastTransportTarget = ControlFocusTarget.PlayPause },
                     modifier = downToRows
                 )
@@ -161,10 +161,11 @@ internal fun PlayerFormatBar(
                 modifier = downToRows
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
         Row(
+            Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
         ) {
             FormatChip(
                 icon = R.drawable.lucide_monitor_play,
@@ -174,7 +175,7 @@ internal fun PlayerFormatBar(
                 isActive = state.popover == PopoverKind.Video,
                 onClick = { callbacks.onOpenPopover(PopoverKind.Video) },
                 onFocus = { state.lastTransportTarget = ControlFocusTarget.VideoChip },
-                modifier = downToRows.focusRequester(focusers.videoChip)
+                modifier = downToRows.weight(1f, fill = false).focusRequester(focusers.videoChip)
             )
             FormatChip(
                 icon = R.drawable.lucide_audio_lines,
@@ -357,9 +358,9 @@ private fun FormatChip(
                 onClick = onClick
             )
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(
             painterResource(icon),
@@ -373,7 +374,8 @@ private fun FormatChip(
                 style = type.labelSmall,
                 color = primaryInk,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
         }
         if (rate.isNotEmpty()) {

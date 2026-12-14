@@ -1,20 +1,31 @@
 package dev.queuepilot.player;
 
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * People's photos. Image redirects are credential-free and restricted to Plex's image hosts.
- * Photos download on their own two background threads, so a screen of faces never holds up the
- * queue list, a guide row, or a library page on the app's network threads.
+ * Photos download on their own four background threads and stay cached in memory and on disk so
+ * Who's watching and Home show faces immediately across screens and app restarts.
  */
 final class AvatarImage {
-  static final int THREADS = 2;
+  static final int THREADS = 4;
+  static final int MAX_MEMORY_BYTES = 8 * 1024 * 1024;
+  static final long MAX_DISK_BYTES = 8L * 1024L * 1024L;
+  static final long REFRESH_AFTER_MS = 60L * 60L * 1000L;
 
   /** Created on first use, so the pure methods below run in JVM unit tests. */
   private static final class Faces {
+    static final Handler main = new Handler(Looper.getMainLooper());
     static final ExecutorService pool =
         Executors.newFixedThreadPool(
             THREADS,
@@ -30,11 +41,98 @@ final class AvatarImage {
               thread.setDaemon(true);
               return thread;
             });
+    static final LruCache<String, Bitmap> memory =
+        new LruCache<>(MAX_MEMORY_BYTES) {
+          @Override
+          protected int sizeOf(String key, Bitmap value) {
+            return value.getAllocationByteCount();
+          }
+        };
+    static volatile ImageDiskCache disk;
+
+    static ImageDiskCache diskCache(Context context) {
+      ImageDiskCache existing = disk;
+      if (existing != null) return existing;
+      ImageDiskCache created = ImageDiskCache.forApp(context, "avatar-cache", MAX_DISK_BYTES);
+      if (created != null) disk = created;
+      return created;
+    }
   }
 
   /** Runs a photo download on the photo threads. */
   static void background(Runnable work) {
     Faces.pool.execute(work);
+  }
+
+  /**
+   * Loads a person's portrait from memory cache, disk cache, or the network. A memory-cached face
+   * delivers immediately on the caller thread; disk hits deliver promptly and refresh in the
+   * background if older than {@link #REFRESH_AFTER_MS}.
+   */
+  static void load(
+      Context context,
+      String address,
+      BooleanSupplier isWanted,
+      Consumer<Bitmap> done) {
+    if (address == null || address.isEmpty()) return;
+    Bitmap cached = Faces.memory.get(address);
+    if (cached != null) {
+      if (isWanted.getAsBoolean()) done.accept(cached);
+      return;
+    }
+    Faces.pool.execute(
+        () -> {
+          if (!isWanted.getAsBoolean()) return;
+          ImageDiskCache disk = Faces.diskCache(context);
+          byte[] stored = disk != null ? disk.get(address) : null;
+          boolean deliveredDisk = false;
+          if (stored != null) {
+            Bitmap face = decodePortrait(stored);
+            if (face != null) {
+              Faces.memory.put(address, face);
+              deliveredDisk = true;
+              Faces.main.post(
+                  () -> {
+                    if (isWanted.getAsBoolean()) done.accept(face);
+                  });
+              long age = disk.ageMs(address);
+              if (age >= 0 && age < REFRESH_AFTER_MS) return;
+            }
+          }
+          try {
+            byte[] fresh = get(address);
+            Bitmap face = decodePortrait(fresh);
+            if (face != null) {
+              if (disk != null) disk.put(address, fresh);
+              Faces.memory.put(address, face);
+              Faces.main.post(
+                  () -> {
+                    if (isWanted.getAsBoolean()) done.accept(face);
+                  });
+            }
+          } catch (Exception ignored) {
+            if (!deliveredDisk) {
+              Faces.main.post(
+                  () -> {
+                    if (isWanted.getAsBoolean()) done.accept(null);
+                  });
+            }
+          }
+        });
+  }
+
+  private static Bitmap decodePortrait(byte[] bytes) {
+    android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+    bounds.inJustDecodeBounds = true;
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+    if (bounds.outWidth <= 0
+        || bounds.outWidth > 4096
+        || bounds.outHeight <= 0
+        || bounds.outHeight > 6144) return null;
+    android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+    options.inSampleSize = 1;
+    while (bounds.outWidth / options.inSampleSize > 512) options.inSampleSize *= 2;
+    return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
   }
   static boolean redirectAllowed(String target) {
     try {

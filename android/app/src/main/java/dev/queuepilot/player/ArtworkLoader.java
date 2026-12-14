@@ -30,6 +30,7 @@ import java.util.function.Consumer;
  */
 final class ArtworkLoader {
   static final int MAX_CACHE_BYTES = 32 * 1024 * 1024;
+  static final long MAX_DISK_BYTES = 64L * 1024L * 1024L;
   static final int MAX_WIDTH = 4096, MAX_HEIGHT = 6144;
 
   private ArtworkLoader() {}
@@ -39,7 +40,7 @@ final class ArtworkLoader {
     static final Handler main = new Handler(Looper.getMainLooper());
     static final ExecutorService images =
         Executors.newFixedThreadPool(
-            3,
+            6,
             work -> {
               Thread thread =
                   new Thread(
@@ -59,7 +60,16 @@ final class ArtworkLoader {
             return value.getAllocationByteCount();
           }
         };
+    static volatile ImageDiskCache disk;
     static boolean isTrimRegistered;
+
+    static ImageDiskCache diskCache(Context context) {
+      ImageDiskCache existing = disk;
+      if (existing != null) return existing;
+      ImageDiskCache created = ImageDiskCache.forApp(context, "artwork-cache", MAX_DISK_BYTES);
+      if (created != null) disk = created;
+      return created;
+    }
   }
 
   /**
@@ -118,11 +128,17 @@ final class ArtworkLoader {
         () -> {
           if (!isWanted.getAsBoolean()) return;
           try {
-            byte[] bytes =
-                PlexCatalog.get(
-                    PlexCatalog.url(origin, TitleCast.transcodePath(thumb, width)),
-                    secret,
-                    12 * 1024 * 1024);
+            String diskKey = diskKey(origin, secret, thumb, width);
+            ImageDiskCache disk = Runtime.diskCache(context);
+            byte[] bytes = disk != null ? disk.get(diskKey) : null;
+            if (bytes == null) {
+              bytes =
+                  PlexCatalog.get(
+                      PlexCatalog.url(origin, TitleCast.transcodePath(thumb, width)),
+                      secret,
+                      12 * 1024 * 1024);
+              if (disk != null) disk.put(diskKey, bytes);
+            }
             Bitmap image = decode(bytes, targetWidth, targetHeight);
             Runtime.cache.put(key, image);
             Runtime.main.post(
@@ -176,19 +192,13 @@ final class ArtworkLoader {
    * SHA-256 digest, so the key holds no credential and two credentials never share an entry: a
    * picture fetched for one profile is not shown to another from memory.
    */
+  static String diskKey(String origin, String secret, String thumb, int width) {
+    return origin + '\n' + digest(secret) + '\n' + width + '\n' + thumb;
+  }
+
   static String cacheKey(
       String origin, String secret, String thumb, int width, int targetWidth, int targetHeight) {
-    return origin
-        + '\n'
-        + digest(secret)
-        + '\n'
-        + width
-        + '\n'
-        + targetWidth
-        + 'x'
-        + targetHeight
-        + '\n'
-        + thumb;
+    return diskKey(origin, secret, thumb, width) + '\n' + targetWidth + 'x' + targetHeight;
   }
 
   /** The last credential and its digest, as one pair: every card on a screen shares one. */

@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,20 +21,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -203,35 +210,63 @@ internal fun Face(name: String, photo: ImageBitmap?, size: Dp) {
 internal fun WatchingFooter(state: WatchingState, onShow: () -> Unit, isCompact: Boolean) {
     val colors = MaterialTheme.colorScheme
     val count = if (state.isUnavailable && state.queues == null) 0 else state.queues?.size
+    val interaction = remember { MutableInteractionSource() }
+    val isFocused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(TvTheme.RADIUS_FULL.dp)
+    val labelStyle =
+        MaterialTheme.typography.titleLarge.copy(
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle =
+                LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+        )
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
     ) {
         StatusNote(state)
-        Button(
-            onClick = onShow,
-            colors =
-                ButtonDefaults.colors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary,
-                    focusedContainerColor = QueuePilotTvColors.accentSolidHover,
-                    focusedContentColor = colors.onPrimary
-                ),
-            border = ButtonDefaults.border(
-                focusedBorder = Border(BorderStroke(TvTheme.FOCUS_RING_WIDTH.dp, colors.border))
-            ),
-            modifier = Modifier.height(if (isCompact) 48.dp else 54.dp)
+        Row(
+            Modifier
+                .height(if (isCompact) 48.dp else 54.dp)
+                .graphicsLayer {
+                    val s = if (isFocused) 1.05f else 1f
+                    scaleX = s
+                    scaleY = s
+                }
+                .clip(shape)
+                .background(if (isFocused) QueuePilotTvColors.accentSolidHover else colors.primary)
+                .border(
+                    BorderStroke(
+                        if (isFocused) TvTheme.FOCUS_RING_WIDTH.dp else 1.dp,
+                        if (isFocused) colors.border else colors.primary
+                    ),
+                    shape
+                )
+                .focusProperties { canFocus = true }
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onShow
+                )
+                .padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 painterResource(R.drawable.lucide_chevron_right),
                 contentDescription = null,
-                Modifier.size(22.dp)
+                Modifier.size(22.dp),
+                tint = colors.onPrimary
             )
-            Spacer(Modifier.width(10.dp))
             Text(
                 WatchingText.show(count, state.choice.isEveryone),
-                style = MaterialTheme.typography.titleLarge
+                style = labelStyle,
+                color = colors.onPrimary,
+                maxLines = 1
             )
         }
     }

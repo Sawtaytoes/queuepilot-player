@@ -102,7 +102,18 @@ internal fun PlayerOsd(
             SkipMarkerButton(
                 label = skipLabel,
                 onClick = callbacks::onSkipMarker,
-                onFocusChange = { state.isSkipPromptFocused = it },
+                onFocusChange = { focused ->
+                    state.isSkipPromptFocused = focused
+                    state.focusZone =
+                        if (focused) {
+                            FocusZone.SkipMarker
+                        } else if (state.focusZone == FocusZone.SkipMarker) {
+                            FocusZone.Transport
+                        } else {
+                            state.focusZone
+                        }
+                },
+                downFocus = if (state.mode == OsdMode.Controls) timelineFocus else null,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = SafeH, bottom = bottomOffset)
@@ -110,10 +121,7 @@ internal fun PlayerOsd(
             )
             LaunchedEffect(skipLabel, state.focusRequest, state.focusToken, state.popover) {
                 if (state.focusRequest == ControlFocusTarget.SkipMarker && state.popover == null) {
-                    try {
-                        skipFocus.requestFocus()
-                    } catch (_: IllegalStateException) {
-                    }
+                    runCatching { skipFocus.requestFocus() }
                 }
             }
         }
@@ -266,10 +274,7 @@ private fun BottomCluster(
                         val target =
                             transportFocusers.forTarget(state.lastTransportTarget)
                                 ?: transportFocusers.playPause
-                        try {
-                            target.requestFocus()
-                        } catch (_: IllegalStateException) {
-                        }
+                        runCatching { target.requestFocus() }
                         true
                     } else {
                         false
@@ -309,9 +314,7 @@ private fun BottomCluster(
             Spacer(Modifier.height(6.dp))
             val hint = buildRowsHint(state)
             Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
-                if (hint.isNotEmpty() && state.focusZone == FocusZone.Transport &&
-                    state.popover == null
-                ) {
+                if (hint.isNotEmpty() && state.popover == null) {
                     Text(
                         hint,
                         style = MaterialTheme.typography.labelSmall,
@@ -330,14 +333,9 @@ private fun BottomCluster(
         }
         val requester = when (state.focusRequest) {
             ControlFocusTarget.Timeline -> timelineFocus
-
-            else -> transportFocusers.forTarget(state.focusRequest)
-                ?: transportFocusers.playPause
+            else -> transportFocusers.forTarget(state.focusRequest) ?: transportFocusers.playPause
         }
-        try {
-            requester.requestFocus()
-        } catch (_: IllegalStateException) {
-        }
+        runCatching { requester.requestFocus() }
     }
 }
 
@@ -346,6 +344,7 @@ private fun SkipMarkerButton(
     label: String,
     onClick: () -> Unit,
     onFocusChange: (Boolean) -> Unit,
+    downFocus: FocusRequester?,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -364,7 +363,10 @@ private fun SkipMarkerButton(
                 shape
             )
             .onFocusChanged { onFocusChange(it.isFocused) }
-            .focusProperties { canFocus = true }
+            .focusProperties {
+                canFocus = true
+                if (downFocus != null) down = downFocus
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,

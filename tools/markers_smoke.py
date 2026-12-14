@@ -151,7 +151,27 @@ s.click("Home")
 s.click("Watching")
 s.contains("2 queues")
 s.click("Movies & Shows · 2. Ada, Grace. Picks. Plays as Ada. Play queue")
-skip("Skip Intro", "marker-queue-skip-intro")
+# Regression check: open Controls (Timeline focused), move Up to Skip Intro, and press OK.
+# OK must skip past the intro instead of toggling play/pause.
+wait_for(
+    lambda: (lambda n: n is not None and n.get("content-desc") == "Skip Intro")(skip_button()),
+    "Skip Intro in queue",
+)
+s.adb("shell", "input", "keyevent", "19")
+time.sleep(0.4)
+s.adb("shell", "input", "keyevent", "19")
+time.sleep(0.4)
+f = focused()
+assert f is not None and label_of(f) == "Skip Intro", (
+    "Up from Timeline must focus Skip Intro",
+    label_of(f),
+)
+s.shot("marker-queue-skip-intro")
+s.adb("shell", "input", "keyevent", "23")
+wait_for(
+    lambda: (lambda n: n is None or n.get("content-desc") != "Skip Intro")(skip_button()),
+    "Skip Intro to hide after OK from Controls",
+)
 at = queue_paused_at()
 assert 14000 <= at < 18000, at
 s.adb("shell", "input", "keyevent", "126")

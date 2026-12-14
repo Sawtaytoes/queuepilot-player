@@ -191,4 +191,44 @@ class PlayerKeysTest {
             PlayerKeys.handle(popoverState, PlayerKey.Back, isDown = true, repeatCount = 0)
         )
     }
+
+    @Test
+    fun controlsWithSkipPromptFocusedAlwaysTriggersSkipInsteadOfTogglingPlayback() {
+        // Reproduces moving Up from the timeline onto Skip Intro while Controls are open.
+        val timelineFocusSkip = PlayerKeyState(
+            mode = OsdMode.Controls,
+            focusZone = FocusZone.Timeline,
+            hasSkipPrompt = true,
+            isSkipPromptFocused = true,
+            isTimelineScrubbing = false,
+            isHoldingSeek = false,
+            popover = null
+        )
+        assertEquals(
+            PlayerKeyAction.TriggerSkipMarker,
+            PlayerKeys.handle(timelineFocusSkip, PlayerKey.Center, isDown = true, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.Consume,
+            PlayerKeys.handle(timelineFocusSkip, PlayerKey.Center, isDown = true, repeatCount = 1)
+        )
+        assertEquals(
+            PlayerKeyAction.Consume,
+            PlayerKeys.handle(timelineFocusSkip, PlayerKey.Center, isDown = false, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.PassThrough,
+            PlayerKeys.handle(timelineFocusSkip, PlayerKey.Down, isDown = true, repeatCount = 0)
+        )
+
+        val skipZone = timelineFocusSkip.copy(focusZone = FocusZone.SkipMarker)
+        assertEquals(
+            PlayerKeyAction.TriggerSkipMarker,
+            PlayerKeys.handle(skipZone, PlayerKey.Center, isDown = true, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.PassThrough,
+            PlayerKeys.handle(skipZone, PlayerKey.Left, isDown = true, repeatCount = 0)
+        )
+    }
 }

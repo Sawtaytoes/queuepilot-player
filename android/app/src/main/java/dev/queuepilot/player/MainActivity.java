@@ -1170,6 +1170,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     playbackMenus.applyCaptionStyle();
     // Coming back to a screen that still shows saved queues asks QueuePilot again at once.
     queueLoader.retryQueuesNow("resumed");
+    guideHome.onResume();
   }
 
   @Override

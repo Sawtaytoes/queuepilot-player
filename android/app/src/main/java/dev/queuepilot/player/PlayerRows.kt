@@ -1,9 +1,16 @@
 package dev.queuepilot.player
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,11 +19,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -25,6 +37,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -98,6 +113,7 @@ internal fun PlayerRows(
                 RowKind.UpNext -> item(key = "up-next") {
                     UpNextRow(
                         items = state.upNext,
+                        hasFullQueue = state.hasFullQueue,
                         callbacks = callbacks,
                         initialFocus = if (isFirstRow) firstFocus else null,
                         modifier = if (isFirstRow) upFromTop else Modifier
@@ -187,6 +203,7 @@ private fun ChaptersRow(
 @Composable
 private fun UpNextRow(
     items: List<PlayerUpNextItem>,
+    hasFullQueue: Boolean,
     callbacks: PlayerOsdCallbacks,
     initialFocus: FocusRequester?,
     modifier: Modifier = Modifier
@@ -198,7 +215,8 @@ private fun UpNextRow(
         LazyRow(
             modifier = Modifier.fillMaxWidth().focusRestorer(initialFocus ?: restorer).focusGroup(),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             itemsIndexed(items, key = { idx, item -> "${item.title}-$idx" }) { index, item ->
                 val cardMod =
@@ -220,7 +238,50 @@ private fun UpNextRow(
                     modifier = cardMod
                 )
             }
+            if (hasFullQueue) {
+                item(key = "open-full-queue") {
+                    OpenQueueCard(onClick = callbacks::onOpenFullQueue)
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun OpenQueueCard(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val isFocused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(TvTheme.RADIUS_MD.dp)
+    Row(
+        Modifier
+            .height(90.dp)
+            .clip(shape)
+            .background(if (isFocused) colors.inverseSurface else QueuePilotTvColors.osdChip)
+            .border(
+                BorderStroke(
+                    if (isFocused) TvTheme.FOCUS_RING_WIDTH.dp else 1.dp,
+                    if (isFocused) colors.border else QueuePilotTvColors.osdChipBorder
+                ),
+                shape
+            )
+            .focusProperties { canFocus = true }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .semantics { contentDescription = "Open full queue" }
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "Open full queue",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isFocused) colors.inverseOnSurface else colors.onBackground,
+            maxLines = 1
+        )
     }
 }
 

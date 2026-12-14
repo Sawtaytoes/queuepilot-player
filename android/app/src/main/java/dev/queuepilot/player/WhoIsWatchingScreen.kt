@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -202,13 +203,20 @@ private fun ChoiceGrid(
         }
     val columns = (entries.size + rowCount - 1) / rowCount
     val rows = entries.chunked(columns)
-    val gap = if (isCompact) 12.dp else 18.dp
+    val gap = if (isCompact) 12.dp else 16.dp
+    val isDense = rows.size >= 3 || isCompact
+    val fontScale = maxOf(1f, LocalDensity.current.fontScale)
     BoxWithConstraints(modifier) {
         val cardWidth = (maxWidth - gap * (columns - 1)) / columns
         val cardHeight = (maxHeight - gap * (rows.size - 1)) / rows.size
-        val faceSize =
-            minOf(cardHeight * 0.48f, cardWidth * 0.46f)
-                .coerceIn(if (isCompact) 56.dp else 76.dp, 132.dp)
+        val cardPadV = if (isDense) 8.dp else 14.dp
+        val nameGap = if (isDense) 6.dp else 10.dp
+        // Always reserve space for the name line (including large system fonts) before sizing
+        // the avatar, so names never disappear on 3-row households.
+        val reservedNameHeight = (if (isDense) 28.dp else 38.dp) * fontScale
+        val availableForFace = (cardHeight - cardPadV * 2 - nameGap - reservedNameHeight)
+            .coerceAtLeast(36.dp)
+        val faceSize = minOf(availableForFace, cardWidth * 0.44f).coerceIn(36.dp, 124.dp)
         Column(
             Modifier
                 .fillMaxSize()
@@ -239,7 +247,9 @@ private fun ChoiceGrid(
                         ChoiceCard(
                             entry = entry,
                             faceSize = faceSize,
-                            isCompact = isCompact,
+                            cardPadV = cardPadV,
+                            nameGap = nameGap,
+                            isDense = isDense,
                             onClick = { onPick(entry) },
                             modifier = baseModifier.weight(1f).fillMaxHeight()
                         )
@@ -258,7 +268,9 @@ private fun ChoiceGrid(
 private fun ChoiceCard(
     entry: ChoiceEntry,
     faceSize: Dp,
-    isCompact: Boolean,
+    cardPadV: Dp,
+    nameGap: Dp,
+    isDense: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -313,21 +325,21 @@ private fun ChoiceCard(
                 contentDescription = entry.name
                 stateDescription = if (entry.isPicked) "Selected" else "Not selected"
             }
-            .padding(horizontal = 16.dp, vertical = if (isCompact) 10.dp else 16.dp)
+            .padding(horizontal = 14.dp, vertical = cardPadV)
             .alpha(fade)
     ) {
         if (entry.isPicked) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .size(if (isCompact) 26.dp else 30.dp)
+                    .size(if (isDense) 24.dp else 30.dp)
                     .background(colors.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painterResource(R.drawable.lucide_check),
                     null,
-                    Modifier.size(if (isCompact) 16.dp else 18.dp),
+                    Modifier.size(if (isDense) 15.dp else 18.dp),
                     tint = colors.onPrimary
                 )
             }
@@ -342,11 +354,11 @@ private fun ChoiceCard(
             } else {
                 Face(entry.name, entry.photo, faceSize)
             }
-            Spacer(Modifier.height(if (isCompact) 8.dp else 12.dp))
+            Spacer(Modifier.height(nameGap))
             Text(
                 entry.name,
                 style =
-                    if (isCompact) {
+                    if (isDense) {
                         MaterialTheme.typography.titleLarge
                     } else {
                         MaterialTheme.typography.headlineSmall

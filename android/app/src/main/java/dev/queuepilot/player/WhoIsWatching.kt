@@ -120,25 +120,12 @@ internal class WhoIsWatching(private val host: MainActivity) {
 
         override fun faces(people: List<WatchingPerson>, answered: (String, ImageBitmap?) -> Unit) {
             for (person in people) {
-                AvatarImage.background {
-                    val face =
-                        if (!isCurrent) {
-                            null
-                        } else {
-                            try {
-                                val path =
-                                    "/api/native/people/" + PlexAccount.encode(person.id) +
-                                        "/avatar"
-                                MainActivity.portrait(
-                                    AvatarImage.get(PlexCatalog.url(origin, path))
-                                )
-                            } catch (_: Exception) {
-                                null
-                            }
-                        }
-                    val image = face?.asImageBitmap()
-                    host.runOnUiThread { answered(person.id, image) }
-                }
+                val path = "/api/native/people/" + PlexAccount.encode(person.id) + "/avatar"
+                AvatarImage.load(
+                    host,
+                    PlexCatalog.url(origin, path),
+                    { isCurrent }
+                ) { face -> answered(person.id, face?.asImageBitmap()) }
             }
         }
 

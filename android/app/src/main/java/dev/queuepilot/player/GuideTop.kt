@@ -132,6 +132,21 @@ internal fun GuideBackdrop(
                 )
             )
         )
+        // Soft corner scrim so bright hero art never washes out the top-right clock and date.
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(280.dp, 128.dp)
+                .background(
+                    Brush.radialGradient(
+                        0f to colors.background.copy(alpha = 0.84f),
+                        0.55f to colors.background.copy(alpha = 0.48f),
+                        1f to colors.background.copy(alpha = 0f),
+                        center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f),
+                        radius = 420f
+                    )
+                )
+        )
     }
 }
 
