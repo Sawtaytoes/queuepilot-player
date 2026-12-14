@@ -117,6 +117,7 @@ internal class PlayerOsdBridge private constructor(
         state.skipMarkerLabel = label
         if (label == null) {
             state.isSkipPromptFocused = false
+            if (state.focusZone == FocusZone.SkipMarker) state.focusZone = FocusZone.Transport
         } else if (pullFocus &&
             state.popover == null &&
             !state.isScrubbing &&

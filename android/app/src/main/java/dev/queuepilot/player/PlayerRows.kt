@@ -65,10 +65,10 @@ internal fun PlayerRows(
     modifier: Modifier = Modifier
 ) {
     val activeRows =
-        remember(state.chapters.size, state.upNext.size, state.cast.size) {
+        remember(state.chapters.size, state.upNext.size, state.cast.size, state.hasFullQueue) {
             buildList {
                 if (state.chapters.isNotEmpty()) add(RowKind.Chapters)
-                if (state.upNext.isNotEmpty()) add(RowKind.UpNext)
+                if (state.upNext.isNotEmpty() || state.hasFullQueue) add(RowKind.UpNext)
                 if (state.cast.isNotEmpty()) add(RowKind.Cast)
             }
         }
@@ -210,7 +210,7 @@ private fun UpNextRow(
 ) {
     val restorer = remember { FocusRequester() }
     Column(modifier.fillMaxWidth()) {
-        RowHeader("UP NEXT · ${items.size}")
+        RowHeader(if (items.isNotEmpty()) "UP NEXT · ${items.size}" else "QUEUE")
         Spacer(Modifier.height(8.dp))
         LazyRow(
             modifier = Modifier.fillMaxWidth().focusRestorer(initialFocus ?: restorer).focusGroup(),
@@ -240,7 +240,16 @@ private fun UpNextRow(
             }
             if (hasFullQueue) {
                 item(key = "open-full-queue") {
-                    OpenQueueCard(onClick = callbacks::onOpenFullQueue)
+                    val queueMod =
+                        when {
+                            items.isEmpty() && initialFocus != null ->
+                                Modifier.focusRequester(initialFocus)
+
+                            items.isEmpty() -> Modifier.focusRequester(restorer)
+
+                            else -> Modifier
+                        }
+                    OpenQueueCard(onClick = callbacks::onOpenFullQueue, modifier = queueMod)
                 }
             }
         }
@@ -248,13 +257,13 @@ private fun UpNextRow(
 }
 
 @Composable
-private fun OpenQueueCard(onClick: () -> Unit) {
+private fun OpenQueueCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val isFocused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(TvTheme.RADIUS_MD.dp)
     Row(
-        Modifier
+        modifier
             .height(90.dp)
             .clip(shape)
             .background(if (isFocused) colors.inverseSurface else QueuePilotTvColors.osdChip)

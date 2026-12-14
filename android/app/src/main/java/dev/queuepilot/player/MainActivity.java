@@ -917,17 +917,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   /** Decodes a bounded portrait, downsampled to at most 512 pixels wide. */
   static Bitmap portrait(byte[] bytes) {
-    BitmapFactory.Options bounds = new BitmapFactory.Options();
-    bounds.inJustDecodeBounds = true;
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
-    if (bounds.outWidth <= 0
-        || bounds.outWidth > 4096
-        || bounds.outHeight <= 0
-        || bounds.outHeight > 6144) return null;
-    BitmapFactory.Options options = new BitmapFactory.Options();
-    options.inSampleSize = 1;
-    while (bounds.outWidth / options.inSampleSize > 512) options.inSampleSize *= 2;
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+    return AvatarImage.decodePortrait(bytes);
   }
 
   void loadProfileAvatar(ImageView face, String thumb) {

@@ -19,8 +19,14 @@ public final class ImageDiskCacheTest {
       byte[] first = new byte[40];
       first[0] = 7;
       cache.put("first", first);
+      // Backdate mtime to verify ageMs reports the real file age before get() touches it.
+      File[] stored = dir.listFiles((d, name) -> name.endsWith(".img"));
+      assertNotNull(stored);
+      long twoHoursAgo = System.currentTimeMillis() - 7_200_000L;
+      assertTrue(stored[0].setLastModified(twoHoursAgo));
+      assertTrue("ageMs before get should reflect real age", cache.ageMs("first") >= 7_000_000L);
       assertArrayEquals(first, cache.get("first"));
-      assertTrue(cache.ageMs("first") >= 0);
+      assertTrue("get should refresh mtime for LRU", cache.ageMs("first") < 60_000L);
 
       // Write 15 more entries (16 total = TRIM_INTERVAL) to trigger trim past maxBytes.
       for (int i = 0; i < 15; i++) {

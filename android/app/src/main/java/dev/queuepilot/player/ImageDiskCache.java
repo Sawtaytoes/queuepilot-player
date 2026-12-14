@@ -81,6 +81,13 @@ final class ImageDiskCache {
   }
 
   private void trim() {
+    long now = System.currentTimeMillis();
+    File[] tmpFiles = dir.listFiles((d, name) -> name.endsWith(".tmp"));
+    if (tmpFiles != null) {
+      for (File f : tmpFiles) {
+        if (now - f.lastModified() > 60_000L) f.delete();
+      }
+    }
     File[] files = dir.listFiles((d, name) -> name.endsWith(".img"));
     if (files == null || files.length == 0) return;
     long total = 0;

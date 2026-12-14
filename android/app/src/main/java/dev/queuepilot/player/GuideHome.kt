@@ -85,7 +85,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         )
         host.shell("Home", frame)
         lastQueueRefreshMs = SystemClock.elapsedRealtime()
-        loadQueues(origin)
+        loadQueues(origin, refreshAllRows = true)
         loadContinue()
         host.handler.postDelayed(::tick, TICK_MS)
     }
@@ -97,7 +97,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         val now = SystemClock.elapsedRealtime()
         if (origin.isEmpty() || now - lastQueueRefreshMs < RESUME_DEBOUNCE_MS) return
         lastQueueRefreshMs = now
-        loadQueues(origin)
+        loadQueues(origin, refreshAllRows = true)
         loadContinue()
     }
 
@@ -125,11 +125,13 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         return GuideWatching(chosen.ifEmpty { picked.sorted().map { WatchingPerson(it, it) } })
     }
 
-    private fun loadQueues(origin: String) {
+    private fun loadQueues(origin: String, refreshAllRows: Boolean) {
         val request = host.generation
         host.queueLoader.loadLiveQueueLists(
             origin,
-            { all, shown -> if (request == host.generation) listed(origin, all, shown) },
+            { all, shown ->
+                if (request == host.generation) listed(origin, all, shown, refreshAllRows)
+            },
             failed@{
                 if (request != host.generation) return@failed
                 if (state.queues.isEmpty()) {
@@ -143,7 +145,7 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         )
     }
 
-    private fun listed(origin: String, all: JSONObject, shown: JSONObject) {
+    private fun listed(origin: String, all: JSONObject, shown: JSONObject, refreshAll: Boolean) {
         val isSaved = all.optBoolean("cached")
         val list = shown.optJSONArray("queues") ?: JSONArray()
         val queues =
@@ -185,8 +187,12 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
             return
         }
         for (id in ids) if (state.cells[id] == GuideCell.Saved) state.cells.remove(id)
-        scheduler.request(ids)
-        pump()
+        val toRead =
+            GuideFreshness.rowsToRead(ids, state.cells, SystemClock.elapsedRealtime(), refreshAll)
+        if (toRead.isNotEmpty()) {
+            scheduler.request(toRead)
+            pump()
+        }
     }
 
     /** Sends the waiting row requests that fit, visible rows first. */
@@ -254,19 +260,15 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
         state.nowMs = System.currentTimeMillis()
         val now = SystemClock.elapsedRealtime()
         val origin = origin()
-        if (origin.isNotEmpty() && now - lastQueueRefreshMs >= QUEUE_REFRESH_MS) {
+        if (origin.isNotEmpty() && host.queueRetry == null &&
+            now - lastQueueRefreshMs >= QUEUE_REFRESH_MS
+        ) {
             lastQueueRefreshMs = now
-            loadQueues(origin)
+            loadQueues(origin, refreshAllRows = false)
             loadContinue()
         }
-        val stale =
-            state.queues.map { it.id }.filter { id ->
-                when (val cell = state.cells[id]) {
-                    is GuideCell.Loaded -> GuideFreshness.isStale(cell.fetchedAtMs, now)
-                    is GuideCell.Failed -> GuideFreshness.isStale(cell.fetchedAtMs, now)
-                    else -> false
-                }
-            }
+        val stale = GuideFreshness.rowsToRead(state.queues.map { it.id }, state.cells, now, false)
+            .filter { state.cells[it] is GuideCell.Loaded || state.cells[it] is GuideCell.Failed }
         if (stale.isNotEmpty()) {
             scheduler.request(stale)
             pump()

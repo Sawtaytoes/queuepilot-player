@@ -84,6 +84,7 @@ final class AvatarImage {
         () -> {
           if (!isWanted.getAsBoolean()) return;
           ImageDiskCache disk = Faces.diskCache(context);
+          long diskAge = disk != null ? disk.ageMs(address) : -1L;
           byte[] stored = disk != null ? disk.get(address) : null;
           boolean deliveredDisk = false;
           if (stored != null) {
@@ -95,8 +96,7 @@ final class AvatarImage {
                   () -> {
                     if (isWanted.getAsBoolean()) done.accept(face);
                   });
-              long age = disk.ageMs(address);
-              if (age >= 0 && age < REFRESH_AFTER_MS) return;
+              if (diskAge >= 0 && diskAge < REFRESH_AFTER_MS) return;
             }
           }
           try {
@@ -108,6 +108,11 @@ final class AvatarImage {
               Faces.main.post(
                   () -> {
                     if (isWanted.getAsBoolean()) done.accept(face);
+                  });
+            } else if (!deliveredDisk) {
+              Faces.main.post(
+                  () -> {
+                    if (isWanted.getAsBoolean()) done.accept(null);
                   });
             }
           } catch (Exception ignored) {
@@ -121,7 +126,7 @@ final class AvatarImage {
         });
   }
 
-  private static Bitmap decodePortrait(byte[] bytes) {
+  static Bitmap decodePortrait(byte[] bytes) {
     android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
     bounds.inJustDecodeBounds = true;
     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);

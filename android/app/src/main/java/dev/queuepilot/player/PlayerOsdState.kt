@@ -154,7 +154,7 @@ internal class PlayerOsdState {
         get() = if (isScrubbing) scrubTargetMs else positionMs
 
     val hasRows: Boolean
-        get() = chapters.isNotEmpty() || upNext.isNotEmpty() || cast.isNotEmpty()
+        get() = chapters.isNotEmpty() || upNext.isNotEmpty() || cast.isNotEmpty() || hasFullQueue
 
     fun requestControlFocus(target: ControlFocusTarget) {
         focusRequest = target

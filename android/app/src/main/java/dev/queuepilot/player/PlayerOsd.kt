@@ -314,7 +314,9 @@ private fun BottomCluster(
             Spacer(Modifier.height(6.dp))
             val hint = buildRowsHint(state)
             Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
-                if (hint.isNotEmpty() && state.popover == null) {
+                if (hint.isNotEmpty() && state.focusZone == FocusZone.Transport &&
+                    state.popover == null
+                ) {
                     Text(
                         hint,
                         style = MaterialTheme.typography.labelSmall,

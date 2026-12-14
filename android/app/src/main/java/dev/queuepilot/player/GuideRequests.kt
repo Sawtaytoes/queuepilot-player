@@ -95,4 +95,20 @@ internal object GuideFreshness {
     const val MAX_AGE_MS = 9 * 60_000L
 
     fun isStale(fetchedAtMs: Long, nowMs: Long): Boolean = nowMs - fetchedAtMs >= MAX_AGE_MS
+
+    /** Returns which queue ids need a guide-row read: all on full refresh, else missing/stale. */
+    fun rowsToRead(
+        ids: List<String>,
+        cells: Map<String, GuideCell>,
+        nowMs: Long,
+        refreshAll: Boolean
+    ): List<String> {
+        if (refreshAll) return ids
+        return ids.filter { id ->
+            when (val cell = cells[id]) {
+                null, GuideCell.Loading, GuideCell.Saved, is GuideCell.Failed -> true
+                is GuideCell.Loaded -> isStale(cell.fetchedAtMs, nowMs)
+            }
+        }
+    }
 }

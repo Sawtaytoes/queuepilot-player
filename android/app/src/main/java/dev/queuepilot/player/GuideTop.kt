@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -136,16 +138,18 @@ internal fun GuideBackdrop(
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .size(280.dp, 128.dp)
-                .background(
-                    Brush.radialGradient(
-                        0f to colors.background.copy(alpha = 0.84f),
-                        0.55f to colors.background.copy(alpha = 0.48f),
-                        1f to colors.background.copy(alpha = 0f),
-                        center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f),
-                        radius = 420f
+                .size(300.dp, 156.dp)
+                .drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to colors.background.copy(alpha = 0.84f),
+                            0.55f to colors.background.copy(alpha = 0.45f),
+                            1f to colors.background.copy(alpha = 0f),
+                            center = Offset(size.width, 0f),
+                            radius = size.height
+                        )
                     )
-                )
+                }
         )
     }
 }
