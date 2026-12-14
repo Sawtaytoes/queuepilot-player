@@ -106,7 +106,8 @@ internal object GuideFreshness {
         if (refreshAll) return ids
         return ids.filter { id ->
             when (val cell = cells[id]) {
-                null, GuideCell.Loading, GuideCell.Saved, is GuideCell.Failed -> true
+                null, GuideCell.Loading, GuideCell.Saved -> true
+                is GuideCell.Failed -> isStale(cell.fetchedAtMs, nowMs)
                 is GuideCell.Loaded -> isStale(cell.fetchedAtMs, nowMs)
             }
         }

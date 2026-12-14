@@ -101,4 +101,34 @@ class GuideRequestsTest {
         assertTrue(GuideFreshness.isStale(fetched, fetched + 9 * 60_000))
         assertTrue(GuideFreshness.MAX_AGE_MS < 10 * 60_000)
     }
+
+    @Test
+    fun rowsToReadSkipsFreshLoadedAndFreshFailedRowsOnPeriodicRefresh() {
+        val now = 2_000_000L
+        val fresh = now - 60_000L
+        val stale = now - GuideFreshness.MAX_AGE_MS
+        val row = GuideRow("picks", null, "items", 0, GuideEnd.INFINITE, emptyList())
+        val cells =
+            mapOf(
+                "fresh-loaded" to GuideCell.Loaded(row, fresh),
+                "stale-loaded" to GuideCell.Loaded(row, stale),
+                "fresh-failed" to GuideCell.Failed("err", fresh),
+                "stale-failed" to GuideCell.Failed("err", stale),
+                "saved" to GuideCell.Saved
+            )
+        val ids =
+            listOf(
+                "missing",
+                "fresh-loaded",
+                "stale-loaded",
+                "fresh-failed",
+                "stale-failed",
+                "saved"
+            )
+        assertEquals(
+            listOf("missing", "stale-loaded", "stale-failed", "saved"),
+            GuideFreshness.rowsToRead(ids, cells, now, refreshAll = false)
+        )
+        assertEquals(ids, GuideFreshness.rowsToRead(ids, cells, now, refreshAll = true))
+    }
 }
