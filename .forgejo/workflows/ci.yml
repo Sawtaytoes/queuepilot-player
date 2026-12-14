@@ -43,6 +43,13 @@ jobs:
       # `owner/repo` against THIS host, so name the mirror.
       charcuterieRepository: sawtaytoes/charcuterie
 
+  # Lints changed Python and C/C++ files (tools/, test-environment/, and native
+  # sources) with the shared Charcuterie config. Reads the diff, not the tree.
+  nativeLint:
+    uses: sawtaytoes/charcuterie/.github/workflows/shared-native-lint.yml@workflows-v1
+    with:
+      charcuterieRepository: sawtaytoes/charcuterie
+
   # Unit tests, Android lint, ktlint, and the debug and release APKs (tools/ci-build.sh), plus
   # the theme and file-size checks, which need no emulator.
   android:
