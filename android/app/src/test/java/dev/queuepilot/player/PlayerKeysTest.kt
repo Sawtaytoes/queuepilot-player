@@ -231,4 +231,70 @@ class PlayerKeysTest {
             PlayerKeys.handle(skipZone, PlayerKey.Left, isDown = true, repeatCount = 0)
         )
     }
+
+    @Test
+    fun controlsTimelineUpHidesLikePlexAndPinDownReturnsToTheInfoChip() {
+        val timeline = PlayerKeyState(
+            mode = OsdMode.Controls,
+            focusZone = FocusZone.Timeline,
+            hasSkipPrompt = false,
+            isSkipPromptFocused = false,
+            isTimelineScrubbing = false,
+            isHoldingSeek = false,
+            popover = null
+        )
+        assertEquals(
+            PlayerKeyAction.HideControls,
+            PlayerKeys.handle(timeline, PlayerKey.Up, isDown = true, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.Consume,
+            PlayerKeys.handle(timeline, PlayerKey.Up, isDown = true, repeatCount = 2)
+        )
+        // Taps still waiting for their burst to end seek first, then the controls hide.
+        assertEquals(
+            PlayerKeyAction.CommitTimelineScrubAndHide,
+            PlayerKeys.handle(
+                timeline.copy(isTimelineScrubbing = true),
+                PlayerKey.Up,
+                isDown = true,
+                repeatCount = 0
+            )
+        )
+        // Skip Intro / Skip Credits sits above the timeline, so Up still moves focus to it.
+        assertEquals(
+            PlayerKeyAction.PassThrough,
+            PlayerKeys.handle(
+                timeline.copy(hasSkipPrompt = true),
+                PlayerKey.Up,
+                isDown = true,
+                repeatCount = 0
+            )
+        )
+        // On the Info panel's Pin button, Down passes through to its target, the Info chip,
+        // instead of opening the rows; Back still hides the controls.
+        val pin = timeline.copy(focusZone = FocusZone.InfoPanel)
+        assertEquals(
+            PlayerKeyAction.PassThrough,
+            PlayerKeys.handle(pin, PlayerKey.Down, isDown = true, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.PassThrough,
+            PlayerKeys.handle(pin, PlayerKey.Up, isDown = true, repeatCount = 0)
+        )
+        assertEquals(
+            PlayerKeyAction.HideControls,
+            PlayerKeys.handle(pin, PlayerKey.Back, isDown = true, repeatCount = 0)
+        )
+        // Up from the transport row still moves focus to the timeline.
+        assertEquals(
+            PlayerKeyAction.PassThrough,
+            PlayerKeys.handle(
+                timeline.copy(focusZone = FocusZone.Transport),
+                PlayerKey.Up,
+                isDown = true,
+                repeatCount = 0
+            )
+        )
+    }
 }

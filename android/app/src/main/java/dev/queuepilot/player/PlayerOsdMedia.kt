@@ -26,6 +26,14 @@ internal class PlayerOsdMedia(
     val bif: BifFrames
     private val commitTimelineTask = Runnable { commitTimelineScrub() }
 
+    // A skip button with the controls open has already sought, so its burst only coalesces taps
+    // and shows the preview; it ends after the burst window. Left in place, the burst kept the
+    // controls from ever auto-hiding, and a later commit sought back to its stale target.
+    private val endSkipBurstTask = Runnable {
+        resetScrub()
+        onScheduleHide(null)
+    }
+
     init {
         val entry = host.playingEntry
         val partId = entry?.facts()?.optString("partId").orEmpty()
@@ -49,6 +57,7 @@ internal class PlayerOsdMedia(
         if (direction < 0) state.skipBackSec * 1000L else state.skipForwardSec * 1000L
 
     fun performInstantSkip(direction: Int) {
+        handler.removeCallbacks(endSkipBurstTask)
         val step = stepMs(direction)
         val target = scrub.tap(direction, step, player.currentPosition, bounds())
         player.seekTo(target)
@@ -64,11 +73,18 @@ internal class PlayerOsdMedia(
         } else {
             if (state.popover != null) onClosePopover()
             updatePreviewAt(target)
+            handler.postDelayed(endSkipBurstTask, ScrubController.BURST_WINDOW_MS)
             onScheduleHide(null)
         }
     }
 
+    /** Seeks timeline taps still waiting for their burst to end; anything else is left alone. */
+    fun commitPendingTimelineTaps() {
+        if (handler.hasCallbacks(commitTimelineTask)) commitTimelineScrub()
+    }
+
     fun performHoldScrub(direction: Int, isTimeline: Boolean, onCancelHide: () -> Unit) {
+        handler.removeCallbacks(endSkipBurstTask)
         val target = scrub.holdRepeat(direction, player.currentPosition, bounds())
         syncScrubState()
         if (!isTimeline && state.mode == OsdMode.Hidden) state.mode = OsdMode.SeekHud
@@ -87,6 +103,7 @@ internal class PlayerOsdMedia(
     }
 
     fun performTimelineTap(direction: Int) {
+        handler.removeCallbacks(endSkipBurstTask)
         val target = scrub.tap(direction, stepMs(direction), player.currentPosition, bounds())
         syncScrubState()
         updatePreviewAt(target)
@@ -115,6 +132,7 @@ internal class PlayerOsdMedia(
 
     fun resetScrub() {
         handler.removeCallbacks(commitTimelineTask)
+        handler.removeCallbacks(endSkipBurstTask)
         scrub.reset()
         syncScrubState()
     }

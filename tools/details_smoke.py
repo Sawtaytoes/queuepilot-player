@@ -167,6 +167,81 @@ def has_controls():
 wait(has_controls, "Plex-style player controls", limit=20)
 s.shot("player-controls-icons")
 
+# Up from the transport row focuses the timeline; Up again hides the controls, as in Plex.
+# Playback is paused, so the controls cannot have auto-hidden on their own.
+s.adb("shell", "input", "keyevent", "19")
+time.sleep(0.4)
+assert has_controls(), "The first Up must only move focus to the timeline"
+s.adb("shell", "input", "keyevent", "19")
+wait(lambda: not has_controls(), "Up from the timeline to hide the controls", limit=10)
+# OK brings the controls back on Play/Pause, so the Back presses below unwind as before.
+s.adb("shell", "input", "keyevent", "23")
+wait(has_controls, "OK to show the controls again", limit=10)
+
+
+def focused_desc():
+    node = focused()
+    if node is None:
+        return ""
+    return next((n.get("content-desc") for n in node.iter("node") if n.get("content-desc")), "")
+
+
+# With the Info panel open, Up from the Info chip reaches Pin, and Down returns to the chip
+# instead of opening the Chapters rows.
+for _ in range(12):
+    if focused_desc().startswith("Playback info"):
+        break
+    s.adb("shell", "input", "keyevent", "22")
+    time.sleep(0.3)
+assert focused_desc().startswith("Playback info"), focused_desc()
+s.adb("shell", "input", "keyevent", "23")
+INFO_HEADS = ("DIRECT PLAY", "CONVERTED BY SERVER")
+wait(lambda: any(n.get("text") in INFO_HEADS for n in nodes()), "Info panel", limit=20)
+s.adb("shell", "input", "keyevent", "19")
+wait(lambda: focused_desc() == "Pin playback info", "Up from the Info chip to Pin", limit=10)
+s.adb("shell", "input", "keyevent", "20")
+wait(
+    lambda: focused_desc().startswith("Playback info"),
+    "Down from Pin back to the Info chip",
+    limit=10,
+)
+assert has_controls(), "Down from Pin must not open the rows"
+s.adb("shell", "input", "keyevent", "23")
+wait(lambda: not any(n.get("text") in INFO_HEADS for n in nodes()), "Info closed", limit=20)
+
+
+def rewind_while_playing():
+    # Walk to Rewind while paused, so the controls cannot auto-hide mid-walk; then play, press it.
+    for _ in range(12):
+        if focused_desc().startswith("Rewind "):
+            break
+        s.adb("shell", "input", "keyevent", "21")
+        time.sleep(0.3)
+    assert focused_desc().startswith("Rewind "), focused_desc()
+    s.adb("shell", "input", "keyevent", "126")
+    s.adb("shell", "input", "keyevent", "23")
+
+
+# The Rewind button with the controls open must not leave a scrub behind. Before 0.6.16 its tap
+# burst never ended, so the controls never auto-hid; Up, Up must hide them without seeking back.
+rewind_while_playing()
+time.sleep(2)
+s.adb("logcat", "-c")
+s.adb("shell", "input", "keyevent", "19")
+time.sleep(0.4)
+s.adb("shell", "input", "keyevent", "19")
+wait(lambda: not has_controls(), "Up, Up after Rewind to hide the controls", limit=10)
+logs = s.adb("logcat", "-d", "-s", "QueuePilotQueues").decode(errors="replace")
+assert "Seek timeline ->" not in logs, ("Up after a skip button must not seek", logs)
+# Pausing while hidden shows the controls on Play/Pause.
+s.adb("shell", "input", "keyevent", "127")
+wait(has_controls, "pause to show the controls", limit=10)
+rewind_while_playing()
+wait(lambda: not has_controls(), "the controls to auto-hide after Rewind", limit=40)
+# Pausing brings the controls back, so the steps below start as before.
+s.adb("shell", "input", "keyevent", "127")
+wait(has_controls, "pause to show the controls", limit=10)
+
 # Toggle Info panel from the Info chip and verify bitrate/buffer/sustainability readout.
 info_chip = next(n for n in nodes() if (n.get("content-desc") or "").startswith("Playback info"))
 ix1, iy1, ix2, iy2 = bounds(info_chip)

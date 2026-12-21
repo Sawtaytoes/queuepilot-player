@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Icon
@@ -51,6 +49,7 @@ internal class TransportFocusers {
     val subtitlesChip = FocusRequester()
     val speedChip = FocusRequester()
     val infoChip = FocusRequester()
+    val pinButton = FocusRequester()
 
     fun forTarget(target: ControlFocusTarget): FocusRequester? = when (target) {
         ControlFocusTarget.PlayPause -> playPause
@@ -61,6 +60,10 @@ internal class TransportFocusers {
         ControlFocusTarget.InfoChip -> infoChip
         else -> null
     }
+
+    /** The Info chip when the transport row is on screen; otherwise the default focus search. */
+    fun infoChipWhen(isShown: Boolean): FocusRequester =
+        if (isShown) infoChip else FocusRequester.Default
 
     fun forPopover(kind: PopoverKind): FocusRequester = when (kind) {
         PopoverKind.Video -> videoChip
@@ -232,70 +235,15 @@ internal fun PlayerFormatBar(
                 isActive = state.isInfoVisible,
                 onClick = callbacks::onToggleInfo,
                 onFocus = { state.lastTransportTarget = ControlFocusTarget.InfoChip },
-                modifier = downToRows.focusRequester(focusers.infoChip)
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransportCircleButton(
-    icon: Int,
-    badge: String,
-    description: String,
-    size: Dp,
-    onClick: () -> Unit,
-    onFocus: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val isFocused by interaction.collectIsFocusedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.08f else 1f,
-        animationSpec = tween(120),
-        label = "transportScale"
-    )
-    Box(
-        modifier
-            .size(size)
-            .zIndex(if (isFocused) 1f else 0f)
-            .onFocusChanged { if (it.isFocused) onFocus() }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(if (isFocused) colors.inverseSurface else QueuePilotTvColors.osdChip)
-            .border(
-                BorderStroke(
-                    if (isFocused) TvTheme.FOCUS_RING_WIDTH.dp else 1.dp,
-                    if (isFocused) colors.border else QueuePilotTvColors.osdChipBorder
-                ),
-                CircleShape
-            )
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center
-    ) {
-        val ink = if (isFocused) colors.inverseOnSurface else colors.onBackground
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            modifier = Modifier.size(if (size >= 50.dp) 24.dp else 20.dp),
-            tint = ink
-        )
-        if (badge.isNotEmpty()) {
-            Text(
-                badge,
-                style = MaterialTheme.typography.labelSmall,
-                color = ink,
-                maxLines = 1
+                // Up from the timeline hides the controls, so the open Info panel's Pin button
+                // is reached by Up from this chip instead.
+                modifier = Modifier
+                    .focusProperties {
+                        canFocus = true
+                        up = if (state.isPinReachable) focusers.pinButton else timelineFocus
+                        down = FocusRequester.Cancel
+                    }
+                    .focusRequester(focusers.infoChip)
             )
         }
     }

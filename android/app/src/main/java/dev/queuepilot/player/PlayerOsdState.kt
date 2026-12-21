@@ -156,6 +156,19 @@ internal class PlayerOsdState {
     val hasRows: Boolean
         get() = chapters.isNotEmpty() || upNext.isNotEmpty() || cast.isNotEmpty() || hasFullQueue
 
+    /** The open Info panel's Pin button is on screen and the transport row can reach it. */
+    val isPinReachable: Boolean
+        get() = (isInfoVisible || isInfoPinned) && mode == OsdMode.Controls && popover == null
+
+    /** Pin owns [FocusZone.InfoPanel] only while focused, including when the panel goes away. */
+    fun onPinFocusChanged(isFocused: Boolean) {
+        if (isFocused) {
+            focusZone = FocusZone.InfoPanel
+        } else if (focusZone == FocusZone.InfoPanel) {
+            focusZone = FocusZone.Transport
+        }
+    }
+
     fun requestControlFocus(target: ControlFocusTarget) {
         focusRequest = target
         focusToken++
@@ -195,4 +208,14 @@ internal interface PlayerOsdCallbacks {
     fun onLoadCastPhoto(thumb: String, done: (ImageBitmap) -> Unit)
     fun onLoadChapterBif(startMs: Long, done: (ImageBitmap) -> Unit)
     fun formatClock(ms: Long): String
+}
+
+/** The hint under the transport row naming what Down opens. */
+internal fun buildRowsHint(state: PlayerOsdState): String {
+    val parts = buildList {
+        if (state.chapters.isNotEmpty()) add("Chapters")
+        if (state.upNext.isNotEmpty()) add("Up next")
+        if (state.cast.isNotEmpty()) add("Cast")
+    }
+    return if (parts.isEmpty()) "" else "▾ " + parts.joinToString(" · ")
 }

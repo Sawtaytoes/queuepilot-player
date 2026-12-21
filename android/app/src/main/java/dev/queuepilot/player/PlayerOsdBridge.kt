@@ -183,6 +183,9 @@ internal class PlayerOsdBridge private constructor(
 
             PlayerKeyAction.CancelTimelineScrub -> media.cancelTimelineScrub()
 
+            PlayerKeyAction.CommitTimelineScrubAndHide ->
+                media.commitPendingTimelineTaps().also { hideAll() }
+
             PlayerKeyAction.ShowControlsPlayPause -> showControls(ControlFocusTarget.PlayPause)
 
             PlayerKeyAction.ShowControlsTimeline -> showControls(ControlFocusTarget.Timeline)
@@ -203,15 +206,9 @@ internal class PlayerOsdBridge private constructor(
 
             PlayerKeyAction.TogglePlayPause -> onTogglePlayPause()
 
-            PlayerKeyAction.PlayOnly -> {
-                player.play()
-                onPlaybackPausedChanged(true)
-            }
+            PlayerKeyAction.PlayOnly -> player.play().also { onPlaybackPausedChanged(true) }
 
-            PlayerKeyAction.PauseOnly -> {
-                player.pause()
-                onPlaybackPausedChanged(false)
-            }
+            PlayerKeyAction.PauseOnly -> player.pause().also { onPlaybackPausedChanged(false) }
 
             PlayerKeyAction.NextChapterOrItem -> media.jumpChapter(1, ::onNextQueueItem)
 

@@ -23,6 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -50,6 +54,9 @@ internal fun PlayerInfoPanel(
     isPinned: Boolean,
     isInteractive: Boolean,
     onTogglePin: () -> Unit,
+    pinFocus: FocusRequester,
+    pinDownFocus: FocusRequester,
+    onPinFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -76,7 +83,7 @@ internal fun PlayerInfoPanel(
                 maxLines = 1
             )
             if (isInteractive) {
-                PinButton(isPinned = isPinned, onClick = onTogglePin)
+                PinButton(isPinned, onTogglePin, pinFocus, pinDownFocus, onPinFocus)
             } else if (isPinned) {
                 Text("PINNED", style = type.labelSmall, color = colors.onSurfaceVariant)
             }
@@ -175,7 +182,13 @@ private fun InfoLine(label: String, value: String, valueColor: Color) {
 }
 
 @Composable
-private fun PinButton(isPinned: Boolean, onClick: () -> Unit) {
+private fun PinButton(
+    isPinned: Boolean,
+    onClick: () -> Unit,
+    focus: FocusRequester,
+    downFocus: FocusRequester,
+    onFocus: (Boolean) -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val isFocused by interaction.collectIsFocusedAsState()
@@ -196,6 +209,9 @@ private fun PinButton(isPinned: Boolean, onClick: () -> Unit) {
         style = MaterialTheme.typography.labelSmall,
         color = ink,
         modifier = Modifier
+            .focusRequester(focus)
+            .focusProperties { down = downFocus }
+            .onFocusChanged { onFocus(it.isFocused) }
             .clip(PinShape)
             .background(bg)
             .border(

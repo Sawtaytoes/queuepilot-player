@@ -87,7 +87,10 @@ internal fun PlayerOsd(
                 stats = state.stats,
                 isPinned = state.isInfoPinned,
                 isInteractive = isControlsOrRows && state.popover == null,
-                onTogglePin = callbacks::onTogglePinInfo
+                onTogglePin = callbacks::onTogglePinInfo,
+                pinFocus = transportFocusers.pinButton,
+                pinDownFocus = transportFocusers.infoChipWhen(state.mode == OsdMode.Controls),
+                onPinFocus = state::onPinFocusChanged
             )
         }
 
@@ -388,13 +391,4 @@ private fun SkipMarkerButton(
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = colors.onPrimary)
     }
-}
-
-private fun buildRowsHint(state: PlayerOsdState): String {
-    val parts = buildList {
-        if (state.chapters.isNotEmpty()) add("Chapters")
-        if (state.upNext.isNotEmpty()) add("Up next")
-        if (state.cast.isNotEmpty()) add("Cast")
-    }
-    return if (parts.isEmpty()) "" else "▾ " + parts.joinToString(" · ")
 }

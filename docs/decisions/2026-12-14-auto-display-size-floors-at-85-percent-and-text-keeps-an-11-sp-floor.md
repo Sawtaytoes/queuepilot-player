@@ -8,7 +8,7 @@
 
 **Supersedes:** None in this repository (revises the Auto Display size formula and Compose/View text ramp introduced in `0.5.7`).
 
-**Superseded by:** None
+**Superseded by:** In part, for the skip-button numeral only, by [Up from the player timeline hides the controls, and a skip numeral is part of its icon](2026-12-21-up-from-the-player-timeline-hides-the-controls-and-a-skip-numeral-is-part-of-its-icon.md)
 
 ## Decision
 

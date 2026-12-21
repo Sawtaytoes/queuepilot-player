@@ -14,7 +14,10 @@ internal enum class FocusZone {
     Transport,
     Rows,
     Popover,
-    SkipMarker
+    SkipMarker,
+
+    /** The Info panel's Pin button; every key but Back passes through to Compose focus. */
+    InfoPanel
 }
 
 /** Right-side format chips that can open a non-center-blocking popover. */
@@ -73,6 +76,7 @@ internal sealed interface PlayerKeyAction {
     data class TimelineHold(val direction: Int) : PlayerKeyAction
     data object CommitTimelineScrub : PlayerKeyAction
     data object CancelTimelineScrub : PlayerKeyAction
+    data object CommitTimelineScrubAndHide : PlayerKeyAction
 
     data object ShowControlsPlayPause : PlayerKeyAction
     data object ShowControlsTimeline : PlayerKeyAction
@@ -291,6 +295,17 @@ internal object PlayerKeys {
                         PlayerKeyAction.CommitTimelineScrub
                     } else {
                         PlayerKeyAction.TogglePlayPause
+                    }
+
+                // Plex: Up from the timeline hides the controls. Taps still waiting for their
+                // burst to end seek first, so a quick Right, Right, Up keeps the skip. A Skip
+                // Intro / Skip Credits button sits above the timeline, so Up still reaches it.
+                PlayerKey.Up ->
+                    when {
+                        repeatCount > 0 -> PlayerKeyAction.Consume
+                        state.isTimelineScrubbing -> PlayerKeyAction.CommitTimelineScrubAndHide
+                        state.hasSkipPrompt -> PlayerKeyAction.PassThrough
+                        else -> PlayerKeyAction.HideControls
                     }
 
                 else -> PlayerKeyAction.PassThrough

@@ -324,6 +324,12 @@ controller with Compose for TV controls (`PlayerOsd`) that keep the center of th
 - **OK/Center** opens the bottom controls on Play/Pause without pausing; **Up** focuses the
   timeline; **Back** dismisses an active Skip Intro / Skip Credits prompt, closes open popovers or
   rows, hides controls, or exits playback.
+- **Up** from the focused timeline hides the controls, as in Plex. If timeline taps have not
+  sought yet, **Up** seeks first. With a Skip Intro / Skip Credits button on screen, **Up** moves to it instead.
+  With the Info panel open, **Up** from the `Info` chip reaches the panel's **Pin** button, and
+  **Down** returns to the chip.
+- The skip-back and skip-forward buttons draw their seconds inside the arrow's ring. The numeral
+  is sized from the icon, so a larger system font or a smaller Display size cannot push it out.
 - Right-aligned **format and bitrate chips** (`Video`, `Audio`, `Subtitles`, `Speed`, and `Info`
   with total stream bitrate) open non-center-blocking bottom-right popovers (Left/Right switches
   between neighboring pickers) without dimming or covering the center of the picture. Format chips
