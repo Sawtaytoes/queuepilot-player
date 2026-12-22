@@ -207,19 +207,18 @@ internal class PlayerOsdMedia(
     }
 
     fun loadArtwork(thumb: String, widthPx: Int, heightPx: Int, done: (ImageBitmap) -> Unit) {
-        val origin = host.playingOrigin.ifEmpty { host.server() }
-        val secret = host.playingToken.ifEmpty { host.token() }
         val request = host.generation
-        host.network.execute {
-            try {
-                val bmp = host.artwork(origin, secret, thumb, maxOf(widthPx, heightPx))
-                if (bmp != null) {
-                    val img = bmp.asImageBitmap()
-                    host.runOnUiThread { if (!isClosed() && request == host.generation) done(img) }
-                }
-            } catch (_: Exception) {
-            }
-        }
+        ArtworkLoader.load(
+            host,
+            host.playingOrigin.ifEmpty { host.server() },
+            host.playingToken.ifEmpty { host.token() },
+            thumb,
+            maxOf(widthPx, heightPx),
+            widthPx,
+            heightPx,
+            { !isClosed() && request == host.generation },
+            { done(it.asImageBitmap()) }
+        )
     }
 
     fun loadCastPhoto(thumb: String, done: (ImageBitmap) -> Unit) {
