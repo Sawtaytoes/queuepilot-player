@@ -53,6 +53,18 @@ public class PlaybackAttemptTest {
   }
 
   @Test
+  public void playLeavesTheOpeningToAPlayerThatTriesAgainByItself() {
+    attempt.retrying();
+    assertEquals(Play.RESUME, attempt.play(true));
+    assertFalse(attempt.isOpen());
+    assertFalse("and no other failure is told meanwhile", attempt.takeFailure());
+    attempt.retried();
+    assertTrue(attempt.isOpen());
+    assertTrue("a second failure is the file's", attempt.takeFailure());
+    assertEquals(Play.OPEN_AGAIN, attempt.play(true));
+  }
+
+  @Test
   public void aNewItemStartsClean() {
     attempt.conversionFailed();
     attempt.opened();

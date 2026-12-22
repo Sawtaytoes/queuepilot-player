@@ -41,11 +41,8 @@ final class ConversionPlayback {
     switch (attempt.play(player.getPlayerError() != null)) {
       case RESUME -> player.play();
       case OPEN_AGAIN -> {
-        host.status.setText("Opening video…");
-        player.prepare();
         player.play();
-        // The player always meant to play, so its listener hears of no change.
-        if (host.playerOsd != null) host.playerOsd.onPlaybackPausedChanged(true);
+        openAgain();
       }
       case CONVERT_AGAIN -> {
         host.closePanels(); // The last refusal's panel; a new refusal opens its own.
@@ -53,6 +50,28 @@ final class ConversionPlayback {
       }
       case WAIT -> {}
     }
+  }
+
+  /** Opens the failed address again, from the same place, to play or to stay paused as before. */
+  void openAgain() {
+    host.status.setText("Opening video…");
+    host.player.prepare();
+    // The player may always have meant to play, so its listener hears of no change.
+    if (host.playerOsd != null && host.player.getPlayWhenReady())
+      host.playerOsd.onPlaybackPausedChanged(true);
+  }
+
+  /** The TV's audio went away: {@link AudioRetry} opens the file again soon. */
+  void waitForAudio() {
+    android.util.Log.i(MainActivity.QUEUE_LOG, "Audio retry: the TV's audio went away");
+    attempt.retrying();
+    explain("The TV's audio stopped for a moment. Trying again…");
+  }
+
+  void audioIsBack() {
+    android.util.Log.i(MainActivity.QUEUE_LOG, "Audio retry: opens the file again");
+    attempt.retried();
+    openAgain();
   }
 
   /** Says in the middle of the picture, and beside the title, why no video plays. */

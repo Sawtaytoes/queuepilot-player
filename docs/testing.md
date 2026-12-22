@@ -328,6 +328,11 @@ installed with `--force-queryable`. Voice search needs nothing: the manifest's s
 Media3 stops the app for that. A key from `input keyevent` names one, also with the app in the
 background (checked 2026-12-22).
 
+No emulator check covers `AudioRetry`, which opens a file again after the TV's audio went away. The
+emulator has no HDMI to unplug, and as a production image it refuses to stop its audio server
+(checked 2026-12-22). `AudioRetryTest` covers its waits, its one try, and a player that is released
+meanwhile; what a TV and its receiver do needs a TV. The log says `Audio retry`.
+
 `kept_connection_smoke.py` follows `remote_start_smoke.py`. A server closes a kept-alive connection
 after an idle time, and a request the TV sends as it closes fails. `POST /_close_kept_session`
 makes the fixture keep its connections open, then close the next queue start that arrives on a

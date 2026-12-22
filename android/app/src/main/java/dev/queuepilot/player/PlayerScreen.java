@@ -25,6 +25,8 @@ final class PlayerScreen {
 
   private AssPlayback assPlayback;
 
+  private AudioRetry audioRetry;
+
   private androidx.media3.session.MediaSession mediaSession;
 
   void startPlayer(String url, String secret, String title, String cast) {
@@ -76,7 +78,11 @@ final class PlayerScreen {
     boolean hasDebugStats = PlaybackStatsOverlay.attachDebug(host, playbackStats, root);
     host.playerOsd = PlayerOsdBridge.install(host, root, host.player, playbackStats, hasDebugStats);
     host.rewind.reset();
-    AudioRetry audioRetry = new AudioRetry(host, host.player, host.handler);
+    audioRetry =
+        new AudioRetry(
+            new MainThreadClock(host.handler),
+            () -> AudioRetry.hasHdmiAudio(host),
+            host.conversionPlayback::audioIsBack);
     host.player.addListener(
         new Player.Listener() {
           @Override
@@ -94,8 +100,7 @@ final class PlayerScreen {
                     hasAudio && !tracks.isTypeSupported(androidx.media3.common.C.TRACK_TYPE_AUDIO),
                     host.conversionPlayback.playingFact("videoCodec"),
                     host.conversionPlayback.playingFact("audioCodec"));
-            if (undecodable != null && !audioRetry.afterTracks(undecodable.kind()))
-              host.conversionPlayback.cannotPlayDirectly(undecodable);
+            if (undecodable != null) host.conversionPlayback.cannotPlayDirectly(undecodable);
           }
 
           @Override
@@ -153,7 +158,10 @@ final class PlayerScreen {
 
           @Override
           public void onPlayerError(PlaybackException error) {
-            if (audioRetry.afterError(error.errorCode)) return;
+            if (host.conversionPlayback.attempt.isOpen() && audioRetry.take(error.errorCode)) {
+              host.conversionPlayback.waitForAudio();
+              return;
+            }
             host.playbackReports.reportPlayback("error");
             if (host.playerOsd != null) host.playerOsd.showErrorControls();
             host.conversionPlayback.cannotPlayDirectly(
@@ -229,6 +237,10 @@ final class PlayerScreen {
     host.conversionPlayback.attempt.opened();
     host.conversionPlayback.endConversion();
     host.playerControls.reset();
+    if (audioRetry != null) {
+      audioRetry.close();
+      audioRetry = null;
+    }
     if (host.playerOsd != null) {
       host.playerOsd.close();
       host.playerOsd = null;

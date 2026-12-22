@@ -19,14 +19,7 @@ import java.util.List;
 final class DisplayModeSwitch {
   static final String LOG_TAG = "QueuePilotFrameRate";
 
-  private static long lastSwitchAt = -1;
-
   private DisplayModeSwitch() {}
-
-  /** When the player last asked for another mode, in elapsed real time; -1 for never. */
-  static long lastSwitchAt() {
-    return lastSwitchAt;
-  }
 
   /**
    * Requests a mode for {@code plexFrameRate}, or for the selected video track's rate when Plex
@@ -54,7 +47,6 @@ final class DisplayModeSwitch {
     if (attributes.preferredDisplayModeId == modeId) return;
     attributes.preferredDisplayModeId = modeId;
     window.setAttributes(attributes);
-    lastSwitchAt = android.os.SystemClock.elapsedRealtime();
   }
 
   private static FrameRateMatch.Mode mode(Display.Mode mode) {

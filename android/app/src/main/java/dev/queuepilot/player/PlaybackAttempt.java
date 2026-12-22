@@ -17,7 +17,7 @@ final class PlaybackAttempt {
     WAIT
   }
 
-  private enum State { OPENED, ASKING, FAILED }
+  private enum State { OPENED, RETRYING, ASKING, FAILED }
 
   private State state = State.OPENED;
 
@@ -28,6 +28,21 @@ final class PlaybackAttempt {
   void opened() {
     state = State.OPENED;
     isAddressDead = false;
+  }
+
+  /** Nothing failed yet that the viewer or the server still has to answer. */
+  boolean isOpen() {
+    return state == State.OPENED;
+  }
+
+  /** The player opens the same address again by itself in a moment; see {@link AudioRetry}. */
+  void retrying() {
+    state = State.RETRYING;
+  }
+
+  /** It does so now, and may fail again. */
+  void retried() {
+    state = State.OPENED;
   }
 
   /** A first failure is handled; a second one before Play says nothing new. */
@@ -56,7 +71,8 @@ final class PlaybackAttempt {
   Play play(boolean hasError) {
     if (state == State.ASKING && (hasError || isAddressDead)) return Play.WAIT;
     if (isAddressDead) return Play.CONVERT_AGAIN;
-    if (!hasError) return Play.RESUME;
+    // A player that tries again by itself only has to know that it shall play then.
+    if (!hasError || state == State.RETRYING) return Play.RESUME;
     state = State.OPENED;
     return Play.OPEN_AGAIN;
   }
