@@ -69,6 +69,14 @@ class SmokePageTest(unittest.TestCase):
         )
         self.assertEqual(0, screen.top)
 
+    def test_a_row_reads_card_by_card_whatever_the_height_of_its_words(self):
+        first = node("[100,400][400,800]", node("[110,760][300,790]", text="A"), clickable="true")
+        second = node("[500,400][800,800]", node("[510,740][700,770]", text="B"), clickable="true")
+        root = ET.fromstring("<hierarchy>" + first + second + "</hierarchy>")
+        places = smoke_page.card_places(root)
+        read = sorted(root.iter("node"), key=lambda n: places[id(n)])
+        self.assertEqual(["A", "B"], [n.get("text") for n in read if n.get("text")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,7 @@ import time
 import urllib.request
 
 import smoke as s
+import smoke_page
 
 FIXTURE = "http://127.0.0.1:9010/"
 
@@ -96,8 +97,8 @@ s.click("Orbit Nine")
 s.contains("2021 · TV-PG · 1 season · 12 episodes · Northlight Studio")
 s.contains("3 of 12 episodes watched")
 s.contains("A relay crew keeps a distant station talking to home.")
-s.contains("Season 1")
 s.shot("details-facts-show")
+smoke_page.order(s, "3 of 12 episodes watched", "Season 1")
 
 # Instant D-pad Right while controls are hidden seeks immediately and shows a BIF thumbnail.
 BIF = "/library/parts/1102/indexes/sd"

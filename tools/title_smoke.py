@@ -10,6 +10,7 @@ import time
 import urllib.request
 
 import smoke as s
+import smoke_page
 
 FIXTURE = "http://127.0.0.1:9010/"
 HEADINGS = [
@@ -250,7 +251,7 @@ def play_to_end(title):
 
 s.back()
 settle()
-s.click("Paper Moons")
+smoke_page.click_card(s, "Paper Moons")
 s.contains("Watch with Ada")
 wait(lambda: shown("Featurette, Making paper moons"), "the extras")
 play_to_end("Paper Moons")
@@ -263,7 +264,7 @@ s.shot("title-after-end")
 s.post("_no_extras")
 s.back()
 settle()
-s.click("Paper Moons")
+smoke_page.click_card(s, "Paper Moons")
 s.contains("Watch with Ada")
 play_to_end("Paper Moons without extras")
 focus_is(lambda d: d == "Play", "Play")

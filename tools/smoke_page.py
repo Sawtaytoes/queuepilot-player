@@ -55,6 +55,24 @@ def page_nodes(root, height):
     ]
 
 
+def card_places(root):
+    """Where the card around each node starts, or the node itself outside a card: a page reads
+    card by card, and two cards in a row can have the same words at different heights."""
+    places = {}
+
+    def visit(node, card):
+        where = bounds(node)
+        if card is None and node.get("clickable") == "true" and len(where) == 4:
+            card = where
+        if len(where) == 4:
+            places[id(node)] = ((card or where)[1], (card or where)[0])
+        for child in node.findall("node"):
+            visit(child, card)
+
+    visit(root, None)
+    return places
+
+
 def moved_by(before, after):
     """How many pixels the page moved up between two reads, or None when they share no words."""
 
@@ -75,6 +93,13 @@ def read_page(smoke):
         int, re.findall(r"(\d+)x(\d+)", smoke.adb("shell", "wm", "size").decode())[-1]
     )
 
+    def read():
+        nonlocal root
+        root = smoke.screen()
+        return page_nodes(root, height)
+
+    root = None
+
     def swipe(start, end):
         x = str(int(width * 0.91))
         smoke.adb(
@@ -82,7 +107,7 @@ def read_page(smoke):
             "500",
         )
         time.sleep(0.7)
-        return page_nodes(smoke.screen(), height)
+        return read()
 
     def to_top(now):
         for _ in range(40):
@@ -91,24 +116,40 @@ def read_page(smoke):
                 return now
         raise AssertionError("The page never reached its top")
 
-    now = to_top(page_nodes(smoke.screen(), height))
+    now = to_top(read())
     found = {}
+    order_at = {}
     top = 0
-    for _ in range(40):
+    for _ in range(80):
+        cards = card_places(root)
         for node in now:
             x1, y1, x2, y2 = bounds(node)
             place = (y1 + top, x1, node.get("class", ""), words(node))
+            card_y, card_x = cards[id(node)]
             if place not in found:
                 whole = f"[{x1},{y1 + top}][{x2},{y2 + top}]"
+                order_at[place] = (card_y + top, card_x, place)
                 found[place] = ElementTree.Element(node.tag, {**node.attrib, "bounds": whole})
-        last, now = now, swipe(0.8, 0.35)
+        # Short enough that a row of tall posters keeps some of its words on the screen.
+        last, now = now, swipe(0.8, 0.58)
         step = moved_by(last, now)
         assert step is not None, "Two reads of the page share no words"
         if step == 0:
             to_top(now)
-            return [found[place] for place in sorted(found)]
+            return [found[place] for place in sorted(found, key=order_at.get)]
         top += step
     raise AssertionError("The page never reached its end")
+
+
+def click_card(smoke, name):
+    """Taps the card called name, scrolling down to it first: a card below the screen is not in the
+    tree, and another card, such as a Recently Added one, can show the same words."""
+    for _ in range(10):
+        if any(n.get("content-desc") == name for n in smoke.screen().iter("node")):
+            return smoke.click(name)
+        smoke.adb("shell", "input", "swipe", "1700", "850", "1700", "450", "500")
+        time.sleep(0.7)
+    raise AssertionError("Missing card: " + name + "\n" + smoke.text())
 
 
 def order(smoke, *labels):

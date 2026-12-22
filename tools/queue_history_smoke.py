@@ -127,10 +127,11 @@ def focus_card(prefix):
 
 
 def first_row(prefix):
-    """The cards on the same line as the first card whose spoken name starts with prefix."""
+    """The cards on the line of the first card whose spoken name starts with prefix, left first."""
     cards = [n for n in nodes() if re.match(r"\d+\. ", n.get("content-desc", ""))]
     first = next(n for n in cards if n.get("content-desc").startswith(prefix))
-    return [n for n in cards if bounds(n)[1] == bounds(first)[1] and bounds(n)[3] > bounds(n)[1]]
+    row = [n for n in cards if bounds(n)[1] == bounds(first)[1] and bounds(n)[3] > bounds(n)[1]]
+    return sorted(row, key=bounds)
 
 
 s.post("_online")
