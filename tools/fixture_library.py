@@ -1,6 +1,7 @@
 """The fixture server's invented libraries: the Archive (section 3), the shows of section 1, and
 the Demos folders (section 4), with the sorts and the XML the Plex fixture answers with. Every
-title is invented. Split out of fixture_server.py, which serves them."""
+title is invented. Split out of fixture_server.py; the server's catalog and library
+routes serve them."""
 
 # The Archive library (section 3): a few hundred invented films across the alphabet, with
 # added, release, rating and last-watched values in orders unlike the title order, so every
