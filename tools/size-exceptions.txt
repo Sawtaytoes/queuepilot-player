@@ -8,5 +8,3 @@
 android/app/src/main/java/dev/queuepilot/player/MainActivity.java 1400
 # Plex parsing; to be split by kind of object after the title-screen work lands.
 android/app/src/main/java/dev/queuepilot/player/PlexCatalog.java 600
-# The QueuePilot Test supervisor (web page, emulator, input, test lock); to be split by part.
-test-environment/supervisor.py 801

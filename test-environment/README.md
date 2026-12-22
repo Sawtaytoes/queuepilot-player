@@ -18,7 +18,7 @@ docker build -t queuepilot-test test-environment
 
 | Part | Role |
 | --- | --- |
-| `supervisor.py` | Always running. Serves the page, starts and stops the emulator, carries input, stops after an idle period, coordinates automated tests. About 30 MB when the emulator is stopped. |
+| `supervisor.py` | Always running. Serves the page, starts and stops the emulator, carries input, stops after an idle period, coordinates automated tests. About 30 MB when the emulator is stopped. Its parts: `emulator.py` (the processes), `guest_setup.py` (the virtual device and the app), `owner_session.py` (save and restore around a test), `remote_input.py` (buttons and text). |
 | Xvfb + the emulator window | The emulator draws its normal window, 1:1 at 1920 x 1080, into a virtual X display. |
 | x11vnc | Reads that display. Loopback only, view-only: it accepts no input. |
 | noVNC | Draws the display in the browser. The supervisor carries its WebSocket, so websockify is not used. |
