@@ -2,7 +2,7 @@ package dev.queuepilot.player
 
 import android.os.Handler
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,17 @@ internal class Refusals {
     }
 }
 
+/** Real time, on the main thread. */
+internal class MainThreadClock(private val handler: Handler) : PlayerWaitWatcher.Clock {
+    override fun now() = SystemClock.elapsedRealtime()
+
+    override fun later(task: Runnable, delayMs: Long) {
+        handler.postDelayed(task, delayMs)
+    }
+
+    override fun cancel(task: Runnable) = handler.removeCallbacks(task)
+}
+
 /**
  * Tells the player's screen when playback waits for data: [PlayerOsdState.isWaiting] after a
  * second, then a line that says why. A pause, an error, or a video that plays again ends it.
@@ -100,8 +112,17 @@ internal class Refusals {
 internal class PlayerWaitWatcher(
     private val player: ExoPlayer,
     private val state: PlayerOsdState,
-    private val handler: Handler
+    private val clock: Clock
 ) : AnalyticsListener {
+    /** The time and the timer, so that a test can set both. */
+    internal interface Clock {
+        fun now(): Long
+
+        fun later(task: Runnable, delayMs: Long)
+
+        fun cancel(task: Runnable)
+    }
+
     private var startedAt = NOT_WAITING
     private val refusals = Refusals()
     private val tick = Runnable { update() }
@@ -133,8 +154,13 @@ internal class PlayerWaitWatcher(
     override fun onPlayerErrorChanged(
         eventTime: AnalyticsListener.EventTime,
         error: PlaybackException?
-    ) {
-        state.isFailed = error != null
+    ) = onFailed(error != null)
+
+    /** The player stopped with an error, or, for false, tries again. */
+    internal fun onFailed(isFailed: Boolean) {
+        // What the server refused before says nothing about the next try.
+        refusals.forget()
+        state.isFailed = isFailed
         update()
     }
 
@@ -147,7 +173,11 @@ internal class PlayerWaitWatcher(
     ) {
         val isSubtitle = player.currentMediaItem?.localConfiguration?.subtitleConfigurations
             ?.any { it.uri == loadEventInfo.dataSpec.uri } == true
-        if (!wasCanceled && !isSubtitle) refusals.add(error, player.bufferedPosition)
+        if (!wasCanceled && !isSubtitle) onVideoLoadError(error)
+    }
+
+    internal fun onVideoLoadError(error: IOException) {
+        refusals.add(error, player.bufferedPosition)
         update()
     }
 
@@ -159,20 +189,20 @@ internal class PlayerWaitWatcher(
     }
 
     private fun clear() {
-        handler.removeCallbacks(tick)
+        clock.cancel(tick)
         startedAt = NOT_WAITING
         state.isWaiting = false
     }
 
     private fun update() {
         if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return clear()
-        handler.removeCallbacks(tick)
-        val now = SystemClock.elapsedRealtime()
+        clock.cancel(tick)
+        val now = clock.now()
         if (startedAt == NOT_WAITING) startedAt = now
         val waited = now - startedAt
         state.isWaiting = waited >= WaitingText.MARK_AFTER_MS
         state.waitingNote = WaitingText.note(waited, refusals.count(player.bufferedPosition))
-        handler.postDelayed(tick, TICK_MS)
+        clock.later(tick, TICK_MS)
     }
 
     private companion object {
@@ -187,33 +217,48 @@ internal class PlayerWaitWatcher(
  */
 @Composable
 internal fun PlayerWaitingMark(state: PlayerOsdState, modifier: Modifier = Modifier) {
-    AnimatedVisibility(
-        visible = state.isWaiting || state.isFailed,
+    val shown = when {
+        state.isFailed -> Middle.Failure
+        state.isWaiting -> Middle.Ring
+        else -> Middle.Nothing
+    }
+    // Each keeps its own content while it fades, so an error that ends shows no ring.
+    AnimatedContent(
+        targetState = shown,
         modifier = modifier,
-        enter = fadeIn(tween(FADE_MS)),
-        exit = fadeOut(tween(FADE_MS))
-    ) {
+        transitionSpec = { fadeIn(tween(FADE_MS)) togetherWith fadeOut(tween(FADE_MS)) using null },
+        contentAlignment = Alignment.Center,
+        label = "waiting"
+    ) { middle ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!state.isFailed) TurningRing()
-            val note = if (state.isFailed) state.statusText else state.waitingNote
-            if (note.isNotEmpty()) {
-                Text(
-                    note,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(top = 16.dp)
-                        .widthIn(max = NOTE_WIDTH)
-                        .background(
-                            QueuePilotTvColors.osdPanel,
-                            RoundedCornerShape(TvTheme.RADIUS_MD.dp)
-                        )
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            }
+            if (middle == Middle.Ring) TurningRing()
+            MiddleNote(
+                when (middle) {
+                    Middle.Failure -> state.failureText
+                    Middle.Ring -> state.waitingNote
+                    Middle.Nothing -> ""
+                }
+            )
         }
     }
+}
+
+private enum class Middle { Nothing, Ring, Failure }
+
+@Composable
+private fun MiddleNote(note: String) {
+    if (note.isEmpty()) return
+    Text(
+        note,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .padding(top = 16.dp)
+            .widthIn(max = NOTE_WIDTH)
+            .background(QueuePilotTvColors.osdPanel, RoundedCornerShape(TvTheme.RADIUS_MD.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    )
 }
 
 /** On its own dark disc, so it stays visible over a bright picture. */

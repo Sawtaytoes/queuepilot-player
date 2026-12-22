@@ -59,6 +59,7 @@ check title_smoke.py
 check library_views_smoke.py
 check playback_smoke.py
 check conversion_smoke.py
+check play_again_smoke.py
 check layout_smoke.py
 check layout_smoke.py --density-320
 # Last, so it covers every check's Plex reads and writes.

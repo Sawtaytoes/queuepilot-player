@@ -77,7 +77,8 @@ final class ConversionSession {
       TvPanel.Builder builder,
       DirectPlayFailure.Reason reason,
       Runnable convert,
-      Runnable stop) {
+      Runnable stop,
+      Runnable closedUnanswered) {
     TvPanel panel =
         builder
             .setTitle("This file can't play directly")
@@ -88,6 +89,8 @@ final class ConversionSession {
             .setPositiveButton("Convert on the server", (d, i) -> convert.run())
             .setNegativeButton("Stop so I can fix the file", (d, i) -> stop.run())
             .create();
+    // Back closes the panel with no answer; its buttons do not cancel it.
+    panel.setOnCancelListener(d -> closedUnanswered.run());
     panel.show();
     panel.setPanelSize(new TvUi(activity).dp(460), -2);
   }

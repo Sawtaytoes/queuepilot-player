@@ -19,7 +19,6 @@ internal class PlayerOsdMedia(
     private val handler: Handler,
     private val isClosed: () -> Boolean,
     private val onScheduleHide: (Long?) -> Unit,
-    private val onSyncSubtitleLift: () -> Unit,
     private val onClosePopover: () -> Unit
 ) {
     private val scrub = ScrubController(SystemClock::elapsedRealtime)
@@ -71,7 +70,7 @@ internal class PlayerOsdMedia(
             state.mode = OsdMode.SeekHud
             updatePreviewAt(target)
             onScheduleHide(SEEK_HUD_HIDE_MS)
-            onSyncSubtitleLift()
+            syncSubtitleLift()
         } else {
             if (state.popover != null) onClosePopover()
             updatePreviewAt(target)
@@ -283,18 +282,6 @@ internal class PlayerOsdMedia(
         host.prefs().edit().putBoolean(infoPinKey(), state.isInfoPinned).apply()
         onSync()
         onScheduleHide(null)
-    }
-
-    /** After an error the player still means to play, but only [play] starts it again. */
-    fun isMeantToPlay() = player.playWhenReady && player.playerError == null
-
-    /** Plays; after an error, tries again from the same place. */
-    fun play() {
-        if (player.playerError != null) {
-            host.conversionPlayback.beforeTryingAgain()
-            player.prepare()
-        }
-        player.play()
     }
 
     fun seekToTarget(positionMs: Long): Long {

@@ -51,6 +51,7 @@ stream_choice = {}
 stream_saves = []
 # The universal transcoder refuses with a 2000-series code, as Plex does when conversion is off.
 conversion_refused = False
+is_video_refused = False
 # Watched marks each profile set on a show or season through /:/scrobble and /:/unscrobble,
 # by (token, ratingKey), so one profile's marks never show for another.
 watched_marks = {}

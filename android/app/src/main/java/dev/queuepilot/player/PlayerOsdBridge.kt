@@ -27,7 +27,7 @@ internal class PlayerOsdBridge private constructor(
     private var isStatsRunning = false
     private var isErrorShowing = false
     private val autoHideTask = Runnable { hideAll() }
-    private val waiting = PlayerWaitWatcher(player, state, handler)
+    private val waiting = PlayerWaitWatcher(player, state, MainThreadClock(handler))
     private val media = PlayerOsdMedia(
         host = host,
         player = player,
@@ -35,7 +35,6 @@ internal class PlayerOsdBridge private constructor(
         handler = handler,
         isClosed = { isClosed },
         onScheduleHide = { delay -> scheduleAutoHide(delay) },
-        onSyncSubtitleLift = { syncSubtitleLift() },
         onClosePopover = { closePopover() }
     )
 
@@ -208,7 +207,7 @@ internal class PlayerOsdBridge private constructor(
 
             PlayerKeyAction.TogglePlayPause -> onTogglePlayPause()
 
-            PlayerKeyAction.PlayOnly -> media.play().also { onPlaybackPausedChanged(true) }
+            PlayerKeyAction.PlayOnly -> play()
 
             PlayerKeyAction.PauseOnly -> player.pause().also { onPlaybackPausedChanged(false) }
 
@@ -242,7 +241,7 @@ internal class PlayerOsdBridge private constructor(
         PlayerOsdData.updateFormatChips(state, host, player, stats)
         refreshPosition()
         syncStatsSampling()
-        syncSubtitleLift()
+        media.syncSubtitleLift()
         host.playerControls.onOsdVisibilityChanged(true)
         scheduleAutoHide()
     }
@@ -258,7 +257,7 @@ internal class PlayerOsdBridge private constructor(
         state.focusZone = FocusZone.Rows
         refreshPosition()
         syncStatsSampling()
-        syncSubtitleLift()
+        media.syncSubtitleLift()
         host.playerControls.onOsdVisibilityChanged(true)
         scheduleAutoHide(ROWS_HIDE_MS)
     }
@@ -272,7 +271,7 @@ internal class PlayerOsdBridge private constructor(
         state.focusZone = FocusZone.Transport
         if (!state.isInfoPinned) state.isInfoVisible = false
         syncStatsSampling()
-        syncSubtitleLift()
+        media.syncSubtitleLift()
         host.playerControls.onOsdVisibilityChanged(false)
     }
 
@@ -283,10 +282,6 @@ internal class PlayerOsdBridge private constructor(
             autoHideTask,
             delayMs ?: if (state.mode == OsdMode.Rows) ROWS_HIDE_MS else CONTROLS_HIDE_MS
         )
-    }
-
-    private fun syncSubtitleLift() {
-        media.syncSubtitleLift()
     }
 
     private fun syncStatsSampling() {
@@ -313,8 +308,14 @@ internal class PlayerOsdBridge private constructor(
     }
 
     override fun onTogglePlayPause() {
-        if (media.isMeantToPlay()) player.pause() else media.play()
-        onPlaybackPausedChanged(player.playWhenReady)
+        if (!host.conversionPlayback.isMeantToPlay) return play()
+        player.pause()
+        onPlaybackPausedChanged(false)
+    }
+
+    private fun play() {
+        host.conversionPlayback.play()
+        onPlaybackPausedChanged(host.conversionPlayback.isMeantToPlay)
     }
 
     override fun onSkipBack() = media.performInstantSkip(-1)

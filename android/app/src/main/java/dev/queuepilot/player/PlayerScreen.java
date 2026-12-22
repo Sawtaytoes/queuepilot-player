@@ -68,7 +68,9 @@ final class PlayerScreen {
                     dataSourceFactory, PlaybackStatsTaps.tap(playbackStats, ass.extractors())))
             .build();
     playbackStats.attach(host.player);
-    mediaSession = new androidx.media3.session.MediaSession.Builder(host, host.player).build();
+    mediaSession = new androidx.media3.session.MediaSession.Builder(
+                host, new SessionPlayer(host.player, host.conversionPlayback::play))
+            .build();
     host.playerView.setPlayer(host.player);
     host.playbackMenus.applyCaptionStyle();
     boolean hasDebugStats = PlaybackStatsOverlay.attachDebug(host, playbackStats, root);
@@ -221,7 +223,7 @@ final class PlayerScreen {
   void releasePlayer() {
     host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     DisplayModeSwitch.clear(host.getWindow());
-    host.conversionPlayback.isDirectPlayHandled = false;
+    host.conversionPlayback.attempt.opened();
     host.conversionPlayback.endConversion();
     host.playerControls.reset();
     if (host.playerOsd != null) {

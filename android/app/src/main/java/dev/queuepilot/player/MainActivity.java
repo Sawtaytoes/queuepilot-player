@@ -1128,13 +1128,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     return switch (keyCode) {
       case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
         if (isDown && event.getRepeatCount() == 0) {
-          if (player.getPlayWhenReady()) player.pause();
-          else player.play();
+          if (conversionPlayback.isMeantToPlay()) player.pause();
+          else conversionPlayback.play();
         }
         yield true;
       }
       case KeyEvent.KEYCODE_MEDIA_PLAY -> {
-        if (isDown && event.getRepeatCount() == 0) player.play();
+        if (isDown && event.getRepeatCount() == 0) conversionPlayback.play();
         yield true;
       }
       case KeyEvent.KEYCODE_MEDIA_PAUSE -> {

@@ -70,7 +70,7 @@ blocks the browser remote. It then installs the checkout's APK, starts
 inspector build and install, then `smoke.py`, `native_smoke.py`, `panels_smoke.py`,
 `markers_smoke.py`, `labels_smoke.py`, `display_smoke.py` (density 240 and 320),
 `rail_smoke.py` (240 and 320), `details_smoke.py`, `queue_history_smoke.py`, `household_smoke.py`,
-`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `who_watching_smoke.py`, `guide_home_smoke.py` (also with `--font-scale-1.3`, system text 1.3 times larger), `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
+`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `who_watching_smoke.py`, `guide_home_smoke.py` (also with `--font-scale-1.3`, system text 1.3 times larger), `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, `play_again_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
 APK are restored afterward. If the environment was stopped, the run starts it and stops it again.
 `QUEUEPILOT_TEST_CONTAINER` names the container when it is not the TrueNAS app default.
 
@@ -305,6 +305,13 @@ and `unsupported-audio.mkv` (TrueHD audio, which Media3 opens but the emulator c
 `tools/remote_start_smoke.py` uses for Home while a conversion is decided.
 `remote_start_smoke.py` sets When a file can't play directly back to the value it found when it
 exits, also when a step fails, so a failure there does not make `conversion_smoke.py` fail too.
+
+`play_again_smoke.py` follows `conversion_smoke.py`. `POST /_refuse_video` answers 503 for the video
+file and for a conversion's pieces until `POST /_serve_video`. The check covers: the note that
+names the server while the player still tries; the reason in the middle of the screen; a second
+failure that says so again; Play through the media session, as a phone sends it, opening the file
+again; and Play after a conversion failed, which ends that session on the server and asks for a new
+one.
 
 `kept_connection_smoke.py` follows `remote_start_smoke.py`. A server closes a kept-alive connection
 after an idle time, and a request the TV sends as it closes fails. `POST /_close_kept_session`

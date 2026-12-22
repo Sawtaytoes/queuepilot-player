@@ -51,6 +51,9 @@ def get(handler, path, parsed):
             "application/vnd.apple.mpegurl",
         )
         return True
+    if state.is_video_refused and path.endswith((".ts", "/sample.mp4")):
+        handler.respond("busy", code=503)
+        return True
     if path.startswith(CONVERSION + "/session/"):
         name = path.rsplit("/", 1)[-1]
         file = state.ROOT / "conversion" / name

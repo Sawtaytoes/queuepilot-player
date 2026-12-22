@@ -71,6 +71,11 @@ def post(handler, path):
         state.conversion_refused = True
         handler.respond("ok")
         return True
+    # Plex answers 503 for the video itself: the file, and a conversion's pieces.
+    if path in ("/_refuse_video", "/_serve_video"):
+        state.is_video_refused = path == "/_refuse_video"
+        handler.respond("ok")
+        return True
     if path.startswith("/_plex_tracks/"):
         state.plex_tracks = path.split("/")[-1]
         state.stream_choice = dict(STREAM_CHOICES[state.plex_tracks])
@@ -85,6 +90,7 @@ def post(handler, path):
         state.session_gate.set()
         state.held_session["is_next"] = False
         state.conversion_refused = False
+        state.is_video_refused = False
         state.plex_tracks = ""
         state.stream_choice.clear()
         state.video_fixture = "sample.mp4"

@@ -17,17 +17,43 @@ final class ConversionPlayback {
   /** The server conversion the player is streaming, or null when it plays the file directly. */
   ConversionSession conversion;
 
-  /** True once the playing item has asked what to do about a file that can't play directly. */
-  boolean isDirectPlayHandled;
+  /** What became of the playing item, and so what Play does next. */
+  final PlaybackAttempt attempt = new PlaybackAttempt();
+
+  /** The subtitle that the last conversion burned, for another try: its tracks don't name it. */
+  private long burnedSubtitle = -1;
 
   String playingFact(String name) {
     return host.playingEntry == null ? "" : host.playingEntry.facts().optString(name);
   }
 
-  /** The viewer tries a failed item again, so a second failure must speak up as the first did. */
-  void beforeTryingAgain() {
-    isDirectPlayHandled = false;
-    host.status.setText("Opening video…");
+  /** Whether the item plays or is about to: a failed player still says that it means to play. */
+  boolean isMeantToPlay() {
+    return host.player != null
+        && host.player.getPlayWhenReady()
+        && host.player.getPlayerError() == null;
+  }
+
+  /** Plays; after a failure, tries again from the same place. Every Play comes here. */
+  void play() {
+    androidx.media3.exoplayer.ExoPlayer player = host.player;
+    if (player == null) return;
+    switch (attempt.play(player.getPlayerError() != null)) {
+      case RESUME -> player.play();
+      case OPEN_AGAIN -> {
+        host.status.setText("Opening video…");
+        player.prepare();
+        player.play();
+      }
+      case CONVERT_AGAIN -> convertOnServer(true);
+      case WAIT -> {}
+    }
+  }
+
+  /** Says in the middle of the picture, and beside the title, why no video plays. */
+  private void explain(String text) {
+    host.status.setText(text);
+    if (host.playerOsd != null) host.playerOsd.getState().setFailureText(text);
   }
 
   /**
@@ -39,50 +65,58 @@ final class ConversionPlayback {
     if (conversion != null) {
       // The converted stream failed: end the server's session instead of keeping it alive.
       endConversion();
-      host.status.setText("The server's conversion stopped.");
+      attempt.conversionFailed();
+      explain("The server's conversion stopped. Press Play to try again.");
       return;
     }
-    if (isDirectPlayHandled) return;
-    isDirectPlayHandled = true;
+    if (!attempt.takeFailure()) return;
     if (!reason.isConvertible() || host.playingEntry == null) {
-      host.status.setText(
-          "This file couldn't be played. " + reason.text() + " Press Play to try again.");
+      explain("This file couldn't be played. " + reason.text() + " Press Play to try again.");
       return;
     }
-    host.status.setText(reason.text());
+    explain(reason.text());
     switch (ServerConversion.mode(host.prefs().getString(ServerConversion.PREFERENCE_KEY, null))) {
-      case ServerConversion.CONVERT -> convertOnServer();
+      case ServerConversion.CONVERT -> convertOnServer(false);
       case ServerConversion.STOP -> {
         host.back();
         host.message("This file can't play directly", reason.text() + " Settings says to stop.");
       }
-      default ->
-          ConversionSession.ask(
-              host,
-              host.panel(),
-              reason,
-              this::convertOnServer,
-              () -> {
-                host.back();
-                host.message("Stopped", reason.text());
-              });
+      default -> {
+        attempt.asking();
+        ConversionSession.ask(
+            host,
+            host.panel(),
+            reason,
+            () -> convertOnServer(false),
+            () -> {
+              host.back();
+              host.message("Stopped", reason.text());
+            },
+            () -> {
+              attempt.answeredNo();
+              explain(reason.text() + " Press Play to try again.");
+            });
+      }
     }
   }
 
   /**
    * Plays the item again through Plex's universal transcoder, from where it was, as the same
    * profile. Plex's own stream choice for the part decides the converted audio; a subtitle from
-   * inside the file is burned into the picture.
+   * inside the file is burned into the picture. {@code isAgain} follows a conversion that failed.
    */
-  private void convertOnServer() {
+  private void convertOnServer(boolean isAgain) {
     PlexCatalog.Entry entry = host.playingEntry;
     if (host.player == null || entry == null) return;
     long position = Math.max(host.sectionFloor, host.player.getCurrentPosition());
     androidx.media3.common.Tracks current = host.player.getCurrentTracks();
-    long burned =
-        host.playbackTracks != null
-            ? host.playbackTracks.burnedSubtitleId(current)
-            : PlaybackTracks.isEmbeddedTextSelected(current) ? 0 : -1;
+    if (!isAgain)
+      burnedSubtitle =
+          host.playbackTracks != null
+              ? host.playbackTracks.burnedSubtitleId(current)
+              : PlaybackTracks.isEmbeddedTextSelected(current) ? 0 : -1;
+    long burned = burnedSubtitle;
+    attempt.asking();
     String partId = entry.facts().optString("partId");
     ConversionSession session =
         new ConversionSession(
@@ -99,7 +133,7 @@ final class ConversionPlayback {
         host.playbackTracks == null
             ? null
             : host.playbackTracks.forConversion(host.playbackTracks.shownSidecar(current));
-    host.status.setText("Asking the server to convert this file…");
+    explain("Asking the server to convert this file…");
     int request = host.generation;
     host.network.execute(
         () -> {
@@ -122,7 +156,8 @@ final class ConversionPlayback {
               () -> {
                 if (request != host.generation || host.player == null) return;
                 if (reason != null) {
-                  host.status.setText("The server can't convert this file.");
+                  attempt.answeredNo();
+                  explain("The server can't convert this file. Press Play to try again.");
                   host.message(
                       "The server can't convert this file",
                       reason.isEmpty() ? "Plex refused the conversion." : reason);
