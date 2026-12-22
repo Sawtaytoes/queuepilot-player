@@ -53,7 +53,7 @@ final class ConversionPlayback {
   }
 
   /** Says in the middle of the picture, and beside the title, why no video plays. */
-  private void explain(String text) {
+  void explain(String text) {
     host.status.setText(text);
     if (host.playerOsd != null) host.playerOsd.getState().setFailureText(text);
   }
