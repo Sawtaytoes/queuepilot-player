@@ -29,6 +29,7 @@ with patch.dict(
 ):
     import emulator
     import owner_session
+    import supervisor
 
 
 LOAD = f"avd snapshot load {qptest.TEST_SNAPSHOT}"
@@ -301,6 +302,11 @@ class OwnerRestoreTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.steps, [])
         self.assertIsNone(self.env.test)
         self.assert_session_preserved()
+
+
+class SupervisorTest(unittest.TestCase):
+    def test_the_server_runs_the_environment_that_these_tests_cover(self):
+        self.assertIs(supervisor.Environment, emulator.Environment)
 
 
 if __name__ == "__main__":
