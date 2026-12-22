@@ -130,6 +130,14 @@ own; their cast comes from the show, and one portrait is an external HTTPS URL t
 fixture server's transcoder can serve. A cast card is described as `Photo of <name>` only after
 its portrait has been decoded and shown, which is what the checks wait for.
 
+The library grid and the queue page draw only the cards near the screen, so the accessibility
+tree holds no others. A check that is about a whole page reads it with `smoke_page.order`, which
+scrolls from the top of the page to its end and then back to the top. Read the focus before it:
+the scroll is a touch, and a touch can end the focus of a card that leaves the screen. Compose
+also reports a card's description on a child as large as the card. `smoke.screen()` moves it to
+the card, which has the focus, so a check finds it where a View has it.
+`tools/smoke_page_test.py` tests both.
+
 The resume rewind is measured from the playback events: the position reported at the pause,
 then the one reported at the resume. When the app pauses, Media3 reports the position as of the
 playback thread's last update, a moment before the player really stops; the resume reports
