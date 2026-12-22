@@ -24,9 +24,6 @@ final class AudioRetry {
   private final Runnable openAgain;
   private final Runnable check = this::openWhenBack;
 
-  /** A TV that plays through its own speakers has no HDMI audio to wait for. */
-  private final boolean isOnHdmi;
-
   private boolean hasTried;
   private long failedAt;
 
@@ -34,7 +31,6 @@ final class AudioRetry {
     this.clock = clock;
     this.hasHdmiAudio = hasHdmiAudio;
     this.openAgain = openAgain;
-    isOnHdmi = hasHdmiAudio.getAsBoolean();
   }
 
   /** True when the file is opened again soon, so the failure is not the file's. */
@@ -51,7 +47,7 @@ final class AudioRetry {
 
   private void openWhenBack() {
     boolean isWaitOver = clock.now() - failedAt >= LAST_WAIT_MS;
-    if (isOnHdmi && !isWaitOver && !hasHdmiAudio.getAsBoolean()) clock.later(check, POLL_MS);
+    if (!isWaitOver && !hasHdmiAudio.getAsBoolean()) clock.later(check, POLL_MS);
     else openAgain.run();
   }
 

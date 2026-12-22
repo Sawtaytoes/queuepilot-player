@@ -134,12 +134,16 @@ for entry in reversed(entries):
 s.shot("lazy-focus-from-rail")
 print("Right from the rail:", tried, flush=True)
 
+# Up and Down stay in the rail, over the tall gap above the profile too.
 press(LEFT)
 settled()
 press(*[UP] * len(entries))
-node = settled()
-assert is_on_screen(node), ("Up past Home", name(node), node.get("bounds"))
-print("Up past Home:", name(node), flush=True)
+wait_focus("Home")
+press(*[DOWN] * (len(entries) + 1))
+wait_focus(entries[-1])
+assert entries[-1].startswith("Switch profile"), entries
+press(UP)
+wait_focus("Settings")
 
 s.click("Jump to #")
 wait_focus(titles[0])
@@ -151,8 +155,15 @@ assert letter.startswith("Jump to "), letter
 press(RIGHT)
 node = settled()
 assert name(node) == letter and is_on_screen(node), (letter, name(node), node.get("bounds"))
+# They stay in the letter bar as well.
+for key in (UP, DOWN):
+    press(*[key] * 30)
+    letter = name(settled())
+    assert letter.startswith("Jump to "), letter
+    press(key)
+    assert name(settled()) == letter, letter
 
 print(
     "PASS: many fast arrow keys keep their column over a long library, and far down the page no "
-    "key from the rail or the letter bar goes to something off the screen"
+    "key from the rail or the letter bar goes to something off the screen, or up or down out of it"
 )

@@ -40,6 +40,10 @@ final class PlaybackAttempt {
     state = State.RETRYING;
   }
 
+  boolean isRetrying() {
+    return state == State.RETRYING;
+  }
+
   /** It does so now, and may fail again. */
   void retried() {
     state = State.OPENED;

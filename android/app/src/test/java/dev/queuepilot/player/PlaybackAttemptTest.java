@@ -56,6 +56,7 @@ public class PlaybackAttemptTest {
   public void playLeavesTheOpeningToAPlayerThatTriesAgainByItself() {
     attempt.retrying();
     assertEquals(Play.RESUME, attempt.play(true));
+    assertTrue("so Play/Pause pauses", attempt.isRetrying());
     assertFalse(attempt.isOpen());
     assertFalse("and no other failure is told meanwhile", attempt.takeFailure());
     attempt.retried();

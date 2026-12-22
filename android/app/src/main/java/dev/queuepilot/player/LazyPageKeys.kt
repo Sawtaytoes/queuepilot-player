@@ -22,7 +22,7 @@ internal class LazyPageKeys(
     private var lastMoveMs = 0L
 
     /** Something that an arrow key can reach: where it is on the page, and how it gets focus. */
-    private class Stop(val rect: PageRect, val focus: () -> Unit)
+    private class Stop(val rect: PageRect, val view: View? = null, val focus: () -> Unit)
 
     fun onKey(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
@@ -86,25 +86,25 @@ internal class LazyPageKeys(
     }
 
     /**
-     * From the rail or the letter bar. From far down a page, the header is above the screen, and
-     * a row in it can have cards past the screen's side: no key goes to what is not on the screen.
+     * From the rail or the letter bar. Up and Down stay in it. Left and Right go to the page,
+     * though not to what is off the screen: from far down a page, the header is above it, and a
+     * row in the header can have cards past the screen's side.
      */
     private fun fromOutside(key: PageKey, focused: View) {
         val source = rectIn(host.shellRoot, focused).also {
             host.shellRoot.offsetRectIntoDescendantCoords(page, it)
         }.toPage()
-        val isSideways = key == PageKey.LEFT || key == PageKey.RIGHT
-        val cards = if (isSideways) visibleCards(key) else emptyList()
-        val shown = (headerStops(key, source) + cards).filter {
+        val outside = outsideStops(key, source, focused)
+        if (key == PageKey.UP || key == PageKey.DOWN) {
+            val side = sideOf(focused)
+            go(source, key, outside.filter { sideOf(it.view) === side })
+            return
+        }
+        val shown = (headerStops(key, source) + visibleCards(key)).filter {
             PageNav.isOnScreen(it.rect, page.width, page.height)
         }
-        val outside = outsideStops(key, source, focused)
-        if (isSideways) {
-            // Straight across to the page; past it only when the page has nothing there.
-            if (!go(source, key, shown)) go(source, key, outside)
-        } else {
-            go(source, key, shown + outside)
-        }
+        // Straight across to the page; past it only when the page has nothing there.
+        if (!go(source, key, shown)) go(source, key, outside)
     }
 
     /** Gives focus to the nearest of [stops]; false when none is in that direction. */
@@ -148,9 +148,13 @@ internal class LazyPageKeys(
             .map { view ->
                 val rect = rectIn(root, view)
                 root.offsetRectIntoDescendantCoords(page, rect)
-                Stop(rect.toPage()) { give(view, key, source) }
+                Stop(rect.toPage(), view) { give(view, key, source) }
             }
     }
+
+    /** What holds [view] beside the page: the rail or the letter bar. */
+    private fun sideOf(view: View?): View? =
+        generateSequence(view) { it.parent as? View }.firstOrNull { it.parent === host.shellRoot }
 
     /** Where a header view is on the page, also when the header is above the screen. */
     private fun headerRect(view: View): PageRect =

@@ -75,11 +75,14 @@ public class AudioRetryTest {
   }
 
   @Test
-  public void aTvWithItsOwnSpeakersWaitsForNoHdmi() {
-    hasHdmi = false;
+  public void aFilmThatOpensWhileHdmiIsAwayStillWaitsForIt() {
+    hasHdmi = false; // The last film's end switched the mode a moment ago.
     AudioRetry retry = retry();
     assertTrue(retry.take(INIT));
     clock.pass(AudioRetry.FIRST_WAIT_MS);
+    assertEquals(0, opened);
+    hasHdmi = true;
+    clock.pass(AudioRetry.POLL_MS);
     assertEquals(1, opened);
   }
 

@@ -27,11 +27,14 @@ final class ConversionPlayback {
     return host.playingEntry == null ? "" : host.playingEntry.facts().optString(name);
   }
 
-  /** Whether the item plays or is about to: a failed player still says that it means to play. */
+  /**
+   * Whether the item plays or is about to. A failed player still says that it means to play, which
+   * is true only while {@link AudioRetry} is about to open the file again.
+   */
   boolean isMeantToPlay() {
     return host.player != null
         && host.player.getPlayWhenReady()
-        && host.player.getPlayerError() == null;
+        && (host.player.getPlayerError() == null || attempt.isRetrying());
   }
 
   /** Plays; after a failure, tries again from the same place. Every Play comes here. */
@@ -57,8 +60,9 @@ final class ConversionPlayback {
     host.status.setText("Opening video…");
     host.player.prepare();
     // The player may always have meant to play, so its listener hears of no change.
-    if (host.playerOsd != null && host.player.getPlayWhenReady())
-      host.playerOsd.onPlaybackPausedChanged(true);
+    if (host.playerOsd == null) return;
+    if (host.player.getPlayWhenReady()) host.playerOsd.onPlaybackPausedChanged(true);
+    else host.playerOsd.onUserActivity(); // What a seek showed meanwhile hides now.
   }
 
   /** The TV's audio went away: {@link AudioRetry} opens the file again soon. */
