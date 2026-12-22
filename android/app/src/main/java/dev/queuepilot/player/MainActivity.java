@@ -906,25 +906,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     return face;
   }
 
-  private void loadPicture(ImageView face, String address, String secret) {
-    if (address.isEmpty()) return;
+  /** A remembered photo shows in the page's first frame; the person icon stands in for a new one. */
+  private void loadPicture(ImageView face, String address) {
     int request = generation;
-    AvatarImage.background(
-        () -> {
-          if (request != generation) return;
-          try {
-            Bitmap image =
-                portrait(
-                    secret.isEmpty()
-                        ? AvatarImage.get(address)
-                        : PlexCatalog.get(address, secret, 4 * 1024 * 1024));
-            if (image == null) return;
-            runOnUiThread(
-                () -> {
-                  if (request == generation) face.setImageBitmap(image);
-                });
-          } catch (Exception ignored) {
-          }
+    AvatarImage.load(
+        this,
+        address,
+        () -> request == generation,
+        image -> {
+          if (image != null) face.setImageBitmap(image);
         });
   }
 
@@ -936,13 +926,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   void loadProfileAvatar(ImageView face, String thumb) {
     if (thumb.isEmpty()) return;
     if (fixture && thumb.startsWith("/")) {
-      loadPicture(face, "http://10.0.2.2:9010" + thumb, "");
+      loadPicture(face, "http://10.0.2.2:9010" + thumb);
       return;
     }
     try {
       java.net.URI uri = java.net.URI.create(thumb);
       if (!"https".equals(uri.getScheme())) return;
-      loadPicture(face, thumb, "");
+      loadPicture(face, thumb);
     } catch (Exception ignored) {
     }
   }
@@ -950,8 +940,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   void loadQueueAvatar(ImageView face, String id, String origin) {
     loadPicture(
         face,
-        PlexCatalog.url(origin, "/api/native/people/" + PlexAccount.encode(id) + "/avatar"),
-        "");
+        PlexCatalog.url(origin, "/api/native/people/" + PlexAccount.encode(id) + "/avatar"));
   }
 
   void closePanels() {
