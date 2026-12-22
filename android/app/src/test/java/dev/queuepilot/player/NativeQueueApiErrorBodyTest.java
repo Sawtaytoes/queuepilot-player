@@ -8,6 +8,9 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 public class NativeQueueApiErrorBodyTest {
+  /** An event for a server that does not mark its refusals. */
+  private static final JSONObject OLDER = new JSONObject();
+
   @Test
   public void aJsonRefusalKeepsItsFields() throws Exception {
     assertTrue(NativeQueueApi.errorBody("{\"error\":\"x\",\"isLocked\":true}").optBoolean("isLocked"));
@@ -29,24 +32,62 @@ public class NativeQueueApiErrorBodyTest {
     assertEquals(
         403,
         NativeQueueApi.outboxStatus(
+            OLDER,
             new NativeQueueApi.Failure(
                 403, "expired", new JSONObject().put("error", "This native session has expired"))));
     assertEquals(
-        0, NativeQueueApi.outboxStatus(new NativeQueueApi.Failure(404, "QueuePilot is unavailable", null)));
-    assertEquals(0, NativeQueueApi.outboxStatus(new java.io.IOException("reset")));
+        0,
+        NativeQueueApi.outboxStatus(
+            OLDER, new NativeQueueApi.Failure(404, "QueuePilot is unavailable", null)));
+    assertEquals(0, NativeQueueApi.outboxStatus(OLDER, new java.io.IOException("reset")));
     // A proxy's JSON answer while a route is briefly unavailable.
     assertEquals(
         0,
         NativeQueueApi.outboxStatus(
+            OLDER,
             new NativeQueueApi.Failure(404, "Not Found", new JSONObject().put("error", "Not Found"))));
     assertEquals(
         0,
         NativeQueueApi.outboxStatus(
+            OLDER,
             new NativeQueueApi.Failure(403, "Forbidden", new JSONObject().put("message", "Forbidden"))));
   }
 
   @Test
-  public void proxy404sThenA200DeliverTheOriginalEvent() throws Exception {
+  public void aServerThatMarksItsRefusalsIsToldFromAProxy() throws Exception {
+    JSONObject record = new JSONObject().put(NativeQueueApi.HAS_REFUSAL, true);
+    JSONObject refusal = new JSONObject().put("error", "expired").put("isSessionRefusal", true);
+    NativeQueueApi.Failure servers = new NativeQueueApi.Failure(403, "expired", refusal);
+    NativeQueueApi.Failure proxys =
+        new NativeQueueApi.Failure(403, "Forbidden", new JSONObject().put("error", "Forbidden"));
+    NativeQueueApi.Failure down =
+        new NativeQueueApi.Failure(502, "down", new JSONObject().put("error", "down"));
+    assertEquals(0, NativeQueueApi.outboxStatus(record, proxys));
+    assertEquals(403, NativeQueueApi.outboxStatus(record, servers));
+    assertEquals("a server error still counts", 502, NativeQueueApi.outboxStatus(record, down));
+    assertEquals("an older server's stands", 403, NativeQueueApi.outboxStatus(OLDER, proxys));
+  }
+
+  @Test
+  public void aProxys403ThenA200DeliversTheOriginalEvent() throws Exception {
+    PendingEvents outbox = outboxWithOneEvent();
+    List<String> delivered = new ArrayList<>();
+    boolean[] isProxyUp = {true};
+    PendingEvents.Transport server =
+        record -> {
+          if (isProxyUp[0])
+            throw new NativeQueueApi.Failure(
+                403, "Forbidden", new JSONObject().put("error", "Forbidden"));
+          delivered.add(record.getJSONObject("event").getString("id"));
+        };
+    assertTrue(outbox.drain(server, NativeQueueApi::outboxStatus).isWaiting);
+    assertEquals(0, outbox.failed().length());
+    isProxyUp[0] = false;
+    assertFalse(outbox.drain(server, NativeQueueApi::outboxStatus).isWaiting);
+    assertEquals(List.of("event-s1-1"), delivered);
+  }
+
+  private static PendingEvents outboxWithOneEvent() throws Exception {
     PendingEvents outbox =
         new PendingEvents(
             new PendingEvents.Storage() {
@@ -69,6 +110,7 @@ public class NativeQueueApiErrorBodyTest {
             .put("sessionId", "s1")
             .put("sessionKey", "key-s1")
             .put("profileProof", "p")
+            .put(NativeQueueApi.HAS_REFUSAL, true)
             .put(
                 "event",
                 new JSONObject()
@@ -79,6 +121,12 @@ public class NativeQueueApiErrorBodyTest {
                     .put("positionMs", 10_000L)
                     .put("durationMs", 1_200_000L)),
         true);
+    return outbox;
+  }
+
+  @Test
+  public void proxy404sThenA200DeliverTheOriginalEvent() throws Exception {
+    PendingEvents outbox = outboxWithOneEvent();
     List<String> delivered = new ArrayList<>();
     boolean[] isProxyUp = {true};
     int[] attempts = {0};

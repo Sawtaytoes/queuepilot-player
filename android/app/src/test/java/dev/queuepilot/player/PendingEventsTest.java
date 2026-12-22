@@ -293,8 +293,8 @@ public class PendingEventsTest {
             if (sequence <= accepted) throw new IllegalStateException("409");
           serverOrder.add(sequence);
         };
-    java.util.function.ToIntFunction<Exception> statusOf =
-        error -> "409".equals(error.getMessage()) ? 409 : 0;
+    java.util.function.ToIntBiFunction<JSONObject, Exception> statusOf =
+        (record, error) -> "409".equals(error.getMessage()) ? 409 : 0;
     // The sender of an activity being destroyed takes the paused report...
     Thread oldSender =
         new Thread(

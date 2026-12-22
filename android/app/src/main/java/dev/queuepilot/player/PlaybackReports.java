@@ -59,6 +59,7 @@ final class PlaybackReports {
                 .put("sessionId", plan.getString("id"))
                 .put("sessionKey", plan.getString("sessionKey"))
                 .put("profileProof", plan.optString("profileProof"))
+                .put(NativeQueueApi.HAS_REFUSAL, plan.optBoolean(NativeQueueApi.HAS_REFUSAL))
                 .put("event", event);
         MainActivity.eventStore.execute(
             () -> {

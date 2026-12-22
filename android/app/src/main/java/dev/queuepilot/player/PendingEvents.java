@@ -3,7 +3,7 @@ package dev.queuepilot.player;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.LongSupplier;
-import java.util.function.ToIntFunction;
+import java.util.function.ToIntBiFunction;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -12,7 +12,8 @@ import org.json.JSONObject;
  *
  * <p>Each record is the envelope the player sends: {@code origin}, {@code sessionId}, {@code
  * sessionKey}, {@code profileProof}, and the {@code event} itself. A record always travels with its
- * own session's credentials, so one profile's events are never sent with another's. The outbox adds
+ * own session's credentials, so one profile's events are never sent with another's. {@link
+ * NativeQueueApi#HAS_REFUSAL} says how its server marks a refusal. The outbox adds
  * {@code queuedAt}, {@code serverErrors}, and, once QueuePilot will not take it, {@code failed} and
  * {@code failedAt}.
  *
@@ -180,9 +181,10 @@ final class PendingEvents {
   /**
    * Sends the waiting records in order until the outbox is empty or QueuePilot cannot take the
    * oldest one now. One drain runs at a time in the process; a second waits for the first. {@code
-   * statusOf} gives a failure's HTTP status, or 0 when there was no answer.
+   * statusOf} gives the HTTP status of a record's failure, or 0 when there was no answer.
    */
-  Drained drain(Transport transport, ToIntFunction<Exception> statusOf) throws Exception {
+  Drained drain(Transport transport, ToIntBiFunction<JSONObject, Exception> statusOf)
+      throws Exception {
     Drained drained = new Drained();
     synchronized (sendLock) {
       // Bounded, so a fault in the rules can never spin forever.
@@ -194,7 +196,7 @@ final class PendingEvents {
           transport.send(record);
           sent(event == null ? "" : event.optString("id"));
         } catch (Exception error) {
-          int status = statusOf.applyAsInt(error);
+          int status = statusOf.applyAsInt(record, error);
           String reason = String.valueOf(error.getMessage());
           if (isRejection(status)) {
             // The session is no longer valid. Its events are kept for review and never sent

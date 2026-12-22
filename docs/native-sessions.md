@@ -47,7 +47,11 @@ Pending native events are encrypted with Android Keystore and retried in order
 time. It is bounded: a progress report (`playing` or `paused`) replaces a waiting report of the
 same state for the same item and session, keeping that report's age and error count, and at
 most 200 events wait, the oldest dropped first. One sender runs at a time in the process. A 4xx answer other than 408 and 429 means the session is refused; its events are kept as
-failed records for later review and are never sent again or with other credentials. An event
+failed records for later review and are never sent again or with other credentials. A proxy can
+answer with a 403 of its own, also in JSON. A server whose plan has `hasSessionRefusalField`
+marks each refusal with `isSessionRefusal`; an answer without that mark is then a proxy's, and
+the event waits and is sent again. A plan without the field is from an older server, whose JSON
+answer counts as a refusal. An event
 that QueuePilot answers with a server error 20 times, or that still fails after the 24-hour
 session lifetime, is kept the same way; an unreachable server is retried until then. Failed
 records keep only each session's latest event, for the last 20 sessions. Browse

@@ -129,9 +129,20 @@ final class NativeQueueApi {
    * network error or an answer without a JSON body, which a proxy may send briefly during a
    * deploy. Only a refusal from QueuePilot itself puts a session's events aside for review.
    */
-  static int outboxStatus(Exception error) {
-    return error instanceof Failure failure && isRefusal(failure) ? failure.status : 0;
+  static int outboxStatus(JSONObject record, Exception error) {
+    if (!(error instanceof Failure failure) || !isRefusal(failure)) return 0;
+    boolean isProxys =
+        record.optBoolean(HAS_REFUSAL)
+            && PendingEvents.isRejection(failure.status)
+            && !failure.body.optBoolean("isSessionRefusal");
+    return isProxys ? 0 : failure.status;
   }
+
+  /**
+   * In a session's plan: its server marks a refused event with {@code isSessionRefusal}, so a JSON
+   * 403 without the mark is a proxy's. A plan without this field is from an older server.
+   */
+  static final String HAS_REFUSAL = "hasSessionRefusalField";
 
   /**
    * QueuePilot refuses an event with JSON that names the reason in {@code error}, and never with a
