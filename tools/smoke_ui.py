@@ -223,6 +223,20 @@ def click(smoke, label):
     raise AssertionError("Missing control: " + label + "\n" + smoke.text())
 
 
+def wait_until_still(smoke):
+    """Until two readings in a row show the same page, five at most. A library's Recently Added row
+    arrives after its cards and moves them down, and a tap at a card's old place misses it."""
+    before = None
+    for _ in range(5):
+        now = [
+            (n.get("content-desc"), n.get("text"), n.get("bounds")) for n in smoke.screen().iter()
+        ]
+        if now == before:
+            return
+        before = now
+        time.sleep(0.2)
+
+
 def open_library(smoke, name):
     """Tap a library card by name; the rail's entry of the same name is not a library card."""
     print("Open library:", name, flush=True)
@@ -245,6 +259,7 @@ def open_library(smoke, name):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
             smoke.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
             time.sleep(0.5)
+            wait_until_still(smoke)
             return
         time.sleep(0.5)
     raise AssertionError("Missing library: " + name + "\n" + smoke.text())
