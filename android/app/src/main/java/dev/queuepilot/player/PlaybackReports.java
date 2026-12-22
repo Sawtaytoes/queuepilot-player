@@ -35,8 +35,8 @@ final class PlaybackReports {
     if (host.player == null || host.playingEntry == null) return;
     // An extra is never scrobbled and never moves a resume point; a queue never plays one.
     if (host.isPlayingExtra && host.nativePlan == null) return;
-    long position = Math.max(0, host.player.getCurrentPosition()),
-        duration = Math.max(0, host.playerScreen.playingDuration());
+    long duration = Math.max(0, host.playerScreen.playingDuration()),
+        position = reportedPosition(host.player.getCurrentPosition(), duration);
     String origin = host.playingOrigin, secret = host.playingToken, key = host.playingEntry.key();
     JSONObject plan = host.nativePlan;
     if (plan != null) {
@@ -99,6 +99,12 @@ final class PlaybackReports {
             }
           });
     }
+  }
+
+  /** A position inside the title: a player at its end can be a few milliseconds past it. */
+  static long reportedPosition(long position, long duration) {
+    long started = Math.max(0, position);
+    return duration > 0 ? Math.min(started, duration) : started;
   }
 
   private PendingEvents pendingEvents() {

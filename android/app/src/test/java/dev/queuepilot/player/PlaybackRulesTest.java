@@ -122,4 +122,13 @@ public class PlaybackRulesTest {
     assertEquals(0, FrameRateMatch.multiple(24, 23.976));
     assertEquals(0, FrameRateMatch.multiple(60, 23.976));
   }
+
+  @Test
+  public void aReportedPositionStaysInsideTheTitle() {
+    assertEquals(0, PlaybackReports.reportedPosition(-5, 1000));
+    assertEquals(400, PlaybackReports.reportedPosition(400, 1000));
+    assertEquals(1000, PlaybackReports.reportedPosition(1012, 1000));
+    // Without a length there is nothing to hold it to.
+    assertEquals(1012, PlaybackReports.reportedPosition(1012, 0));
+  }
 }

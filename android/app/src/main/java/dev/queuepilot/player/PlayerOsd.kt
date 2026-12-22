@@ -70,6 +70,7 @@ internal fun PlayerOsd(
     val isControlsOrRows = state.mode == OsdMode.Controls || state.mode == OsdMode.Rows
 
     Box(modifier.fillMaxSize()) {
+        PlayerWaitingMark(state, Modifier.align(Alignment.Center))
         AnimatedVisibility(
             visible = isControlsOrRows,
             enter = fadeIn(tween(200)),

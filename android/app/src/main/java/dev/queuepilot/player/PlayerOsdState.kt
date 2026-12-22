@@ -107,6 +107,10 @@ internal class PlayerOsdState {
     var endsAtText by mutableStateOf("")
     var statusText by mutableStateOf("")
 
+    // Waiting for video ([PlayerWaitWatcher])
+    var isWaiting by mutableStateOf(false)
+    var waitingNote by mutableStateOf("")
+
     // Playback progress
     var isPlaying by mutableStateOf(false)
     var positionMs by mutableLongStateOf(0L)

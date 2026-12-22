@@ -27,6 +27,7 @@ internal class PlayerOsdBridge private constructor(
     private var isStatsRunning = false
     private var isErrorShowing = false
     private val autoHideTask = Runnable { hideAll() }
+    private val waiting = PlayerWaitWatcher(player, state, handler)
     private val media = PlayerOsdMedia(
         host = host,
         player = player,
@@ -143,6 +144,7 @@ internal class PlayerOsdBridge private constructor(
         isClosed = true
         handler.removeCallbacksAndMessages(null)
         media.close()
+        waiting.close()
         stats.setSecondaryListener(null)
         if (!isDebugStatsActive) {
             if (isStatsRunning) {
