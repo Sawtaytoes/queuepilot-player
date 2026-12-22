@@ -253,14 +253,16 @@ class Environment:
             '-memory', EMULATOR_MEMORY, '-cores', EMULATOR_CORES, '-no-boot-anim', '-no-metrics', '-no-audio',
             '-skin', '1920x1080', '-fixed-scale']
         session = read_json(qptest.SESSION_PATH)
+        restoring_phase = 'Restoring your session from its snapshot'
         if is_restoring is None:
+            restoring_phase = 'Restoring your session after an interrupted test'
             is_restoring = bool(session) and not lock_is_held()
         is_restoring = is_restoring and bool(session)
         if is_restoring:
             # A test ended without restoring the owner's session (for example, the
             # container restarted). Boot from the saved session instead.
             arguments += ['-snapshot', qptest.TEST_SNAPSHOT, '-no-snapshot-save']
-            self.set_phase('starting', 'Restoring your session after an interrupted test')
+            self.set_phase('starting', restoring_phase)
         else:
             arguments += ['-no-snapshot']
             self.set_phase('starting', 'Starting Android')
@@ -496,7 +498,7 @@ class Environment:
                 await self._teardown()
                 if self.stop_after_test:
                     # The next start boots from the saved session.
-                    self._record_stop('the session restore after an automated test needs a boot')
+                    self._record_stop('your session comes back at the next start')
                     self.set_phase('stopped', 'Stopped')
                 else:
                     self.error = None

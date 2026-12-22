@@ -196,6 +196,32 @@ class OwnerRestoreTest(unittest.IsolatedAsyncioTestCase):
         self.assert_session_preserved()
         self.assertIsNone(self.env.test)
 
+    async def test_other_in_place_error_with_a_dead_emulator_boots_from_the_snapshot(self):
+        self.snapshot_on_disk()
+        self.env.test = {'label': 'a test', 'status': 'running'}
+        self.env.state = 'running'
+        # Alive when the restore begins, dead when its load fails.
+        self.env._is_alive = Mock(side_effect=[True, False])
+        self.env.broadcast = AsyncMock()
+        self.env.remote = Mock()
+        load_error = RuntimeError('the console closed the connection')
+
+        async def console_command(line, **options):
+            if line == LOAD:
+                self.steps.append(line)
+                raise load_error
+            await self.console_command(line, **options)
+        self.env.console.command.side_effect = console_command
+        await self.env.end_test()
+        boots = self.emulator_boots()
+        self.assertEqual(len(boots), 1)
+        self.assertEqual(boots[0][-3:], ['-snapshot', qptest.TEST_SNAPSHOT, '-no-snapshot-save'])
+        self.assertEqual(self.steps[:4], [LOAD, 'teardown', 'ADB ready', 'Android ready'])
+        phases = [call.args[1] for call in self.env.set_phase.call_args_list]
+        self.assertIn('Restoring your session from its snapshot', phases)
+        self.assertNotIn('Restoring your session after an interrupted test', phases)
+        self.assertIsNone(self.env.test)
+
     async def test_in_place_restore_that_never_attaches_boots_fresh_after_the_test(self):
         snapshot = self.snapshot_on_disk()
         self.env.test = {'label': 'a test', 'status': 'running'}
