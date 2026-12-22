@@ -351,7 +351,7 @@ internal object PlayerOsdData {
     fun refreshTimelineState(state: PlayerOsdState, host: MainActivity, player: ExoPlayer) {
         val pos = maxOf(0L, player.currentPosition)
         val dur = maxOf(0L, host.playerScreen.playingDuration())
-        state.isPlaying = player.playWhenReady
+        state.isPlaying = player.playWhenReady && player.playerError == null
         state.positionMs = pos
         state.bufferedMs = maxOf(pos, player.bufferedPosition)
         state.durationMs = dur

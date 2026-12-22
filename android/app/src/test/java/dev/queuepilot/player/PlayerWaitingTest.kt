@@ -39,6 +39,15 @@ class PlayerWaitingTest {
     }
 
     @Test
+    fun forgottenRefusalsDoNotComeBackAtTheSamePlace() {
+        val refusals = Refusals()
+        refusals.add(PlexDataSource.RefusedException(503), 0)
+        refusals.add(PlexDataSource.RefusedException(503), 0)
+        refusals.forget()
+        assertEquals(0, refusals.count(0))
+    }
+
+    @Test
     fun onlyHttp503Counts() {
         val refusals = Refusals()
         refusals.add(PlexDataSource.RefusedException(404), 0)

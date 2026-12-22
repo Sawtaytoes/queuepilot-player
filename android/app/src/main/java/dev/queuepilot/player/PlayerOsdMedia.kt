@@ -285,6 +285,18 @@ internal class PlayerOsdMedia(
         onScheduleHide(null)
     }
 
+    /** After an error the player still means to play, but only [play] starts it again. */
+    fun isMeantToPlay() = player.playWhenReady && player.playerError == null
+
+    /** Plays; after an error, tries again from the same place. */
+    fun play() {
+        if (player.playerError != null) {
+            host.conversionPlayback.beforeTryingAgain()
+            player.prepare()
+        }
+        player.play()
+    }
+
     fun seekToTarget(positionMs: Long): Long {
         val target = Chapters.seekTarget(positionMs, host.sectionFloor, host.sectionEnd)
         player.seekTo(target)

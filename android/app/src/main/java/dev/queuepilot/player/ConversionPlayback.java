@@ -24,6 +24,12 @@ final class ConversionPlayback {
     return host.playingEntry == null ? "" : host.playingEntry.facts().optString(name);
   }
 
+  /** The viewer tries a failed item again, so a second failure must speak up as the first did. */
+  void beforeTryingAgain() {
+    isDirectPlayHandled = false;
+    host.status.setText("Opening video…");
+  }
+
   /**
    * A file this TV can't play directly: ask, convert on the server, or stop, as Settings → Playback
    * says. Once per item; a failing conversion only says so.
@@ -39,7 +45,8 @@ final class ConversionPlayback {
     if (isDirectPlayHandled) return;
     isDirectPlayHandled = true;
     if (!reason.isConvertible() || host.playingEntry == null) {
-      host.status.setText("This file couldn't be played. " + reason.text());
+      host.status.setText(
+          "This file couldn't be played. " + reason.text() + " Press Play to try again.");
       return;
     }
     host.status.setText(reason.text());

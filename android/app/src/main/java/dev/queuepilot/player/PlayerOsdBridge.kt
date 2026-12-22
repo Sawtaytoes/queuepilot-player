@@ -208,7 +208,7 @@ internal class PlayerOsdBridge private constructor(
 
             PlayerKeyAction.TogglePlayPause -> onTogglePlayPause()
 
-            PlayerKeyAction.PlayOnly -> player.play().also { onPlaybackPausedChanged(true) }
+            PlayerKeyAction.PlayOnly -> media.play().also { onPlaybackPausedChanged(true) }
 
             PlayerKeyAction.PauseOnly -> player.pause().also { onPlaybackPausedChanged(false) }
 
@@ -313,7 +313,7 @@ internal class PlayerOsdBridge private constructor(
     }
 
     override fun onTogglePlayPause() {
-        if (player.playWhenReady) player.pause() else player.play()
+        if (media.isMeantToPlay()) player.pause() else media.play()
         onPlaybackPausedChanged(player.playWhenReady)
     }
 

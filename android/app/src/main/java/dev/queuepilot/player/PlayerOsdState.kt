@@ -111,6 +111,9 @@ internal class PlayerOsdState {
     var isWaiting by mutableStateOf(false)
     var waitingNote by mutableStateOf("")
 
+    /** The video stopped with an error; [statusText] says which. */
+    var isFailed by mutableStateOf(false)
+
     // Playback progress
     var isPlaying by mutableStateOf(false)
     var positionMs by mutableLongStateOf(0L)
