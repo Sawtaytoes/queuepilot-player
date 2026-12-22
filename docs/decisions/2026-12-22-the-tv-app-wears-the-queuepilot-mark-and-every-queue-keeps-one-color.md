@@ -31,12 +31,17 @@
 6. **Continue watching starts at the left edge of the page** under a full-size heading, with the
    media server's name beside it.
 
+## Context
+
+The owner used the app for a day, called it usable, and asked for better sizes and colors, a real
+logo, and screens that feel like home. The app read as unfinished. It had a text symbol in place
+of a logo, a black launch, a picture that ran behind the first rows, long names cut short, and
+headings in a light weight.
+
 ## Why
 
-The app was usable but read as unfinished. It had a text symbol in place of a logo, a black launch, a picture
-that ran behind the first rows, long names cut short, and headings in a light weight. The web app
-already solves these with a logo tile, bold headings, and one color per item, so the TV app now
-follows it.
+The web app already solves these with a logo tile, bold headings, and one color per item, so the
+TV app now follows it.
 
 ## Evidence
 
