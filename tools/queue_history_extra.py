@@ -266,7 +266,6 @@ def run(h):
     s.click("History")
     wait_text("3 sittings in 2 queues · Last 30 days")
     assert get("/_history_requests")[-1] == {"days": 30}
-    wait_text("Every queue · Watch history".upper())
     wait_text("1 locked queue is not shown · Enter PIN")
     spans = [
         m

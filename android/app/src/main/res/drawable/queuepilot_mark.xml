@@ -1,0 +1,8 @@
+<!-- The QueuePilot mark. Drawn by tools/brand-art.mjs; edit that script, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#D97706" android:pathData="M5.5,0H18.5A5.5,5.5 0 0 1 24,5.5V18.5A5.5,5.5 0 0 1 18.5,24H5.5A5.5,5.5 0 0 1 0,18.5V5.5A5.5,5.5 0 0 1 5.5,0Z"/>
+  <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="1.1" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5.3,7.3L11.2,12L5.3,16.7Z"/>
+  <path android:strokeColor="#FDE68A" android:strokeWidth="1.85" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M13.6,7.8H18.9"/>
+  <path android:strokeColor="#FDE68A" android:strokeWidth="1.85" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M13.6,12H18.9"/>
+  <path android:strokeColor="#FDE68A" android:strokeWidth="1.85" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M13.6,16.2H18.9"/>
+</vector>

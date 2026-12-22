@@ -30,7 +30,7 @@ final class HistoryScreen {
 
   void history() {
     host.shell("History");
-    host.heading("Every queue · Watch history", "History");
+    host.heading("", "History");
     host.status.setText("Loading your history…");
     LinearLayout actions = host.ui.row();
     host.content.addView(actions);

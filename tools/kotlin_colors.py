@@ -42,8 +42,9 @@ COPY = re.compile(DOT + r'copy\s*\(')
 # A copy() argument that replaces red, green, or blue; .copy(alpha = ...) stays allowed.
 COMPONENT = re.compile(r'(?:^|,)\s*(red|green|blue)\s*=(?!=)')
 ANY_CONSTRUCTOR = re.compile(r'\bColor\s*\(')
-# In the bridge: a Color(...) that does not hold exactly one TvTheme constant.
-NOT_TOKEN_CONSTRUCTOR = re.compile(r'\bColor\s*\((?!\s*TvTheme' + DOT + r'[A-Z][A-Z0-9_]*\s*\))')
+# In the bridge: a Color(...) that does not hold exactly one TvTheme constant, or one entry of a
+# TvTheme array named by a plain index: Color(TvTheme.QUEUE_COLORS[it]).
+NOT_TOKEN_CONSTRUCTOR = re.compile(r'\bColor\s*\((?!\s*TvTheme' + DOT + r'[A-Z][A-Z0-9_]*\s*(?:\[\s*[a-z]\w*\s*\]\s*)?\))')
 
 
 def lex(text):

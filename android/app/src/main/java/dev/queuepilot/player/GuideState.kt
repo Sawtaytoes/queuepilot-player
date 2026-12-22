@@ -20,7 +20,11 @@ internal data class GuideQueue(
     val people: List<String>,
     val kind: String,
     val playsAs: String,
-    val json: JSONObject
+    val json: JSONObject,
+    /** [audience] with first names, where they tell people apart; read out in full. */
+    val shortAudience: String = audience,
+    /** The queue's place among every queue, which gives it its color. */
+    val color: Int = 0
 )
 
 /** What a queue's row shows. */

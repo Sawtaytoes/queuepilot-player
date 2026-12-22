@@ -26,15 +26,38 @@ final class TitleScreen {
 
   void details(PlexCatalog.Entry entry) {
     host.shell("");
-    // Smaller than a screen heading: a long title still fits two lines at 1080p, then ends in an
-    // ellipsis instead of pushing Play below the fold.
-    TextView title =
-        host.heading(
-            entry.type().equals("episode")
-                ? entry.showTitle().isEmpty() ? "Episode " + entry.episode() : "Episode"
-                : "Your library",
-            entry.primary(),
-            26);
+    ImageView backdrop = TitleBackdrop.add(host);
+    TitleBackdrop.show(host, backdrop, entry);
+    host.ui.gap(host.content, 26);
+    LinearLayout row = host.ui.row();
+    // An episode's still is wide, and every other title has a poster.
+    boolean isWide = entry.type().equals("episode");
+    ImageView image = new ImageView(host);
+    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    image.setBackgroundColor(TvUi.PANEL);
+    row.addView(
+        image,
+        new LinearLayout.LayoutParams(host.dp(isWide ? 320 : 220), host.dp(isWide ? 180 : 330)));
+    host.loadArt(image, entry.thumb(), 1440);
+    LinearLayout info = host.ui.column();
+    info.setPadding(host.dp(32), 0, 0, 0);
+    row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+    info.addView(
+        host.ui.text(
+            (isWide && entry.showTitle().isEmpty()
+                    ? "Episode " + entry.episode()
+                    : DetailFacts.kind(entry))
+                .toUpperCase(java.util.Locale.ROOT),
+            12,
+            TvUi.ACCENT));
+    host.ui.gap(info, 8);
+    // A long title still fits two lines at 1080p, then ends in an ellipsis instead of pushing
+    // Play below the fold.
+    TextView title = host.ui.headline(entry.primary(), 34);
+    info.addView(title);
+    host.ui.gap(info, 8);
+    // A message that this page may show, as when a start fails.
+    host.status = host.ui.text("", 14, TvUi.MUTED);
     title.setTag("details-title");
     title.setMaxLines(2);
     title.setEllipsize(TextUtils.TruncateAt.END);
@@ -43,19 +66,9 @@ final class TitleScreen {
       line.setTag("details-episode");
       line.setMaxLines(2);
       line.setEllipsize(TextUtils.TruncateAt.END);
-      host.content.addView(line);
-      host.ui.gap(host.content, 14);
+      info.addView(line);
+      host.ui.gap(info, 8);
     }
-    LinearLayout row = host.ui.row();
-    ImageView image = new ImageView(host);
-    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    row.addView(image, new LinearLayout.LayoutParams(host.dp(180), host.dp(270)));
-    host.loadArt(image, entry.thumb(), 1440);
-    LinearLayout info = host.ui.column();
-    info.setPadding(host.dp(28), host.dp(4), 0, 0);
-    row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-    info.addView(host.ui.text("Watch with " + host.profileName(), 15, TvUi.MUTED));
-    host.ui.gap(info, 10);
     // Year, rating, length and studio; genres; scores; watch state; director and writer.
     LinearLayout facts = host.ui.column();
     info.addView(facts);
@@ -98,6 +111,8 @@ final class TitleScreen {
               moreButton.post(() -> moreButton.setVisibility(visibility));
           });
     }
+    info.addView(host.ui.text("Watch with " + host.profileName(), 14, TvUi.MUTED));
+    host.ui.gap(info, 10);
     LinearLayout actions = host.ui.row();
     TextView play = host.ui.button("Play", R.drawable.lucide_play, () -> host.playbackLauncher.playEntry(entry), true);
     actions.addView(play);
@@ -138,6 +153,7 @@ final class TitleScreen {
     if (isEpisode) host.titleNavigation.addParentLinks(links, entry);
     host.ui.gap(info, 12);
     info.addView(links);
+    info.addView(host.status);
     host.content.addView(row);
     LinearLayout castArea = host.ui.column();
     host.content.addView(castArea);
@@ -150,6 +166,7 @@ final class TitleScreen {
         facts,
         castArea,
         full -> {
+          TitleBackdrop.show(host, backdrop, full);
           if (!isEpisode) host.titleNavigation.addCollectionLink(links, full);
           host.titleNavigation.restoreFocus(() -> play);
         });
@@ -254,6 +271,7 @@ final class TitleScreen {
             host.runOnUiThread(
                 () -> {
                   if (request != host.generation) return;
+                  TitleBackdrop.show(host, TitleBackdrop.add(host), parent);
                   LinearLayout facts = host.ui.column();
                   header.addView(facts);
                   fillDetailFacts(facts, parent);

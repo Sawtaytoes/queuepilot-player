@@ -9,7 +9,7 @@
    AssMatroskaExtractor, AssCueIndex and BifIndex parse binary formats whose element IDs and
    sentinels look like colors, so they are skipped; the subtitle renderer takes its colors from
    the subtitle file.
-2. The XML colors (window theme and launcher banner) are TvTheme values.
+2. The XML colors (window theme, launcher art, and logo) are TvTheme values.
 3. Auto's formula, recomputed here, gives 85% for a 97 in screen at 6.5 ft and 95% for the
    55 in, 9 ft default, and DisplaySize.java states the same defaults.
 """
@@ -57,7 +57,9 @@ for path in sources:
             for match in pattern.finditer(code):
                 failures.append(f'{path.name}:{number}: color literal {match.group(0)!r}; use TvTheme')
 
-for path in [RES / 'values/colors.xml', RES / 'values/styles.xml', RES / 'drawable/banner.xml']:
+for path in [RES / 'values/colors.xml', RES / 'values/styles.xml', RES / 'values-v31/styles.xml',
+             *(RES / f'drawable/{name}.xml' for name in
+               ('banner', 'launch', 'launcher_foreground', 'queuepilot_lockup', 'queuepilot_mark'))]:
     for value in re.findall(r'#([0-9a-fA-F]{6,8})\b', path.read_text()):
         rgb = int(value[-6:], 16)
         if rgb not in theme_colors:

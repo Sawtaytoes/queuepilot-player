@@ -34,6 +34,20 @@ internal data class WatchingChoice(val people: Set<String>) {
 
 /** The words on Who's watching, kept here so the unit tests read the same text as the screen. */
 internal object WatchingText {
+    /**
+     * [text] with each of [names] cut to its first word, for a narrow column: "Ada Byron, Grace"
+     * is "Ada, Grace". A first word that two people share is not cut, so nobody is ambiguous.
+     */
+    fun shorten(text: String, names: List<String>): String {
+        val firsts = names.groupingBy { first(it) }.eachCount()
+        return names
+            .filter { firsts[first(it)] == 1 && first(it).isNotEmpty() }
+            .sortedByDescending { it.length }
+            .fold(text) { short, name -> short.replace(name, first(name)) }
+    }
+
+    private fun first(name: String): String = name.trim().substringBefore(' ')
+
     /** "Ada", "Ada and Grace", "Ada, Grace, and Lin". */
     fun names(names: List<String>): String = when (names.size) {
         0 -> "Everyone"

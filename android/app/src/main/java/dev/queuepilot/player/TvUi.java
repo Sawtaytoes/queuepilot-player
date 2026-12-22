@@ -92,6 +92,13 @@ final class TvUi {
     return v;
   }
 
+  /** A page's or a section's name: Outfit at its bold weight, as the web apps draw headings. */
+  TextView headline(String value, int size) {
+    TextView v = text(value, size, WHITE);
+    v.setTypeface(size >= 26 ? TvTheme.bold(context) : TvTheme.semibold(context));
+    return v;
+  }
+
   /** Outfit at the medium weight, for titles, labels, and buttons. */
   Typeface medium() {
     return TvTheme.medium(context);
@@ -137,10 +144,13 @@ final class TvUi {
           v.requestFocusFromTouch();
           action.run();
         });
-    view.setBackground(shape(fill, 0, radius));
+    // One pair of drawables per view, so moving focus makes no new ones.
+    GradientDrawable resting = shape(fill, 0, radius);
+    GradientDrawable ringed = shape(fill, TvTheme.FOCUS_RING, radius);
+    view.setBackground(resting);
     view.setOnFocusChangeListener(
         (v, focused) -> {
-          v.setBackground(shape(fill, focused ? TvTheme.FOCUS_RING : 0, radius));
+          v.setBackground(focused ? ringed : resting);
           lift(v, focused);
         });
   }
@@ -154,11 +164,6 @@ final class TvUi {
     v.setPadding(dp(16), dp(10), dp(16), dp(10));
     v.setMinHeight(dp(40));
     focusable(v, action, fill, TvTheme.RADIUS_MD);
-    v.setOnFocusChangeListener(
-        (view, focused) -> {
-          view.setBackground(shape(fill, focused ? TvTheme.FOCUS_RING : 0, TvTheme.RADIUS_MD));
-          lift(view, focused);
-        });
     v.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
     return v;
   }
@@ -226,9 +231,10 @@ final class TvUi {
     if (icon != 0) withIcon(label, icon);
     card.addView(label);
     gap(card, 10);
-    card.addView(title(title, 23));
+    card.addView(headline(title, 23));
     gap(card, 8);
     TextView body = text(description, 15, MUTED);
+    body.setTag("card-body");
     body.setMaxLines(3);
     body.setMinLines(3);
     card.addView(body);
@@ -241,13 +247,12 @@ final class TvUi {
     card.addView(cta);
     // Charcuterie Card: surface.raised with a border.subtle edge; focus draws the ring instead.
     focusable(card, click, PANEL);
-    card.setBackground(outlined(PANEL, TvTheme.BORDER_SUBTLE, TvTheme.RADIUS_LG));
+    GradientDrawable resting = outlined(PANEL, TvTheme.BORDER_SUBTLE, TvTheme.RADIUS_LG);
+    GradientDrawable ringed = shape(PANEL, TvTheme.FOCUS_RING, TvTheme.RADIUS_LG);
+    card.setBackground(resting);
     card.setOnFocusChangeListener(
         (v, focused) -> {
-          v.setBackground(
-              focused
-                  ? shape(PANEL, TvTheme.FOCUS_RING, TvTheme.RADIUS_LG)
-                  : outlined(PANEL, TvTheme.BORDER_SUBTLE, TvTheme.RADIUS_LG));
+          v.setBackground(focused ? ringed : resting);
           lift(v, focused);
         });
     card.setContentDescription(title + ". " + action);

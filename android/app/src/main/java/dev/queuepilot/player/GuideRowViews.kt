@@ -30,12 +30,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +64,12 @@ internal fun Modifier.ring(isFocused: Boolean, color: Color): Modifier = if (isF
     this
 }
 
+/** Cuts a scrolled row at the timeline's sides, and leaves a focused block's lift whole. */
+private fun Modifier.clipSides(): Modifier = drawWithContent {
+    val lift = GuideSize.RowGap.toPx()
+    clipRect(top = -lift, bottom = size.height + lift) { this@drawWithContent.drawContent() }
+}
+
 /** One queue: its name, faces, and audience on the left, its lineup on the timeline. */
 @Composable
 internal fun GuideRowView(
@@ -75,7 +83,7 @@ internal fun GuideRowView(
 ) {
     Row(modifier.fillMaxWidth().height(GuideSize.Row)) {
         GuideHead(queue, state, actions, focusers, Modifier.width(GuideSize.Head).fillMaxHeight())
-        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+        Box(Modifier.weight(1f).fillMaxHeight().clipSides()) {
             val cell = state.cell(queue.id)
             val plan = state.plan(queue.id)
             val row = (cell as? GuideCell.Loaded)?.row
@@ -87,64 +95,6 @@ internal fun GuideRowView(
             // The Now line with a subtle accent glow, at the timeline's start until it scrolls away.
             GuideNowLine(scroll)
             GuideBedtimeNotches(queue, state, scroll)
-        }
-    }
-}
-
-/** The left column: the queue's name, up to three faces, and who it is for. OK: its full queue. */
-@Composable
-private fun GuideHead(
-    queue: GuideQueue,
-    state: GuideState,
-    actions: GuideActions,
-    focusers: GuideFocusers,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    val place = GuideFocus.Head(queue.id)
-    val focus = remember { mutableStateOf(false) }
-    val isFocused by focus
-    GuidePlaceEffect(place, focusers)
-    Column(
-        modifier
-            .padding(end = 10.dp)
-            .guidePlace(place, state, focusers, focus) { actions.openQueue(queue.id) }
-            .semantics(mergeDescendants = true) {
-                contentDescription =
-                    listOf(queue.title, queue.audience, queue.playsAs, "Up next")
-                        .filter { it.isNotBlank() }
-                        .joinToString(". ")
-            }
-            .clip(BlockShape)
-            .background(
-                if (isFocused) colors.surfaceVariant else colors.background.copy(alpha = 0f)
-            )
-            .ring(isFocused, colors.border)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            queue.title,
-            style = type.titleLarge,
-            color = colors.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val people = remember(queue.people) { GuidePeople(queue.people) }
-            if (people.ids.isNotEmpty()) {
-                GuideFaces(people, state, 22.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                queue.audience,
-                style = type.bodyMedium,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -248,6 +198,8 @@ private fun GuideBlockView(
             .fillMaxHeight()
             .zIndex(if (isFocused) 1f else 0f)
             .graphicsLayer {
+                // From its left edge, so the first block's ring stays whole beside the names.
+                transformOrigin = TransformOrigin(0f, 0.5f)
                 scaleX = scale
                 scaleY = scale
                 clip = false
@@ -277,9 +229,9 @@ private fun GuideBlockView(
             Box(
                 Modifier.matchParentSize().background(
                     Brush.horizontalGradient(
-                        0f to scrim.copy(alpha = if (isFocused) 0.82f else 0.92f),
-                        0.60f to scrim.copy(alpha = if (isFocused) 0.35f else 0.55f),
-                        1f to scrim.copy(alpha = if (isFocused) 0f else 0.25f)
+                        0f to scrim.copy(alpha = if (isFocused) 0.88f else 0.94f),
+                        0.60f to scrim.copy(alpha = if (isFocused) 0.58f else 0.74f),
+                        1f to scrim.copy(alpha = if (isFocused) 0.12f else 0.40f)
                     )
                 )
             )
@@ -352,7 +304,7 @@ private fun GuideMessage(
     Row(
         Modifier
             .fillMaxSize()
-            .padding(end = GuideLayout.GAP.dp)
+            .padding(end = GuideSize.PadEnd + GuideLayout.GAP.dp)
             .guidePlace(place, state, focusers, focus) { actions.play(queue.id, 0) }
             .semantics(mergeDescendants = true) {
                 contentDescription = listOf(queue.title, title, detail)

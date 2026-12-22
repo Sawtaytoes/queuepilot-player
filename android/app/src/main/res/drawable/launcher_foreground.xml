@@ -1,0 +1,7 @@
+<!-- The adaptive launcher icon's foreground, on the amber background color. Drawn by tools/brand-art.mjs; edit that script, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="3.03" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M35.58,41.08L51.8,54L35.58,66.93Z"/>
+  <path android:strokeColor="#FDE68A" android:strokeWidth="5.09" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M58.4,42.45H72.97"/>
+  <path android:strokeColor="#FDE68A" android:strokeWidth="5.09" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M58.4,54H72.97"/>
+  <path android:strokeColor="#FDE68A" android:strokeWidth="5.09" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M58.4,65.55H72.97"/>
+</vector>

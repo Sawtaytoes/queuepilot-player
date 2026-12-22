@@ -6,3 +6,4 @@ android/local.properties
 __screenshots__/
 __pycache__/
 *.pyc
+android/.kotlin/

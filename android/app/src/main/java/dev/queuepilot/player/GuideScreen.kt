@@ -296,10 +296,10 @@ internal fun GuideScreen(state: GuideState, actions: GuideActions, modifier: Mod
                 contentPadding =
                     PaddingValues(
                         start = GuideSize.PadStart,
-                        end = GuideSize.PadEnd,
                         top = 4.dp,
                         bottom = 28.dp
                     ),
+                // A block that goes on past the view runs to the screen's edge.
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(
                     GuideSize.RowGap
                 )

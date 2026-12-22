@@ -48,7 +48,7 @@ final class SearchScreen {
   void search(Screen screen) {
     String section = screen.path(), sectionTitle = screen.title();
     host.shell("Search");
-    host.heading(section.isEmpty() ? "Your library" : sectionTitle, "Search");
+    host.heading(section.isEmpty() ? "" : sectionTitle, "Search");
     if (host.profile == null) {
       host.status.setText("Sign in to search your library.");
       return;

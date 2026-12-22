@@ -36,6 +36,23 @@ final class DetailFacts {
     return String.join(", ", names);
   }
 
+  /**
+   * The line under a card's title: its year, or its kind when Plex sends no year. A library or a
+   * folder has none, because its icon already says what it is.
+   */
+  static String kindLine(PlexCatalog.Entry entry) {
+    if (entry.type().equals("library") || entry.type().equals("folder")) return "";
+    String year = entry.facts().optString("year");
+    if (!year.isEmpty()) return year;
+    return kind(entry);
+  }
+
+  /** "Movie", "Show", "Season", "Episode": a title's kind, as a word for the viewer. */
+  static String kind(PlexCatalog.Entry entry) {
+    String kind = entry.type();
+    return kind.isEmpty() ? "" : kind.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + kind.substring(1);
+  }
+
   /** Plex's critic and audience scores, both out of ten. */
   static String ratings(JSONObject facts) {
     List<String> parts = new ArrayList<>();

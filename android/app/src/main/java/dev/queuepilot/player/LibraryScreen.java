@@ -80,7 +80,7 @@ final class LibraryScreen {
           host.dp(32 + LibraryGrid.LETTER_BAR),
           host.content.getPaddingBottom());
     }
-    host.heading("Your library", title);
+    host.heading("", title);
     host.status.setText("Loading your library…");
     if (path.equals("/library/sections")) {
       loadSections(path, title);
@@ -267,11 +267,14 @@ final class LibraryScreen {
     label.setMaxLines(2);
     label.setEllipsize(TextUtils.TruncateAt.END);
     words.addView(label);
-    host.ui.gap(words, 5);
-    TextView detail = host.ui.text(MainActivity.episodeLine(entry, entry.type()), 12, TvUi.MUTED);
-    detail.setMaxLines(2);
-    detail.setEllipsize(TextUtils.TruncateAt.END);
-    words.addView(detail);
+    String line = MainActivity.episodeLine(entry, DetailFacts.kindLine(entry));
+    if (!line.isEmpty()) {
+      host.ui.gap(words, 5);
+      TextView detail = host.ui.text(line, 12, TvUi.MUTED);
+      detail.setMaxLines(2);
+      detail.setEllipsize(TextUtils.TruncateAt.END);
+      words.addView(detail);
+    }
     TextView chip = LibraryChip.view(host, host.ui, entry.facts());
     if (chip != null) {
       host.ui.gap(words, 6);

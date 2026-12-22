@@ -32,9 +32,9 @@ def sorted_items(items,sort):
 def film_xml(f):
     from xml.sax.saxutils import quoteattr
     extra=''.join(f' {k}="{f[k]}"' for k in ('addedAt','originallyAvailableAt','audienceRating','lastViewedAt') if f.get(k))
-    return f'<Video ratingKey="{f["key"]}" type="movie" title={quoteattr(f["title"])} summary={quoteattr(f.get("summary","An invented film for the browsing fixture."))} year="2024" thumb="/art/poster.jpg"{extra}/>'
+    return f'<Video ratingKey="{f["key"]}" type="movie" title={quoteattr(f["title"])} summary={quoteattr(f.get("summary","An invented film for the browsing fixture."))} year="2024" art="/art/backdrop.jpg" thumb="/art/poster.jpg"{extra}/>'
 SECTION_SHOWS=[{'key':'100','title':'Orbit Nine'},{'key':'200','title':'Harbor Lights'}]
-def show_xml(f):return f'<Directory ratingKey="{f["key"]}" key="/library/metadata/{f["key"]}/children" type="show" title="{f["title"]}" thumb="/art/poster.jpg"/>'
+def show_xml(f):return f'<Directory ratingKey="{f["key"]}" key="/library/metadata/{f["key"]}/children" type="show" title="{f["title"]}" art="/art/backdrop.jpg" thumb="/art/poster.jpg"/>'
 # Demos (section 4): a few test clips, organized in folders. Its folder view has nested folders.
 DEMOS=[{'key':'4001','title':'Bass Sweep','addedAt':1690000000},{'key':'4002','title':'Channel Check','addedAt':1690000100},
     {'key':'4003','title':'Color Bars','addedAt':1690000200},{'key':'4004','title':'Motion Test','addedAt':1690000300}]

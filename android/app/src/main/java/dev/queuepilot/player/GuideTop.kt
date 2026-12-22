@@ -6,11 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,11 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -43,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import kotlinx.coroutines.delay
 
 /** What the top of Home describes: the focused block, or the first block of a focused row. */
 internal data class GuideShown(
@@ -78,14 +71,12 @@ internal fun GuideArtImage(
     width: Dp,
     height: Dp,
     actions: GuideActions,
-    modifier: Modifier = Modifier,
-    delayMs: Long = 0
+    modifier: Modifier = Modifier
 ) {
     var image by remember(thumb) { mutableStateOf<ImageBitmap?>(null) }
     val density = LocalDensity.current
     val pixels = with(density) { width.roundToPx() to height.roundToPx() }
     LaunchedEffect(thumb, pixels) {
-        if (delayMs > 0) delay(delayMs)
         actions.art(thumb, pixels.first, pixels.second) { image = it }
     }
     image?.let {
@@ -99,62 +90,7 @@ internal fun GuideArtImage(
     }
 }
 
-/** The focused title's backdrop at the top right, faded into the page. */
-@Composable
-internal fun GuideBackdrop(
-    state: GuideState,
-    actions: GuideActions,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    val thumb = state.shown()?.block?.item?.art?.forBackdrop().orEmpty()
-    BoxWithConstraints(modifier.fillMaxWidth(BACKDROP_SHARE).height(BACKDROP_HEIGHT)) {
-        GuideArtImage(
-            thumb,
-            maxWidth,
-            maxHeight,
-            actions,
-            Modifier.matchParentSize().graphicsLayer { alpha = BACKDROP_ALPHA },
-            delayMs = BACKDROP_DELAY_MS
-        )
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.horizontalGradient(
-                    0f to colors.background,
-                    0.35f to colors.background.copy(alpha = 0.70f),
-                    1f to colors.background.copy(alpha = 0f)
-                )
-            )
-        )
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0.50f to colors.background.copy(alpha = 0f),
-                    1f to colors.background
-                )
-            )
-        )
-        // Soft corner scrim so bright hero art never washes out the top-right clock and date.
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .size(300.dp, 156.dp)
-                .drawBehind {
-                    drawRect(
-                        Brush.radialGradient(
-                            0f to colors.background.copy(alpha = 0.84f),
-                            0.55f to colors.background.copy(alpha = 0.45f),
-                            1f to colors.background.copy(alpha = 0f),
-                            center = Offset(size.width, 0f),
-                            radius = size.height
-                        )
-                    )
-                }
-        )
-    }
-}
-
-/** The focused title: whose queue, its name, its line, and when it plays; the clock beside. */
+/** The focused title: its queue, its name, its line, and when it plays; the clock beside. */
 @Composable
 internal fun GuideHero(state: GuideState, actions: GuideActions, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -177,12 +113,12 @@ internal fun GuideHero(state: GuideState, actions: GuideActions, modifier: Modif
         val isLast = shown.index == shown.plan.blocks.lastIndex
         Column(Modifier.padding(top = 16.dp, end = 200.dp)) {
             Text(
-                listOf(shown.queue.title, shown.queue.audience, GuideText.place(shown.index))
+                listOf(shown.queue.title, GuideText.place(shown.index))
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                     .uppercase(LocalConfiguration.current.locales[0]),
                 style = type.labelMedium,
-                color = colors.secondary,
+                color = QueuePilotTvColors.queue(shown.queue.color),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -358,7 +294,3 @@ internal fun WatchingControl(
 }
 
 private const val MAX_FACES = 3
-private const val BACKDROP_SHARE = 0.70f
-private val BACKDROP_HEIGHT = 300.dp
-private const val BACKDROP_ALPHA = 1.0f
-private const val BACKDROP_DELAY_MS = 150L

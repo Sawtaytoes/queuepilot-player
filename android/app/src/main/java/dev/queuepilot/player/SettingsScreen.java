@@ -56,7 +56,7 @@ final class SettingsScreen {
 
   void settings() {
     host.shell("Settings");
-    host.heading("QueuePilot TV", "Settings");
+    host.heading("", "Settings");
     host.status.setText("Playback preview · " + versionName());
     LinearLayout row = host.horizontal();
     row.addView(

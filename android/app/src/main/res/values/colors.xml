@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The two theme colors the window needs before any Java runs: the launch background and the
-     platform accent (text cursors and selection handles). They copy TvTheme.SURFACE_BASE and
-     TvTheme.ACCENT_CONTENT, which name their Charcuterie tokens; tools/theme_check.py keeps
-     them equal. -->
+<!-- The colors the system needs before any Java runs: the launch background, the platform accent
+     (text cursors and selection handles), and the launcher icon's tile. They copy
+     TvTheme.SURFACE_SUNKEN, TvTheme.ACCENT_CONTENT and TvTheme.BRAND_TILE; tools/theme_check.py
+     keeps them equal. -->
 <resources>
-  <color name="surface_base">#131822</color>
+  <color name="surface_sunken">#0B0F16</color>
   <color name="accent_content">#A3CF68</color>
+  <color name="brand_tile">#D97706</color>
 </resources>

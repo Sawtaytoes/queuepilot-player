@@ -222,6 +222,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   @Override
   public void onCreate(Bundle state) {
+    // The manifest's LaunchTheme shows the logo until the first frame; the app draws on AppTheme.
+    setTheme(R.style.AppTheme);
+    getWindow().setBackgroundDrawableResource(R.color.surface_sunken);
     super.onCreate(state);
     DebugChecks.install(this);
     ui = new TvUi(this);
@@ -443,16 +446,20 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     root.addView(railScroll, new FrameLayout.LayoutParams(dp(RAIL_COLLAPSED), -1));
     LinearLayout brand = ui.row();
     brand.setGravity(Gravity.CENTER_VERTICAL);
-    brand.setPadding(dp(15), 0, 0, 0);
-    TextView mark = ui.title("◉", 20);
-    brand.addView(mark);
+    // The tile is wider than an entry's 22 dp icon, so it starts further left to share its center.
+    brand.setPadding(dp(11), 0, 0, 0);
+    ImageView mark = new ImageView(this);
+    mark.setImageResource(R.drawable.queuepilot_mark);
+    mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    brand.addView(mark, new LinearLayout.LayoutParams(dp(30), dp(30)));
     TextView name = ui.title("QueuePilot", 20);
-    name.setPadding(dp(12), 0, 0, 0);
+    name.setTypeface(TvTheme.semibold(this));
+    name.setPadding(dp(11), 0, 0, 0);
     name.setSingleLine(true);
     brand.addView(name);
     railLabels.add(name);
     rail.addView(brand);
-    ui.gap(rail, 36);
+    ui.gap(rail, 30);
     nav(rail, "Home", R.drawable.lucide_house, selected, () -> home());
     nav(
         rail,
@@ -647,7 +654,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       content.addView(ui.text(eyebrow.toUpperCase(Locale.ROOT), 12, TvUi.ACCENT));
       ui.gap(content, 8);
     }
-    TextView heading = ui.title(title, size);
+    TextView heading = ui.headline(title, size);
     content.addView(heading);
     ui.gap(content, 8);
     status = ui.text("", 14, TvUi.MUTED);
@@ -658,7 +665,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   void section(String title) {
     ui.gap(content, 26);
-    content.addView(ui.title(title, 23));
+    content.addView(ui.headline(title, 23));
     ui.gap(content, 16);
   }
 

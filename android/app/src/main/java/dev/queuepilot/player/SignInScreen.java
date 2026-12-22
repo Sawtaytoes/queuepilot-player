@@ -1,6 +1,7 @@
 package dev.queuepilot.player;
 
 import android.os.SystemClock;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.Locale;
@@ -22,9 +23,17 @@ final class SignInScreen {
 
   void welcome() {
     host.centered(
-        "QueuePilot TV",
+        "",
         "Your people. Your queues.",
         "Connect your Plex library to start watching. Sign in on your phone with a short TV code.");
+    ImageView logo = new ImageView(host);
+    logo.setImageResource(R.drawable.queuepilot_lockup);
+    logo.setScaleType(ImageView.ScaleType.FIT_START);
+    logo.setAdjustViewBounds(true);
+    logo.setContentDescription("QueuePilot");
+    LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, host.dp(44));
+    size.bottomMargin = host.dp(26);
+    host.content.addView(logo, 0, size);
     LinearLayout actions = host.ui.row();
     host.content.addView(actions);
     host.ui.action(actions, "Sign in with Plex", () -> host.navigate(new Screen("signin")), true);

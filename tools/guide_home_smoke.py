@@ -375,7 +375,7 @@ UNREACHABLE='QueuePilot couldn\'t be reached. Your library is still here, and Wa
 wait_text(UNREACHABLE);assert not heads(),('No queue rows without QueuePilot or a saved copy',heads())
 assert 'Saved queues · reconnect to start playback' not in texts()
 focus_is('the Watching control',lambda f:f==EVERYONE or f.startswith('Watching, '))
-wait(lambda:any(t.endswith('CONTINUE WATCHING') for t in texts()),'Continue watching')
+wait(lambda:any(t=='Continue watching' for t in texts()),'Continue watching')
 s.shot('guide-queuepilot-down-no-saved-copy')
 s.post('_online');s.adb('shell','input','keyevent','3');s.wait_backgrounded();s.launch();s.home(30)
 wait(lambda:len(heads())==5,'the rows once QueuePilot is back');assert UNREACHABLE not in texts()

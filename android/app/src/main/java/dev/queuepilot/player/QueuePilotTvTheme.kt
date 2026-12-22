@@ -133,4 +133,9 @@ internal object QueuePilotTvColors {
     val contentMuted = Color(TvTheme.CONTENT_MUTED)
     val audioSparkline = Color(TvTheme.AUDIO_SPARKLINE)
     val surfaceOverlay = Color(TvTheme.SURFACE_OVERLAY)
+
+    /** A queue's own color, by its place among every queue. */
+    fun queue(index: Int): Color = queues[index.mod(queues.size)]
+
+    private val queues = TvTheme.QUEUE_COLORS.indices.map { Color(TvTheme.QUEUE_COLORS[it]) }
 }

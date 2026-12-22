@@ -133,9 +133,10 @@ def key(code):
 
 for _ in range(len(everything) + 1):
     key(20)
-wait_text("DEMO CINEMA · CONTINUE WATCHING")
+wait_text("Continue watching")
+wait_text("Demo Cinema")
 wait_text("S1 · E9 · The signal")
-assert "CONTINUE WATCHING" not in texts() and not any("PLEX" in x for x in texts()), (
+assert not any("PLEX" in x.upper() for x in texts()), (
     "The continue row names its server, not the provider"
 )
 s.shot("home-continuation")

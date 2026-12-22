@@ -148,4 +148,13 @@ class WatchingChoiceTest {
         WatchingStart.claimProcess()
         assertFalse(WatchingStart.claimProcess())
     }
+
+    @Test
+    fun aNarrowColumnShowsFirstNamesWhereTheyTellPeopleApart() {
+        val people = listOf("Ada Byron", "Grace", "Lin Park", "Lin Ochoa")
+        assertEquals("Ada, Grace", WatchingText.shorten("Ada Byron, Grace", people))
+        assertEquals("Ada, Lin Park", WatchingText.shorten("Ada Byron, Lin Park", people))
+        assertEquals("Anybody", WatchingText.shorten("Anybody", people))
+        assertEquals("Ada Byron", WatchingText.shorten("Ada Byron", emptyList()))
+    }
 }

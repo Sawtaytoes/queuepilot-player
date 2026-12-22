@@ -148,23 +148,28 @@ internal class GuideHome(private val host: MainActivity) : GuideActions {
     private fun listed(origin: String, all: JSONObject, shown: JSONObject, refreshAll: Boolean) {
         val isSaved = all.optBoolean("cached")
         val list = shown.optJSONArray("queues") ?: JSONArray()
+        val people = GuideJson.people(host.queuePeople)
+        val everyId = GuideJson.queueIds(all)
         val queues =
             (0 until list.length()).mapNotNull { list.optJSONObject(it) }.map { json ->
                 host.knownQueues[json.optString("id")] = json
+                val audience = host.queueCards.queueAudience(json)
                 GuideQueue(
                     id = json.optString("id"),
                     title = json.optString("title", "Movies & Shows"),
-                    audience = host.queueCards.queueAudience(json),
+                    audience = audience,
                     people = GuideJson.ids(json.optJSONArray("people")),
                     kind = json.optString("kind"),
                     playsAs = QueueList.playsAs(json.optString("playsAs")),
-                    json = json
+                    json = json,
+                    shortAudience = WatchingText.shorten(audience, people.map { it.name }),
+                    color = everyId.indexOf(json.optString("id")).coerceAtLeast(0)
                 )
             }
         state.totalQueues = all.optJSONArray("queues")?.length() ?: queues.size
         state.queues = queues
         state.watching = watching()
-        state.names = GuideJson.people(host.queuePeople).associate { it.id to it.name }
+        state.names = people.associate { it.id to it.name }
         state.bedtimes = GuideBedtime.read(host.queuePeople, all.optString("timeZone"))
         state.notice =
             when {

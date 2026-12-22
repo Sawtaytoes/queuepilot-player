@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 draws its own launch screen from the launcher icon; keep it on the page color. -->
+<resources>
+  <style name="LaunchTheme" parent="AppTheme">
+    <item name="android:windowSplashScreenBackground">@color/surface_sunken</item>
+  </style>
+</resources>

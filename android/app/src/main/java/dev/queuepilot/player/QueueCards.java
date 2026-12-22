@@ -74,7 +74,7 @@ final class QueueCards {
         area.addView(row);
         host.ui.gap(area, 18);
       }
-      LinearLayout card = queueCard(list.get(i), width, origin);
+      LinearLayout card = queueCard(list.get(i), width, origin, colorOf(list.get(i), allQueues));
       row.addView(withFullQueue(card, list.get(i)));
       if (first == null) {
         first = card;
@@ -90,6 +90,16 @@ final class QueueCards {
               17,
               TvUi.MUTED));
     return first;
+  }
+
+  /** The queue's own color, the same one its row has on Home. */
+  private static int colorOf(JSONObject queue, JSONArray all) {
+    int place = 0;
+    for (int i = 0; all != null && i < all.length(); i++) {
+      JSONObject other = all.optJSONObject(i);
+      if (other != null && other.optString("id").equals(queue.optString("id"))) place = i;
+    }
+    return TvTheme.queueColor(place);
   }
 
   /** A queue card with its "Up next" action beneath it, as one column in a row or grid. */
@@ -115,7 +125,7 @@ final class QueueCards {
     return full;
   }
 
-  private LinearLayout queueCard(JSONObject queue, int width, String origin) {
+  private LinearLayout queueCard(JSONObject queue, int width, String origin, int color) {
     String kind = queue.optString("kind").equals("rules") ? "Rules" : "Picks";
     boolean isLocked = queue.optBoolean("isLocked");
     LinearLayout card =
@@ -147,7 +157,20 @@ final class QueueCards {
         faces.addView(face);
         host.loadQueueAvatar(face, people.optString(j), origin);
       }
-    card.addView(faces, 1);
+    // Its people under the queue's name: their faces, then their names beside them.
+    TextView body = card.findViewWithTag("card-body");
+    int place = card.indexOfChild(body);
+    card.removeView(body);
+    body.setMinLines(1);
+    body.setMaxLines(1);
+    body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    body.setPadding(host.dp(10), 0, 0, 0);
+    faces.setGravity(Gravity.CENTER_VERTICAL);
+    faces.addView(body, new LinearLayout.LayoutParams(0, -2, 1));
+    card.addView(faces, place, new LinearLayout.LayoutParams(-1, -2));
+    TextView eyebrow = card.findViewWithTag("card-eyebrow");
+    eyebrow.setTextColor(color);
+    eyebrow.setCompoundDrawableTintList(eyebrow.getTextColors());
     // Titles repeat, so the spoken name carries the audience and the profile too.
     card.setContentDescription(
         queue.optString("title", "Movies & Shows")

@@ -188,6 +188,14 @@ internal object GuideJson {
         (0 until (list?.length() ?: 0)).map { list?.optString(it).orEmpty() }
             .filter { it.isNotEmpty() }
 
+    /** Every queue's id, in the server's order. */
+    fun queueIds(json: JSONObject): List<String> {
+        val list = json.optJSONArray("queues")
+        return (0 until (list?.length() ?: 0)).map {
+            list?.optJSONObject(it)?.optString("id").orEmpty()
+        }
+    }
+
     /** QueuePilot's `people`, each by id and name; a person with no name is named by the id. */
     fun people(list: JSONArray?): List<WatchingPerson> =
         (0 until (list?.length() ?: 0)).mapNotNull { i ->

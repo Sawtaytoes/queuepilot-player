@@ -3,6 +3,7 @@ package dev.queuepilot.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -41,6 +42,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -155,13 +157,13 @@ private fun Header(state: WatchingState, isCompact: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                "QUEUEPILOT",
-                style = type.labelMedium,
-                color = colors.secondary,
-                maxLines = 1
+            Image(
+                painterResource(R.drawable.queuepilot_lockup),
+                contentDescription = "QueuePilot",
+                contentScale = ContentScale.FillHeight,
+                modifier = Modifier.height(if (isCompact) 22.dp else 30.dp)
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(if (isCompact) 6.dp else 12.dp))
             Text(
                 "Who's watching?",
                 style = if (isCompact) type.headlineSmall else type.displaySmall,

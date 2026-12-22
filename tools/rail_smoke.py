@@ -56,7 +56,7 @@ for entry in ENTRIES:
     covered=s.ink(image,bounds(node))
     assert covered>0.02,(entry+' draws no icon',covered)
 texts=[n.get('text') for n in rail(root).iter('node') if n.get('text')]
-assert texts==['◉'],('Labels must be hidden while collapsed',texts)
+assert texts==[],('Labels must be hidden while collapsed',texts)
 s.shot('rail-collapsed-'+label)
 
 # Moving left onto the rail lands on the selected entry, not the nearest one, and expands it.

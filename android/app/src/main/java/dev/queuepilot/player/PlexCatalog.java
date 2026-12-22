@@ -505,6 +505,8 @@ final class PlexCatalog {
     "childCount",
     "viewCount",
     "tagline",
+    // The wide picture behind the title page.
+    "art",
     // An extra's kind (/library/metadata/<key>/extras), and the library an item belongs to.
     "extraType",
     "subtype",

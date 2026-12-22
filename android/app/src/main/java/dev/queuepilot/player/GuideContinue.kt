@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +37,9 @@ import androidx.tv.material3.Text
 private val TileWidth = 200.dp
 private val TileHeight = 112.dp
 
+/** Room around the cards, so the row does not cut a focused card's lift, ring, or shadow. */
+private val TilePad = 10.dp
+
 /** The media server's own Continue watching row, under the guide. OK opens the title. */
 @Composable
 internal fun GuideContinue(
@@ -49,28 +51,36 @@ internal fun GuideContinue(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val entries = state.continues.orEmpty().take(state.tiles)
-    Column(modifier.padding(start = GuideSize.Head, top = 18.dp)) {
+    Column(modifier.padding(top = 22.dp)) {
         // The media server's own row: it names that server, never the provider, and never
         // implies that a queue plays it next.
-        val source = state.source.ifEmpty { null }
-        Text(
-            listOfNotNull(source, "Continue watching").joinToString(" · ")
-                .uppercase(LocalConfiguration.current.locales[0]),
-            style = type.labelMedium,
-            color = colors.secondary,
-            modifier = Modifier.semantics { heading() }
-        )
-        Spacer(Modifier.height(8.dp))
+        Row(Modifier.padding(start = TilePad), verticalAlignment = Alignment.Bottom) {
+            Text(
+                "Continue watching",
+                style = type.headlineSmall,
+                color = colors.onBackground,
+                modifier = Modifier.alignByBaseline().semantics { heading() }
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                state.source,
+                style = type.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline()
+            )
+        }
+        Spacer(Modifier.height(6.dp))
         if (state.continueNote.isNotEmpty() || entries.isEmpty()) {
             Text(
                 state.continueNote.ifEmpty { "Nothing to continue yet." },
                 style = type.bodyLarge,
-                color = colors.onSurfaceVariant
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = TilePad)
             )
             return@Column
         }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(TilePad),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Each card is keyed by its title, so a focused card keeps its focus when the row

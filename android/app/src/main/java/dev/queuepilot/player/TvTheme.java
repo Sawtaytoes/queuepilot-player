@@ -74,8 +74,15 @@ final class TvTheme {
   static final int ACCENT_BORDER = 0xff5b7a2d;
   /** {@code categorical.4.content} at 35%: soft glow for the Now line and timeline knob. */
   static final int ACCENT_GLOW = 0x59a3cf68;
-  /** Audio bitrate sparkline stroke in the player Info panel (Charcuterie categorical blue). */
-  static final int AUDIO_SPARKLINE = 0xff6fa8f5;
+  /** Audio bitrate sparkline stroke in the player Info panel ({@code categorical.7.content}). */
+  static final int AUDIO_SPARKLINE = 0xff7bc8ff;
+
+  // Brand: the QueuePilot mark, the same two-tone tile as the web app's icon. Only the logo
+  // (tools/brand-art.mjs) uses these; no control or text does.
+  /** The mark's amber tile, and the launcher icon's background. */
+  static final int BRAND_TILE = 0xffd97706;
+  /** The mark's three queue lines. */
+  static final int BRAND_LINES = 0xfffde68a;
 
   // Danger: Charcuterie's intent.danger in the same scheme and variant (tokens at Charcuterie
   // db44bcd). Compose's error roles use them; no View screen draws an error color yet.
@@ -182,6 +189,22 @@ final class TvTheme {
     0xffac5857, 0xffa3612a, 0xff876e06, 0xff168058, 0xff007d85, 0xff2577a9, 0xff626bb2,
     0xff8960a2, 0xffa25881
   };
+
+  /** {@code surface.sunken} at 100%, 60%, and 20%: the page's edge over a title's backdrop. */
+  static final int[] PAGE_FADE = {SURFACE_SUNKEN, 0x990b0f16, 0x330b0f16};
+
+  /**
+   * A queue's own color on Home and in Watching, by its place among every queue: the hues of
+   * {@link #CHIP_CONTENT}, ordered so that neighbors are far apart.
+   */
+  static final int[] QUEUE_COLORS = {
+    CHIP_CONTENT[5], CHIP_CONTENT[2], CHIP_CONTENT[8], CHIP_CONTENT[4], CHIP_CONTENT[1],
+    CHIP_CONTENT[7], CHIP_CONTENT[3], CHIP_CONTENT[0], CHIP_CONTENT[6]
+  };
+
+  static int queueColor(int index) {
+    return QUEUE_COLORS[Math.floorMod(index, QUEUE_COLORS.length)];
+  }
 
   /** Video letterboxing: black, not a theme surface, so bars never tint the picture. */
   static final int VIDEO_BACKDROP = 0xff000000;

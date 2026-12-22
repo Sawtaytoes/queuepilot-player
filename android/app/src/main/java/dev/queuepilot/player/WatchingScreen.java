@@ -23,7 +23,7 @@ final class WatchingScreen {
 
   void queues() {
     host.shell("Watching");
-    host.heading("QueuePilot", "Your watching queues");
+    host.heading("", "Your watching queues");
     String origin = host.prefs().getString("queue-origin", "");
     if (origin.isEmpty()) {
       host.status.setText("Connect your QueuePilot server to see your queues here.");

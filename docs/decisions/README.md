@@ -5,6 +5,7 @@ the reasons and evidence for one choice. A later record supersedes an earlier on
 is never rewritten to change its meaning. Product decisions that name the household live in
 the private project notes, not here.
 
+- [2026-12-22 The TV app wears the QueuePilot mark, and every queue keeps one color](2026-12-22-the-tv-app-wears-the-queuepilot-mark-and-every-queue-keeps-one-color.md)
 - [2026-12-22 The TV screens stay in Compose after a benchmark, and every install compiles the app](2026-12-22-the-tv-screens-stay-in-compose-after-a-benchmark-and-every-install-compiles-the-app.md)
 - [2026-12-21 A poster card's text sits inside its focus ring](2026-12-21-a-poster-cards-text-sits-inside-its-focus-ring.md)
 - [2026-12-21 Up from the player timeline hides the controls, and a skip numeral is part of its icon](2026-12-21-up-from-the-player-timeline-hides-the-controls-and-a-skip-numeral-is-part-of-its-icon.md)
