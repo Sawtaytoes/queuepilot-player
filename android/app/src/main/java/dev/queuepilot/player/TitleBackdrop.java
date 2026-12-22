@@ -50,6 +50,8 @@ final class TitleBackdrop {
     // The page's own listener, not the window's: it goes away with the page.
     view.setTranslationY(-page.getScrollY());
     page.setOnScrollChangeListener((v, x, y, oldX, oldY) -> view.setTranslationY(-y));
+    // A lazy page scrolls its list, not a view.
+    if (host.lazyPage != null) host.lazyPage.followScroll(y -> view.setTranslationY(-y));
     int request = host.generation;
     ArtworkLoader.load(
         host,

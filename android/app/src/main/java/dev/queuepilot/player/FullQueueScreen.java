@@ -69,7 +69,7 @@ final class FullQueueScreen {
   }
 
   void fullQueue(String setId, String title) {
-    host.shell("Watching");
+    LazyPage page = LazyPage.open(host, "Watching");
     JSONObject queue = queueFor(setId, title);
     String audience = queue.has("people") ? host.queueCards.queueAudience(queue) : "";
     host.heading(audience.isEmpty() ? "Queue" : "Queue · " + audience, title);
@@ -79,8 +79,6 @@ final class FullQueueScreen {
     host.content.addView(actions, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout notes = host.ui.column();
     host.content.addView(notes);
-    LinearLayout area = host.ui.column();
-    host.content.addView(area);
     if (needsQueueConnection(actions, "this queue")) return;
     // No profile gate: the server reads every queue as the profile the queue plays as. A queue
     // locked on the TV answers 423 until the household TV PIN is entered.
@@ -99,7 +97,7 @@ final class FullQueueScreen {
                     proof);
             host.runOnUiThread(
                 () -> {
-                  if (request == host.generation) drawFullQueue(full, queue, actions, notes, area);
+                  if (request == host.generation) drawFullQueue(full, queue, actions, notes, page);
                 });
           } catch (Exception error) {
             host.runOnUiThread(
@@ -130,8 +128,8 @@ final class FullQueueScreen {
       JSONObject queue,
       LinearLayout actions,
       LinearLayout notes,
-      LinearLayout area) {
-    drawFullQueue(full, queue, actions, notes, area, false);
+      LazyPage page) {
+    drawFullQueue(full, queue, actions, notes, page, false);
   }
 
   /** Draws the page; after a switch between Up next and the whole queue, the switch keeps focus. */
@@ -140,7 +138,7 @@ final class FullQueueScreen {
       JSONObject queue,
       LinearLayout actions,
       LinearLayout notes,
-      LinearLayout area,
+      LazyPage page,
       boolean isSwitched) {
     QueueDetail.Summary summary = QueueDetail.summarize(full);
     String setId = queue.optString("id");
@@ -169,8 +167,8 @@ final class FullQueueScreen {
                 R.drawable.lucide_list_ordered,
                 () -> {
                   wholeQueueSetId = wholeQueueSetId.equals(setId) ? "" : setId;
-                  drawFullQueue(full, queue, actions, notes, area, true);
-                  fadeIn(area);
+                  drawFullQueue(full, queue, actions, notes, page, true);
+                  fadeIn(page.getRowsView());
                 },
                 false);
         switcher.setTag("whole-queue-switch");
@@ -192,8 +190,8 @@ final class FullQueueScreen {
               () -> {
                 host.isWatchedShown = !host.isWatchedShown;
                 foldLabel(fold[0], summary.watched());
-                host.fullQueueItems.drawFullQueueItems(full, queue, area);
-                fadeIn(area);
+                host.fullQueueItems.drawFullQueueItems(full, queue, page);
+                fadeIn(page.getRowsView());
               },
               false);
       foldLabel(fold[0], summary.watched());
@@ -222,16 +220,17 @@ final class FullQueueScreen {
       note(notes, "Showing the first " + summary.items() + " items of a longer queue.");
     // The page opens at the viewer's place: the item chosen last, else the next item. Taking
     // focus from touch also scrolls it into view after a pointer tap.
-    View target =
+    Integer target =
         isWhole
-            ? host.fullQueueItems.drawFullQueueItems(full, queue, area)
-            : host.fullQueueItems.drawUpNext(full, queue, upNext, area);
+            ? host.fullQueueItems.drawFullQueueItems(full, queue, page)
+            : host.fullQueueItems.drawUpNext(full, queue, upNext, page);
     // After a switch the switch never left the screen, so it keeps its focus.
     if (isSwitched && switcher != null) return;
-    View focus = target == null ? play : target;
-    focus.post(
+    play.post(
         () -> {
-          if (focus.isAttachedToWindow()) focus.requestFocusFromTouch();
+          if (!play.isAttachedToWindow()) return;
+          if (target == null) play.requestFocusFromTouch();
+          else page.focusCard(target, true);
         });
   }
 
@@ -285,9 +284,9 @@ final class FullQueueScreen {
   }
 
   /** A redrawn list fades in, so the viewer sees that it changed. */
-  private static void fadeIn(View area) {
-    area.setAlpha(0f);
-    area.animate().alpha(1f).setDuration(180).start();
+  private static void fadeIn(View rows) {
+    rows.setAlpha(0f);
+    rows.animate().alpha(1f).setDuration(180).start();
   }
 
   private void foldLabel(TextView fold, int watched) {
@@ -311,21 +310,5 @@ final class FullQueueScreen {
     TextView note = host.ui.text(text, 14, TvUi.MUTED);
     host.ui.withIcon(note, R.drawable.lucide_info);
     parent.addView(note);
-  }
-
-  View lineupDivider(JSONObject full, long lineupMs) {
-    LinearLayout box = host.ui.column();
-    box.setPadding(host.dp(20), host.dp(16), host.dp(20), host.dp(16));
-    box.setBackground(host.ui.shape(TvTheme.ACCENT_SURFACE, TvTheme.ACCENT_BORDER, 9));
-    TextView title = host.ui.title("Tonight's lineup ends here", 17);
-    title.setTextColor(TvUi.ACCENT);
-    box.addView(title);
-    host.ui.gap(box, 8);
-    box.addView(host.ui.text(QueueDetail.lineupNote(full, lineupMs), 14, TvUi.MUTED));
-    box.setTag("lineup-end");
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.setMargins(0, host.dp(10), host.dp(14), host.dp(18));
-    box.setLayoutParams(lp);
-    return box;
   }
 }

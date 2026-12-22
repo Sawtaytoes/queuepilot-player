@@ -294,9 +294,9 @@ final class TitleScreen {
                   host.titleNavigation.addWatchedButton(row, parent, facts);
                   if (parent.type().equals("show")) host.titleNavigation.addCollectionLink(row, parent);
                   header.addView(row);
-                  LibraryGrid.Grid shown = host.libraryGrid.grid;
+                  LibraryGrid.Grid shown = host.libraryGrid.getGrid();
                   host.titleNavigation.restoreFocus(
-                      () -> shown == null ? null : shown.cards.get(shown.start));
+                      () -> shown == null ? null : shown.restingFocus());
                   LinearLayout cast = host.ui.column();
                   header.addView(cast);
                   host.castPanel.fillCastRow(cast, parent);
@@ -310,7 +310,7 @@ final class TitleScreen {
                             extras,
                             row,
                             0,
-                            () -> shown == null ? null : shown.cards.get(shown.start));
+                            () -> shown == null ? null : shown.restingFocus());
                   }
                   host.ui.gap(header, 22);
                 });

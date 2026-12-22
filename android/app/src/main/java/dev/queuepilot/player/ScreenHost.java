@@ -56,6 +56,9 @@ interface ScreenHost {
   /** The view the screen on show remembered focusing before it was left, or null. */
   View rememberedView();
 
+  /** Scrolls a page of cards ({@link LazyPage}) to its top, on its next frame. */
+  void scrollPageToTop();
+
   /** True, once, when the screen on show was reopened because its title ended. */
   boolean takeExtrasFocus();
 

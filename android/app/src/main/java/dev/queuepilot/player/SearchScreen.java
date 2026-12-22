@@ -233,7 +233,7 @@ final class SearchScreen {
       host.ui.gap(results, 12);
       LinearLayout row = host.horizontalIn(results);
       for (PlexCatalog.Entry entry : entries) {
-        View card = host.libraryScreen.poster(entry, -1);
+        View card = host.libraryScreen.poster(entry);
         row.addView(card);
         if (first == null) first = card;
       }

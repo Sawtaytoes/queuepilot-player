@@ -136,6 +136,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         public android.app.Activity activity() { return MainActivity.this; }
         public TvUi ui() { return ui; }
         public int generation() { return generation; }
+        public void scrollPageToTop() { if (lazyPage != null) lazyPage.post(lazyPage::scrollToTop); }
         public String server() { return MainActivity.this.server(); }
         public String token() { return MainActivity.this.token(); }
         public String profileName() { return MainActivity.this.profileName(); }
@@ -162,7 +163,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           String key = focusMemory.getOrDefault(current, "");
           return key.isEmpty() ? null : rememberedFocus(getWindow().getDecorView(), key);
         }
-        public View poster(PlexCatalog.Entry entry) { return libraryScreen.poster(entry, -1); }
+        public View poster(PlexCatalog.Entry entry) { return libraryScreen.poster(entry); }
         public int posterWidth() { return itemWidth(columns(5)); }
         public boolean takeExtrasFocus() {
           boolean isEnded = extrasFocus != null && extrasFocus == current;
@@ -408,6 +409,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private LinearLayout rail;
   FrameLayout shellRoot;
   FrameLayout contentScroll;
+  /** The screen on show when it is a page of many cards, or null. */
+  LazyPage lazyPage;
   private View railSelected;
   private final List<View> railLabels = new ArrayList<>();
   private boolean isRailExpanded;
@@ -417,6 +420,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(TvUi.BG);
     shellRoot = root;
+    lazyPage = null;
     ScrollView scroll = new ScrollView(this);
     contentScroll = scroll;
     scroll.setFillViewport(true);
@@ -1105,6 +1109,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @android.annotation.SuppressLint("RestrictedApi")
   public boolean dispatchKeyEvent(KeyEvent event) {
     if (playerOsd != null && panels.isEmpty() && playerOsd.onKey(event)) return true;
+    if (playerView == null && lazyPage != null && lazyPage.onKey(event)) return true;
     return super.dispatchKeyEvent(event);
   }
 

@@ -2,8 +2,6 @@ package dev.queuepilot.player;
 
 import android.text.TextUtils;
 import android.view.View;
-import android.view.ViewParent;
-import android.widget.ScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -92,7 +90,7 @@ final class RecentlyAddedRow {
     LinearLayout row = host.horizontalIn(area);
     for (View card : cards) row.addView(card);
     ui.gap(area, 18);
-    takeFocus(cards.get(0), area, isFresh, gridFirst);
+    takeFocus(cards.get(0), isFresh, gridFirst);
   }
 
   /**
@@ -100,19 +98,14 @@ final class RecentlyAddedRow {
    * first card, and Back from a title opened here lands on its card again. The screen then shows
    * from its top, with the library's tools.
    */
-  private void takeFocus(View first, View area, boolean isFresh, Supplier<View> gridFirst) {
+  private void takeFocus(View first, boolean isFresh, Supplier<View> gridFirst) {
     View focused = host.activity().getCurrentFocus();
     if (focused != null && focused != gridFirst.get()) return;
     View remembered = host.rememberedView();
     View target = remembered != null && holds(remembered) ? remembered : isFresh ? first : null;
     if (target == null) return;
     target.requestFocus();
-    for (ViewParent at = area.getParent(); at != null; at = at.getParent())
-      if (at instanceof ScrollView) {
-        ScrollView scroll = (ScrollView) at;
-        scroll.post(() -> scroll.scrollTo(0, 0));
-        return;
-      }
+    host.scrollPageToTop();
   }
 
   /** One show with new episodes: its poster, its name, and "3 new episodes". */

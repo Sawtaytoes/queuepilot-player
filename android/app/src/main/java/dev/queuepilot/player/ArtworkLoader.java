@@ -151,6 +151,15 @@ final class ArtworkLoader {
         });
   }
 
+  /**
+   * A remembered picture, or null when it has to be loaded, for a card that is drawn again: its
+   * first frame then has its picture. Call on the main thread.
+   */
+  static Bitmap remembered(
+      String origin, String secret, String thumb, int width, int targetWidth, int targetHeight) {
+    return Runtime.cache.get(cacheKey(origin, secret, thumb, width, targetWidth, targetHeight));
+  }
+
   /** Decodes a bounded image, subsampled to the smallest size that still covers the target. */
   static Bitmap decode(byte[] bytes, int targetWidth, int targetHeight) {
     BitmapFactory.Options bounds = new BitmapFactory.Options();

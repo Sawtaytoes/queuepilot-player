@@ -62,7 +62,11 @@ final class LibraryScreen {
       host.render(new Screen("welcome"));
       return;
     }
-    host.shell(title.equals("Series") ? "Series" : title.equals("Movies") ? "Movies" : "");
+    String rail = title.equals("Series") ? "Series" : title.equals("Movies") ? "Movies" : "";
+    // The few libraries of the library list stay in a plain column; every other listing is paged.
+    boolean isList = path.equals("/library/sections");
+    LazyPage page = isList ? null : LazyPage.open(host, rail);
+    if (isList) host.shell(rail);
     boolean isAll = AllLibraries.isPath(path);
     if (isAll) allSession = host.allLibraries.open();
     String section = isAll ? AllLibraries.SEARCH_SECTION : LibraryBrowse.sectionKey(path);
@@ -82,7 +86,7 @@ final class LibraryScreen {
     }
     host.heading("", title);
     host.status.setText("Loading your library…");
-    if (path.equals("/library/sections")) {
+    if (isList) {
       loadSections(path, title);
       return;
     }
@@ -94,19 +98,21 @@ final class LibraryScreen {
       host.content.addView(header);
       host.titleScreen.loadParentHeader(parent.group(1), header);
     }
-    LibraryGrid.Grid g = new LibraryGrid.Grid();
-    g.path = isFolders ? LibraryOptions.folderRoot(section) : path;
-    g.sectionKey = section;
-    g.columns = host.columns(5);
-    g.pageSize = LibraryBrowse.pageSize(g.columns);
-    if (!section.isEmpty()) {
-      g.isFolders = isFolders;
-      if (!isFolders) {
-        g.sort = LibraryBrowse.sort(host.prefs().getString(sortPreference(section), ""));
-        g.sortParam = g.sort.param();
-      }
-      libraryTools(g, title);
-    }
+    LibraryBrowse.Sort sort =
+        section.isEmpty() || isFolders
+            ? null
+            : LibraryBrowse.sort(host.prefs().getString(sortPreference(section), ""));
+    int columns = host.columns(5);
+    LibraryGrid.Grid g =
+        new LibraryGrid.Grid(
+            page,
+            isFolders ? LibraryOptions.folderRoot(section) : path,
+            section,
+            sort,
+            isFolders,
+            columns,
+            LibraryBrowse.restoreStart(host.current.position(), columns));
+    if (!section.isEmpty()) libraryTools(g, title);
     if (!section.isEmpty() && !isAll) {
       // Recently Added, on the library's first screen only, above the grid.
       LinearLayout recent = host.ui.column();
@@ -118,14 +124,9 @@ final class LibraryScreen {
               host.sectionTypes.getOrDefault(section, ""),
               recent,
               isFresh,
-              () -> g.firstFocus);
+              g::restingFocus);
     }
-    g.rows = host.ui.column();
-    host.content.addView(g.rows);
-    g.start = g.end = LibraryBrowse.restoreStart(host.current.position(), g.columns);
-    host.libraryGrid.grid = g;
-    host.libraryGrid.loadLater(g, -1);
-    if (g.sort == LibraryBrowse.DEFAULT_SORT) host.libraryGrid.loadLetters(g);
+    host.libraryGrid.open(g);
   }
 
   /** Sort and Search for a library section, above its grid. */
@@ -133,17 +134,17 @@ final class LibraryScreen {
     LinearLayout tools = host.ui.row();
     TextView sort =
         host.ui.button(
-            LibraryOptionsPanel.buttonLabel(g.isFolders, g.sort),
-            g.isFolders ? R.drawable.lucide_folder : R.drawable.lucide_arrow_up_down,
+            LibraryOptionsPanel.buttonLabel(g.isFolders(), g.getSort()),
+            g.isFolders() ? R.drawable.lucide_folder : R.drawable.lucide_arrow_up_down,
             () -> sortPanel(g, title),
             false);
-    sort.setContentDescription(g.isFolders ? "Options, Folders" : "Sort, " + g.sort.label());
+    sort.setContentDescription(g.isFolders() ? "Options, Folders" : "Sort, " + g.getSort().label());
     tools.addView(sort);
     TextView find =
         host.ui.button(
             "Search",
             R.drawable.lucide_search,
-            () -> host.navigate(new Screen("search", g.sectionKey, title, null)),
+            () -> host.navigate(new Screen("search", g.getSectionKey(), title, null)),
             false);
     find.setContentDescription("Search " + title);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -159,10 +160,10 @@ final class LibraryScreen {
     LibraryOptionsPanel.show(
         host.screenHost,
         host.prefs(),
-        libraryKeys(g.sectionKey),
+        libraryKeys(g.getSectionKey()),
         title,
         AllLibraries.isPath(path),
-        g.sort,
+        g.getSort(),
         // The same screen, in its new order or view, starting at its first title.
         () -> host.render(new Screen("library", path, title, null, 0)));
   }
@@ -203,7 +204,7 @@ final class LibraryScreen {
               host.content.addView(row);
               host.ui.gap(host.content, 22);
             }
-            View card = poster(PlexCatalog.Entry.fromJson(entries.optJSONObject(i)), -1);
+            View card = poster(PlexCatalog.Entry.fromJson(entries.optJSONObject(i)));
             row.addView(card);
             if (first == null) first = card;
           }
@@ -233,10 +234,20 @@ final class LibraryScreen {
   }
 
   /**
-   * A poster card. {@code index} is its place in a paged grid, or -1; opening a grid poster
-   * remembers it, so Back restores the grid around it.
+   * Opens a title, a show, or a folder. {@code index} is its place in a paged grid, or -1; the
+   * screen remembers it, so Back restores the grid around it.
    */
-  View poster(PlexCatalog.Entry entry, int index) {
+  void open(PlexCatalog.Entry entry, int index) {
+    if (index >= 0 && host.current != null)
+      host.current =
+          new Screen(host.current.kind(), host.current.path(), host.current.title(), null, index);
+    if (Set.of("movie", "episode").contains(entry.type()))
+      host.navigate(new Screen("details", "", "", entry));
+    else host.navigate(new Screen("library", entry.children(), entry.title(), null));
+  }
+
+  /** A poster card for a row or a list of a few; a paged grid draws {@code LibraryCard}. */
+  View poster(PlexCatalog.Entry entry) {
     LinearLayout card = host.ui.column();
     host.ui.padCard(card, 10);
     int width = host.itemWidth(host.columns(5));
@@ -283,13 +294,7 @@ final class LibraryScreen {
     card.addView(words);
     host.ui.focusable(
         card,
-        () -> {
-          if (index >= 0 && host.current != null)
-            host.current = new Screen(host.current.kind(), host.current.path(), host.current.title(), null, index);
-          if (Set.of("movie", "episode").contains(entry.type()))
-            host.navigate(new Screen("details", "", "", entry));
-          else host.navigate(new Screen("library", entry.children(), entry.title(), null));
-        },
+        () -> open(entry, -1),
         TvUi.BG,
         0);
     card.setContentDescription(LibraryChip.spoken(entry.spoken(), entry.facts()));

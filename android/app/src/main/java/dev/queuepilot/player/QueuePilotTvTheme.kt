@@ -139,3 +139,25 @@ internal object QueuePilotTvColors {
 
     private val queues = TvTheme.QUEUE_COLORS.indices.map { Color(TvTheme.QUEUE_COLORS[it]) }
 }
+
+/** The colors of the app's View cards ([TvUi]) for the Compose cards that draw the same look. */
+internal object ViewColors {
+    val page = Color(TvTheme.SURFACE_SUNKEN)
+    val panel = Color(TvTheme.SURFACE_BASE)
+    val muted = Color(TvTheme.CONTENT_SECONDARY)
+    val accent = Color(TvTheme.ACCENT_CONTENT)
+    val white = Color(TvTheme.CONTENT_PRIMARY)
+    val ring = Color(TvTheme.FOCUS_RING)
+    val accentSurface = Color(TvTheme.ACCENT_SURFACE)
+    val accentBorder = Color(TvTheme.ACCENT_BORDER)
+    val accentSolid = Color(TvTheme.ACCENT_SOLID)
+    val onAccent = Color(TvTheme.ACCENT_ON_SOLID)
+    val neutral = Color(TvTheme.NEUTRAL_SURFACE)
+    val border = Color(TvTheme.BORDER_DEFAULT)
+    val artLabel = Color(TvTheme.ART_LABEL)
+
+    /** A library's chip colors, by the number of its color. */
+    val chipContent = TvTheme.CHIP_CONTENT.indices.map { Color(TvTheme.CHIP_CONTENT[it]) }
+    val chipSurface = TvTheme.CHIP_SURFACE.indices.map { Color(TvTheme.CHIP_SURFACE[it]) }
+    val chipBorder = TvTheme.CHIP_BORDER.indices.map { Color(TvTheme.CHIP_BORDER[it]) }
+}
