@@ -297,7 +297,7 @@ final class FullQueueItems {
     boolean isWatched = item.optString("state").equals("watched");
     boolean isMovie = !"episode".equals(item.optString("type"));
     LinearLayout card = host.ui.column();
-    card.setPadding(host.dp(3), host.dp(3), host.dp(3), host.dp(10));
+    host.ui.padCard(card, 10);
     FrameLayout frame = new FrameLayout(host);
     frame.setBackgroundColor(TvUi.PANEL);
     ImageView image = new ImageView(host);
@@ -330,7 +330,13 @@ final class FullQueueItems {
     labels.addView(detail);
     host.ui.gap(labels, 8);
     LinearLayout badgeRow = host.ui.row();
-    badgeRow.addView(queueBadge(item));
+    TextView badge = queueBadge(item);
+    // A tile is narrow: "Next · 1 h 10 min left" takes a second line, and is never cut off.
+    badge.setSingleLine(false);
+    badge.setMaxLines(2);
+    badge.setEllipsize(TextUtils.TruncateAt.END);
+    badge.setPadding(host.dp(8), host.dp(6), host.dp(8), host.dp(6));
+    badgeRow.addView(badge);
     labels.addView(badgeRow);
     card.addView(labels);
     if (isWatched) {

@@ -118,7 +118,7 @@ final class RecentlyAddedRow {
   /** One show with new episodes: its poster, its name, and "3 new episodes". */
   private View showCard(RecentlyAdded.Show show) {
     LinearLayout card = ui.column();
-    card.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(10));
+    ui.padCard(card, 10);
     int width = host.posterWidth();
     ImageView image = new ImageView(host.activity());
     image.setScaleType(ImageView.ScaleType.CENTER_CROP);

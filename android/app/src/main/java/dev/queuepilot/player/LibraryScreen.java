@@ -238,7 +238,7 @@ final class LibraryScreen {
    */
   View poster(PlexCatalog.Entry entry, int index) {
     LinearLayout card = host.ui.column();
-    card.setPadding(host.dp(3), host.dp(3), host.dp(3), host.dp(10));
+    host.ui.padCard(card, 10);
     int width = host.itemWidth(host.columns(5));
     if (entry.type().equals("library") || entry.type().equals("folder")) {
       FrameLayout tile = new FrameLayout(host);

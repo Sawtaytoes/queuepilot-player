@@ -123,7 +123,7 @@ final class TitleExtrasRow {
   /** A landscape card for one extra: its still, its title, and its length. */
   private View card(TitleExtras.Kind kind, PlexCatalog.Entry extra) {
     LinearLayout card = ui.column();
-    card.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(8));
+    ui.padCard(card, 8);
     ImageView image = new ImageView(host.activity());
     image.setScaleType(ImageView.ScaleType.CENTER_CROP);
     image.setBackgroundColor(TvUi.PANEL);

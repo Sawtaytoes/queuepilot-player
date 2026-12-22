@@ -52,13 +52,18 @@ final class TvUi {
     return v;
   }
 
+  /** Pads a poster card by the focus ring's width, so its art meets the ring, and more below. */
+  void padCard(View card, int bottom) {
+    int ring = dp(TvTheme.FOCUS_RING_WIDTH);
+    card.setPadding(ring, ring, ring, dp(bottom));
+  }
+
   /**
    * The column for the words under a poster card's art: inset from the card's edge, so the
-   * square focus ring never touches the text.
+   * square focus ring never touches the text. The card is padded by {@link #padCard}.
    */
   LinearLayout cardText() {
     LinearLayout v = column();
-    // The card itself pads the ring's width on every side.
     int inset = dp(TvTheme.CARD_TEXT_INSET - TvTheme.FOCUS_RING_WIDTH);
     v.setPadding(inset, 0, inset, 0);
     return v;

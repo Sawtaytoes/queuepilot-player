@@ -51,7 +51,7 @@ final class DemoCatalog {
     for (int i = 0; i < titles.length; i++) {
       final int index = i;
       LinearLayout poster = host.ui.column();
-      poster.setPadding(host.dp(3), host.dp(3), host.dp(3), host.dp(9));
+      host.ui.padCard(poster, 9);
       poster.addView(host.ui.demoArt(i), new LinearLayout.LayoutParams(-1, host.dp(240)));
       host.ui.gap(poster, 10);
       LinearLayout words = host.ui.cardText();

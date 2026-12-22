@@ -8,6 +8,42 @@ from zoneinfo import ZoneInfo
 import smoke as s
 
 
+def badge_at_tv_density(h):
+    """A 1080p TV is 320 dpi, so its tiles are narrower than this emulator's. A state badge stays
+    inside its tile's focus ring, and one that is too wide wraps instead of being cut off."""
+
+    def restart():
+        s.adb("shell", "am", "force-stop", s.PACKAGE)
+        s.launch()
+
+    def badge(text):
+        return h["bounds"](next(n for n in h["nodes"]() if n.get("text") == text))
+
+    s.adb("shell", "wm", "density", "320")
+    try:
+        restart()
+        for percent in (100, 125):
+            h["set_size"](percent)
+            s.click("Watching")
+            h["wait_text"]("Your watching queues")
+            s.click("Up next. Movies & Shows · 2. Ada, Grace")
+            h["wait_text"]("Next · 38 min left")
+            s.shot(f"queue-up-next-grid-320dpi-{percent}")
+            card = h["bounds"](h["first_row"]("1. Glass City")[0])
+            wide, short = badge("Next · 38 min left"), badge("Not watched")
+            inset = round(11 * 2 * percent / 100) - 2
+            assert card[0] + inset <= wide[0] and wide[2] <= card[2] - inset, (percent, wide, card)
+            if percent == 125:
+                lines = (wide[3] - wide[1]) / (short[3] - short[1])
+                assert lines > 1.3, ("The wide badge must wrap, not clip", wide, short)
+            s.back()
+            h["wait_text"]("Your watching queues")
+        h["set_size"](100)
+    finally:
+        s.adb("shell", "wm", "density", "reset")
+    restart()
+
+
 def run(h):
     width = h["width"]
     get = h["get"]
@@ -80,7 +116,7 @@ def run(h):
         s.back()
         wait_text("Your watching queues")
     assert columns[100] > columns[125], columns
-    set_size(100)
+    badge_at_tv_density(h)
     s.click("Watching")
     wait_text("Your watching queues")
 

@@ -108,7 +108,7 @@ final class TvTheme {
   static final int FOCUS_RING_WIDTH = 3;
   /**
    * How far a poster card's text sits in from the card's edge. Art fills the card to the 3 dp
-   * focus ring, but text needs room inside it, or the ring draws over the first letters.
+   * focus ring, but text needs clear space, or the ring touches the first letters.
    */
   static final int CARD_TEXT_INSET = 11;
   /**
