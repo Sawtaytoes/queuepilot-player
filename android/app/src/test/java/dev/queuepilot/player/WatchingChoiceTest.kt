@@ -156,5 +156,13 @@ class WatchingChoiceTest {
         assertEquals("Ada, Lin Park", WatchingText.shorten("Ada Byron, Lin Park", people))
         assertEquals("Anybody", WatchingText.shorten("Anybody", people))
         assertEquals("Ada Byron", WatchingText.shorten("Ada Byron", emptyList()))
+        assertEquals("Ada, Grace +2", WatchingText.shorten("Ada Byron, Grace +2", people))
+    }
+
+    @Test
+    fun aNameInsideALongerNameIsNotCut() {
+        val people = listOf("Ann Lee", "Mary Ann Lee", "Mary Jane")
+        assertEquals("Mary Ann Lee, Ann", WatchingText.shorten("Mary Ann Lee, Ann Lee", people))
+        assertEquals("Ada", WatchingText.shorten(" Ada Byron ", listOf("Ada Byron ", "Grace")))
     }
 }

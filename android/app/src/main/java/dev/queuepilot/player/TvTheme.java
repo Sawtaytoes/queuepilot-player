@@ -192,6 +192,11 @@ final class TvTheme {
 
   /** {@code surface.sunken} at 100%, 60%, and 20%: the page's edge over a title's backdrop. */
   static final int[] PAGE_FADE = {SURFACE_SUNKEN, 0x990b0f16, 0x330b0f16};
+  /**
+   * {@code surface.sunken} at 100%, 88%, and 60%: the same edge where a title's words run over the
+   * picture, so muted text keeps its contrast on a bright one.
+   */
+  static final int[] PAGE_FADE_BEHIND_TEXT = {SURFACE_SUNKEN, 0xe00b0f16, 0x990b0f16};
 
   /**
    * A queue's own color on Home and in Watching, by its place among every queue: the hues of

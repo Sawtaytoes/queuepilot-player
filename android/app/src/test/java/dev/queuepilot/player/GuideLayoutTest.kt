@@ -194,4 +194,11 @@ class GuideLayoutTest {
         assertEquals(2, GuideLayout.titleLines(41f, 18f, 59f))
         assertEquals(1, GuideLayout.titleLines(52f, 23f, 59f))
     }
+
+    @Test
+    fun aLongBlockGrowsByNoMoreThanAShortOne() {
+        assertEquals(1.04f, GuideLayout.lift(125f), 0.001f)
+        assertEquals(8f, 636f * (GuideLayout.lift(636f) - 1f), 0.01f)
+        assertEquals(1.04f, GuideLayout.lift(0f), 0.001f)
+    }
 }

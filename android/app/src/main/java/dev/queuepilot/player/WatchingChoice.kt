@@ -35,16 +35,22 @@ internal data class WatchingChoice(val people: Set<String>) {
 /** The words on Who's watching, kept here so the unit tests read the same text as the screen. */
 internal object WatchingText {
     /**
-     * [text] with each of [names] cut to its first word, for a narrow column: "Ada Byron, Grace"
-     * is "Ada, Grace". A first word that two people share is not cut, so nobody is ambiguous.
+     * An audience line with each of [names] cut to its first word, for a narrow column: "Ada
+     * Byron, Grace +2" is "Ada, Grace +2". A first word that two people share is not cut, so nobody
+     * is ambiguous. Only a whole entry is cut, so a name inside a longer name stays as it is.
      */
-    fun shorten(text: String, names: List<String>): String {
+    fun shorten(audience: String, names: List<String>): String {
         val firsts = names.groupingBy { first(it) }.eachCount()
-        return names
-            .filter { firsts[first(it)] == 1 && first(it).isNotEmpty() }
-            .sortedByDescending { it.length }
-            .fold(text) { short, name -> short.replace(name, first(name)) }
+        val known = names.mapTo(HashSet()) { it.trim() }
+        val more = MORE.find(audience)?.value.orEmpty()
+        return audience.removeSuffix(more).split(", ").joinToString(", ") { entry ->
+            val name = entry.trim()
+            if (name in known && firsts[first(name)] == 1) first(name) else entry
+        } + more
     }
+
+    /** The "+2" after an audience's third name. */
+    private val MORE = Regex(""" \+\d+$""")
 
     private fun first(name: String): String = name.trim().substringBefore(' ')
 

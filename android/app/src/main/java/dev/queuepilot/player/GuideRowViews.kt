@@ -186,7 +186,7 @@ private fun GuideBlockView(
     val item = block.item
     val width = (block.x1 - block.x0 - GuideLayout.GAP).dp
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.04f else 1f,
+        targetValue = if (isFocused) GuideLayout.lift(block.x1 - block.x0) else 1f,
         animationSpec = tween(MARKER_FADE_MS),
         label = "blockScale"
     )

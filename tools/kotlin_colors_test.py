@@ -42,7 +42,8 @@ REFUSED_IN_BRIDGE = {
     'float constructor': 'val a = Color(1f, 0f, 0f)',
     'int constructor': 'val a = Color(255, 0, 0)',
     'long constructor': 'val a = Color(4279312947)',
-    'sum in a token index': 'val a = Color(TvTheme.QUEUE_COLORS[0] + 1)',
+    'sum after a token array entry': 'val a = Color(TvTheme.QUEUE_COLORS[it] + 1)',
+    'second argument after a token array entry': 'val a = Color(TvTheme.QUEUE_COLORS[it], 1f)',
 }
 
 ALLOWED_EVERYWHERE = {

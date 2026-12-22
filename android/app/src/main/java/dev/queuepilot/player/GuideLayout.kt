@@ -32,6 +32,15 @@ internal data class BlockLabel(
  * pushes the rest of its row right, and its start time is still printed on it.
  */
 internal object GuideLayout {
+    /**
+     * How much a focused block [width] dp wide grows. A long block grows by the same few dp as a
+     * short one, so it covers no more of the block after it and its ring stays on the screen.
+     */
+    fun lift(width: Float): Float = 1f + minOf(LIFT, LIFT_WIDTH / width.coerceAtLeast(1f))
+
+    private const val LIFT = 0.04f
+    private const val LIFT_WIDTH = 8f
+
     const val DP_PER_MINUTE = 16f / 3f
     const val MIN_BLOCK = 128f
 

@@ -152,8 +152,9 @@ final class QueueCards {
     LinearLayout faces = host.ui.row();
     JSONArray people = queue.optJSONArray("people");
     if (people != null)
-      for (int j = 0; j < Math.min(4, people.length()); j++) {
+      for (int j = 0; j < Math.min(3, people.length()); j++) {
         ImageView face = host.avatar(36);
+        if (j > 0) ((LinearLayout.LayoutParams) face.getLayoutParams()).leftMargin = -host.dp(9);
         faces.addView(face);
         host.loadQueueAvatar(face, people.optString(j), origin);
       }
@@ -161,10 +162,15 @@ final class QueueCards {
     TextView body = card.findViewWithTag("card-body");
     int place = card.indexOfChild(body);
     card.removeView(body);
+    // Short names on the card; its spoken name keeps them in full.
+    List<String> everyone = new ArrayList<>();
+    for (WatchingPerson person : GuideJson.INSTANCE.people(host.queuePeople))
+      everyone.add(person.getName());
+    body.setText(WatchingText.INSTANCE.shorten(queueAudience(queue), everyone));
     body.setMinLines(1);
-    body.setMaxLines(1);
+    body.setMaxLines(2);
     body.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    body.setPadding(host.dp(10), 0, 0, 0);
+    if (faces.getChildCount() > 0) body.setPadding(host.dp(10), 0, 0, 0);
     faces.setGravity(Gravity.CENTER_VERTICAL);
     faces.addView(body, new LinearLayout.LayoutParams(0, -2, 1));
     card.addView(faces, place, new LinearLayout.LayoutParams(-1, -2));

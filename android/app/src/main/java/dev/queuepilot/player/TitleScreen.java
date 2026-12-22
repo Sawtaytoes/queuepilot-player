@@ -26,8 +26,7 @@ final class TitleScreen {
 
   void details(PlexCatalog.Entry entry) {
     host.shell("");
-    ImageView backdrop = TitleBackdrop.add(host);
-    TitleBackdrop.show(host, backdrop, entry);
+    TitleBackdrop.show(host, entry);
     host.ui.gap(host.content, 26);
     LinearLayout row = host.ui.row();
     // An episode's still is wide, and every other title has a poster.
@@ -153,6 +152,7 @@ final class TitleScreen {
     if (isEpisode) host.titleNavigation.addParentLinks(links, entry);
     host.ui.gap(info, 12);
     info.addView(links);
+    host.status.setPadding(0, host.dp(10), 0, 0);
     info.addView(host.status);
     host.content.addView(row);
     LinearLayout castArea = host.ui.column();
@@ -166,7 +166,7 @@ final class TitleScreen {
         facts,
         castArea,
         full -> {
-          TitleBackdrop.show(host, backdrop, full);
+          TitleBackdrop.show(host, full);
           if (!isEpisode) host.titleNavigation.addCollectionLink(links, full);
           host.titleNavigation.restoreFocus(() -> play);
         });
@@ -271,7 +271,7 @@ final class TitleScreen {
             host.runOnUiThread(
                 () -> {
                   if (request != host.generation) return;
-                  TitleBackdrop.show(host, TitleBackdrop.add(host), parent);
+                  TitleBackdrop.show(host, parent);
                   LinearLayout facts = host.ui.column();
                   header.addView(facts);
                   fillDetailFacts(facts, parent);
