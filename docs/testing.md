@@ -373,7 +373,15 @@ in the Display size panel, and the panel stayed open with the old size still che
 they do not show why. A first fix tapped again while the panel stayed open, three times at most.
 In its own suite run, `queue_history_smoke.py` then had all three taps on 125% ignored, over
 several seconds, while the screen listed 125% and the Cancel button below it. So in some state
-of the app a tap on that row does nothing, and a retry does not help. Why is still not known.
+of the app a tap on that row does nothing, and a retry does not help.
+
+**The cause, found on 2026-12-22: the check tapped a row that was not on the screen.** The panel
+scrolls when its rows do not fit. The accessibility tree still lists a row past the panel's visible
+edge, with its top below its bottom, for example `[1571,1171][1872,1055]`. The middle of that
+rectangle is on the panel's border, so the tap did nothing, and tapping again hit the same place. In
+a probe on the emulator, three rows with a normal rectangle took their first tap, and the two rows
+that ignored six taps, 125% and then 50%, had such a rectangle. No other view covers the panel, and the app has
+no fault here. `smoke_ui.click()` now scrolls until the control is on the screen.
 
 People use the remote, so `tools/panel_input_probe.py` asked whether a remote choice can be lost
 the same way. On the lab emulator on 2026-11-17, from Settings, it focused Display size with the
@@ -401,8 +409,7 @@ D-pad, pressed OK, moved Down five times from the checked 100% to 125%, and pres
 
 In these emulator runs, no remote choice was lost unless its keys were sent together with OK.
 That does not prove a fast remote press can never be lost, but no evidence points to a defect
-for the remote. The ignored taps may be an app defect for touch input; a TV has no touch screen,
-so the panel is unchanged. The checks that choose a size
+for the remote, and the panel is unchanged. The checks that choose a size
 (`display_smoke.py`, `queue_history_smoke.py`, and `upgrade_smoke.py`) now do it as a person
 does, through `smoke.choose_display_size()`: Up or Down from the focused row until the size has
 focus, then OK. No check retries a choice. It reads the focused row after each key, and fails if focus cannot reach the
