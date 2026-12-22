@@ -124,6 +124,12 @@ internal class PlayerOsdState {
     // Scrub / seek HUD state
     var isScrubbing by mutableStateOf(false)
     var isHoldingSeek by mutableStateOf(false)
+
+    /**
+     * The scrub is a skip button's burst, which has already sought. It only joins quick presses and
+     * shows the preview, so timeline keys treat it as no scrub: Center toggles play, Back hides.
+     */
+    var isSkipBurst = false
     var scrubTargetMs by mutableLongStateOf(0L)
     var scrubSpeedLabel by mutableStateOf("")
     var previewBitmap by mutableStateOf<ImageBitmap?>(null)
@@ -179,7 +185,7 @@ internal class PlayerOsdState {
         focusZone = focusZone,
         hasSkipPrompt = skipMarkerLabel != null,
         isSkipPromptFocused = isSkipPromptFocused,
-        isTimelineScrubbing = isScrubbing,
+        isTimelineScrubbing = isScrubbing && !isSkipBurst,
         isHoldingSeek = isHoldingSeek,
         popover = popover
     )

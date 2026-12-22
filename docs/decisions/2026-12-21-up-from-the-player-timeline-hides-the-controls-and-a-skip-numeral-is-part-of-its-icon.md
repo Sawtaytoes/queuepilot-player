@@ -35,6 +35,9 @@
    the preview, so `PlayerOsdMedia` resets it when the window ends. Before this, nothing ended it,
    so auto-hide never ran, and the controls stayed up until Back. Up on the timeline seeks only
    for timeline taps still waiting to commit, so it never seeks back to a skip button's target.
+   Within that window, Center and Back on the timeline also treat the burst as no scrub: Center
+   toggles play, and Back hides. A skip button pressed while timeline taps wait cancels their
+   pending seek, because the press seeks at once.
 
 ## Context
 
@@ -60,7 +63,8 @@ visible, while Plex hides the controls on that press.
   outcome.
 - `tools/details_smoke.py` checks on the emulator that Up from the timeline hides the controls,
   that Up and Down move between the Info chip and Pin, and that after the Rewind button the
-  controls auto-hide and Up, Up hides them without a seek. `tools/markers_smoke.py` still checks that Up
+  controls auto-hide and Up, Up hides them without a seek, both after the burst and inside it, and
+  that Right, Up on the timeline does seek. `tools/markers_smoke.py` still checks that Up
   from the timeline reaches Skip Intro.
 - `tools/build.sh`, the emulator checks, and a screenshot of the buttons are recorded on the pull
   request.

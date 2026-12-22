@@ -210,16 +210,16 @@ s.adb("shell", "input", "keyevent", "23")
 wait(lambda: not any(n.get("text") in INFO_HEADS for n in nodes()), "Info closed", limit=20)
 
 
-def rewind_while_playing():
-    # Walk to Rewind while paused, so the controls cannot auto-hide mid-walk; then play, press it.
+def rewind_while_playing(*then):
+    # Walk to Rewind while paused, so the controls cannot auto-hide mid-walk; then play, press it,
+    # and send any further keys in the same command, inside the 800 ms burst.
     for _ in range(12):
         if focused_desc().startswith("Rewind "):
             break
         s.adb("shell", "input", "keyevent", "21")
         time.sleep(0.3)
     assert focused_desc().startswith("Rewind "), focused_desc()
-    s.adb("shell", "input", "keyevent", "126")
-    s.adb("shell", "input", "keyevent", "23")
+    s.adb("shell", "input", "keyevent", "126", "23", *then)
 
 
 # The Rewind button with the controls open must not leave a scrub behind. Before 0.6.16 its tap
@@ -239,6 +239,33 @@ wait(has_controls, "pause to show the controls", limit=10)
 rewind_while_playing()
 wait(lambda: not has_controls(), "the controls to auto-hide after Rewind", limit=40)
 # Pausing brings the controls back, so the steps below start as before.
+s.adb("shell", "input", "keyevent", "127")
+wait(has_controls, "pause to show the controls", limit=10)
+
+
+def seek_logs():
+    return s.adb("logcat", "-d", "-s", "QueuePilotQueues").decode(errors="replace")
+
+
+# Inside the burst, Up, Up after Rewind still hides without a second seek. Auto-hide would take
+# 5.8 s (the burst, then 5 s), so hiding within 4 s proves that Up hid the controls.
+s.adb("logcat", "-c")
+rewind_while_playing("19")
+started = time.monotonic()
+time.sleep(0.2)
+s.adb("shell", "input", "keyevent", "19")
+wait(lambda: not has_controls(), "Up, Up inside the Rewind burst to hide", limit=10)
+assert time.monotonic() - started < 4.0, "Up, not auto-hide, must hide the controls"
+assert "Seek timeline ->" not in seek_logs(), ("Up inside a skip burst must not seek", seek_logs())
+s.adb("shell", "input", "keyevent", "127")
+wait(has_controls, "pause to show the controls", limit=10)
+# A timeline tap still waiting to seek does seek when Up hides the controls.
+s.adb("shell", "input", "keyevent", "19")
+time.sleep(0.4)
+s.adb("logcat", "-c")
+s.adb("shell", "input", "keyevent", "22", "19")
+wait(lambda: not has_controls(), "Right, Up on the timeline to hide", limit=10)
+assert "Seek timeline ->" in seek_logs(), ("Up must seek a waiting timeline tap", seek_logs())
 s.adb("shell", "input", "keyevent", "127")
 wait(has_controls, "pause to show the controls", limit=10)
 

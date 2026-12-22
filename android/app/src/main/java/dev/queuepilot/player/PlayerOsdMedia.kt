@@ -58,6 +58,8 @@ internal class PlayerOsdMedia(
 
     fun performInstantSkip(direction: Int) {
         handler.removeCallbacks(endSkipBurstTask)
+        // This press seeks now, so timeline taps it joins must not seek a second time.
+        handler.removeCallbacks(commitTimelineTask)
         val step = stepMs(direction)
         val target = scrub.tap(direction, step, player.currentPosition, bounds())
         player.seekTo(target)
@@ -73,6 +75,7 @@ internal class PlayerOsdMedia(
         } else {
             if (state.popover != null) onClosePopover()
             updatePreviewAt(target)
+            state.isSkipBurst = true
             handler.postDelayed(endSkipBurstTask, ScrubController.BURST_WINDOW_MS)
             onScheduleHide(null)
         }
@@ -85,6 +88,7 @@ internal class PlayerOsdMedia(
 
     fun performHoldScrub(direction: Int, isTimeline: Boolean, onCancelHide: () -> Unit) {
         handler.removeCallbacks(endSkipBurstTask)
+        state.isSkipBurst = false
         val target = scrub.holdRepeat(direction, player.currentPosition, bounds())
         syncScrubState()
         if (!isTimeline && state.mode == OsdMode.Hidden) state.mode = OsdMode.SeekHud
@@ -104,6 +108,7 @@ internal class PlayerOsdMedia(
 
     fun performTimelineTap(direction: Int) {
         handler.removeCallbacks(endSkipBurstTask)
+        state.isSkipBurst = false
         val target = scrub.tap(direction, stepMs(direction), player.currentPosition, bounds())
         syncScrubState()
         updatePreviewAt(target)
@@ -140,6 +145,7 @@ internal class PlayerOsdMedia(
     private fun syncScrubState() {
         val snap = scrub.snapshot()
         state.isScrubbing = snap.isScrubbing
+        if (!snap.isScrubbing) state.isSkipBurst = false
         state.isHoldingSeek = snap.isHolding
         state.scrubTargetMs = snap.targetMs
         state.scrubSpeedLabel = snap.speedLabel
