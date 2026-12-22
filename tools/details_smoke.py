@@ -109,20 +109,24 @@ s.click("Play")
 s.answer_resume("Resume from 0:04")
 wait(lambda: len(requests(BIF)) == fetched + 1, "BIF fetched at player start", limit=30)
 time.sleep(1.5)
-s.adb("shell", "input", "keyevent", "22")
-preview = wait(
-    lambda: next(
-        (
-            n
-            for n in nodes()
-            if (n.get("content-desc") or "").startswith("Seek preview, ")
-            and "frame" in n.get("content-desc")
-        ),
-        None,
-    ),
-    "a seek preview with a frame on instant skip",
-    limit=20,
-)
+taps = ["22"]
+s.adb("shell", "input", "keyevent", taps[0])
+
+
+def seek_preview():
+    """The preview and the timeline from one screen: they show for 0.8 seconds. On a slow host
+    the screen can come too late, so press again: Left and Right in turn, to stay in the film."""
+    screen = [(n.get("content-desc") or "", n) for n in nodes()]
+    preview = next((n for d, n in screen if d.startswith("Seek preview, ") and "frame" in d), None)
+    timeline = next((n for d, n in screen if d.startswith("Timeline, ")), None)
+    if preview is not None and timeline is not None:
+        return preview, timeline
+    taps.append("21" if taps[-1] == "22" else "22")
+    s.adb("shell", "input", "keyevent", taps[-1])
+    return None
+
+
+preview, timeline = wait(seek_preview, "a seek preview with a frame on instant skip", limit=20)
 s.shot("player-instant-skip-preview")
 logs = s.adb("logcat", "-d", "-s", "QueuePilotQueues").decode(errors="replace")
 assert "Seek +10000 ms ->" in logs, ("Instant D-pad right must seek immediately", logs)
@@ -131,7 +135,7 @@ match = re.search(r"Seek preview, (\d+):(\d\d), frame (\d+) of 7$", spoken)
 assert match, spoken
 seconds, frame = int(match[1]) * 60 + int(match[2]), int(match[3])
 assert frame == min(7, seconds // 5 + 1), ("The frame must match the time", spoken)
-bar = bounds(next(n for n in nodes() if (n.get("content-desc") or "").startswith("Timeline, ")))
+bar = bounds(timeline)
 x1, y1, x2, y2 = bounds(preview)
 assert 0 <= x1 < x2 <= width and 0 <= y1 < y2 <= bar[1], (
     "The preview sits above the bar, inside the screen",

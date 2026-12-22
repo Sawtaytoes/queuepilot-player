@@ -39,7 +39,7 @@ class PlayerWaitWatcherTest {
     private val watcher = PlayerWaitWatcher(
         player,
         state,
-        object : PlayerWaitWatcher.Clock {
+        object : WaitClock {
             override fun now() = timeMs
 
             override fun later(task: Runnable, delayMs: Long) {

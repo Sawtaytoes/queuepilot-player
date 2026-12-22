@@ -92,8 +92,17 @@ internal class Refusals {
     }
 }
 
+/** The time and the timer, so that a test can set both. */
+internal interface WaitClock {
+    fun now(): Long
+
+    fun later(task: Runnable, delayMs: Long)
+
+    fun cancel(task: Runnable)
+}
+
 /** Real time, on the main thread. */
-internal class MainThreadClock(private val handler: Handler) : PlayerWaitWatcher.Clock {
+internal class MainThreadClock(private val handler: Handler) : WaitClock {
     override fun now() = SystemClock.elapsedRealtime()
 
     override fun later(task: Runnable, delayMs: Long) {
@@ -112,17 +121,8 @@ internal class MainThreadClock(private val handler: Handler) : PlayerWaitWatcher
 internal class PlayerWaitWatcher(
     private val player: ExoPlayer,
     private val state: PlayerOsdState,
-    private val clock: Clock
+    private val clock: WaitClock
 ) : AnalyticsListener {
-    /** The time and the timer, so that a test can set both. */
-    internal interface Clock {
-        fun now(): Long
-
-        fun later(task: Runnable, delayMs: Long)
-
-        fun cancel(task: Runnable)
-    }
-
     private var startedAt = NOT_WAITING
     private val refusals = Refusals()
     private val tick = Runnable { update() }
