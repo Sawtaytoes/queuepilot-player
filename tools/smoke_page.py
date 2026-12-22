@@ -141,6 +141,16 @@ def read_page(smoke):
     raise AssertionError("The page never reached its end")
 
 
+def wait_card(smoke, name):
+    """Waits for the card called name on the screen. The words under its picture can be below the
+    screen's edge, and then they are not in the tree; the card's own name is."""
+    for _ in range(10):
+        if smoke.has_desc(name):
+            return
+        time.sleep(0.6)
+    raise AssertionError("Missing card: " + name + "\n" + smoke.text())
+
+
 def click_card(smoke, name):
     """Taps the card called name, scrolling down to it first: a card below the screen is not in the
     tree, and another card, such as a Recently Added one, can show the same words."""

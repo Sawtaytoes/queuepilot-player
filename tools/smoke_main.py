@@ -4,6 +4,8 @@ import json
 import time
 import urllib.request
 
+import smoke_page
+
 
 def run(s):
     hardware = s.adb("shell", "getprop", "ro.hardware").decode().strip()
@@ -74,7 +76,7 @@ def run(s):
     s.contains("Orbit Nine")
     s.shot("library")
     s.click("Orbit Nine")
-    s.contains("Season 1")
+    smoke_page.wait_card(s, "Season 1")
     s.click("Season 1")
     s.contains("S1 · E9 · The signal")
     s.click("Orbit Nine, S1 · E9 · The signal")
@@ -102,7 +104,7 @@ def run(s):
     s.back()
     s.contains("The signal")
     s.back()
-    s.contains("Season 1")
+    smoke_page.wait_card(s, "Season 1")
     s.back()
     s.contains("Orbit Nine")
     s.click("Home")

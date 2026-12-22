@@ -143,18 +143,24 @@ def assert_text_fits():
 
 def first_row():
     """Open the invented Films library and count the posters in its first row."""
-    s.click("Movies")
-    s.click("Films")
-    wait(
-        lambda: any(n.get("content-desc", "").startswith("Recently added, ") for n in nodes()),
-        "the Recently Added row",
-    )
+
+    def open_films():
+        s.click("Movies")
+        s.click("Films")
+        wait(
+            lambda: any(n.get("content-desc", "").startswith("Recently added, ") for n in nodes()),
+            "the Recently Added row",
+        )
+
+    has_scrolled = False
 
     def in_reach():
         """The first row can start below the screen, where its cards are not in the tree yet."""
+        nonlocal has_scrolled
         found = [n for n in nodes() if n.get("content-desc") in films]
         if len(found) >= 4:
             return found
+        has_scrolled = True
         s.adb(
             "shell",
             "input",
@@ -166,7 +172,10 @@ def first_row():
             "500",
         )
 
+    open_films()
     posters = wait(in_reach, "film posters")
+    if has_scrolled:
+        open_films()  # a swipe takes the focus away, and the next step starts from it
     top = min(bounds(n)[1] for n in posters)
     return [n for n in posters if bounds(n)[1] == top]
 
