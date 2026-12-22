@@ -272,14 +272,26 @@ assert len(selected()) == 1 and "Full subtitles" in selected()[0], selected()
 s.back()
 
 # 6. Playback settings from the Video chip: frame-rate matching off clears the display-mode request.
-s.adb("logcat", "-c")
 open_chip("Video")
+key(126)  # Plays on: a paused video keeps its controls on the screen.
+s.adb("logcat", "-c")
 choose("Match frame rate")
 wait_for(
     lambda: "on=false preferredMode=0"
     in s.adb("logcat", "-d", "-s", "QueuePilotFrameRate").decode(),
     "frame-rate request cleared",
 )
+# The video stops while the TV may switch, then goes on, and the controls hide by themselves.
+wait_for(
+    lambda: "The video opens" in s.adb("logcat", "-d", "-s", "QueuePilotFrameRate").decode(),
+    "the video to open after the display",
+)
+wait_for(
+    lambda: "Player ready, playing" in s.adb("logcat", "-d", "-s", "QueuePilotQueues").decode(),
+    "the video to play on",
+)
+wait_for(lambda: not s.has_desc("Back to title"), "the controls to hide after the switch")
+key(127)
 s.adb("logcat", "-c")
 open_chip("Video")
 choose("Match frame rate")

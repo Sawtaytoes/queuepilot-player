@@ -253,7 +253,8 @@ final class PlaybackTracks {
       }
     }
     int position = PlexTracks.trackFor(streams, target, list);
-    if (position < 0 || !groups.get(position).isTrackSupported(indexes.get(position))) return null;
+    if (position < 0 || !groups.get(position).isTrackSupported(indexes.get(position), true))
+      return null;
     return new TrackSelectionOverride(
         groups.get(position).getMediaTrackGroup(), indexes.get(position));
   }

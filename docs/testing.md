@@ -338,7 +338,8 @@ while its position stands still, and a player that is released meanwhile; what a
 The same holds for `OpenWhenSettled`, which holds a video until the display has switched: the
 emulator has one display mode. `OpenWhenSettledTest` covers it. The `QueuePilotFrameRate` log says
 `The video waits for the display` and `The video opens` around each wait. In `playback_smoke.py`,
-Match frame rate turned off during playback runs the wait, though nothing switches.
+Match frame rate turned off during playback runs the wait, though nothing switches: the video must
+play on, and the controls must hide by themselves.
 
 `kept_connection_smoke.py` follows `remote_start_smoke.py`. A server closes a kept-alive connection
 after an idle time, and a request the TV sends as it closes fails. `POST /_close_kept_session`

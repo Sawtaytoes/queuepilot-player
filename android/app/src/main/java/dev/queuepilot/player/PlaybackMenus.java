@@ -129,7 +129,7 @@ final class PlaybackMenus {
     for (Tracks.Group group : tracks.getGroups()) {
       if (group.getType() != type) continue;
       for (int i = 0; i < group.length; i++) {
-        if (!group.isTrackSupported(i)) continue;
+        if (!group.isTrackSupported(i, true)) continue;
         Format format = group.getTrackFormat(i);
         String name = names.getTrackName(format);
         if (format.label != null && !name.contains(format.label)) name += " · " + format.label;

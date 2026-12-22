@@ -1153,6 +1153,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   protected void onStart() {
     super.onStart();
     isInForeground = true;
+    playerScreen.onForegroundChanged(true);
     if (playerOsd != null) playerOsd.onHostForegroundChanged(true);
   }
 
@@ -1170,6 +1171,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   protected void onStop() {
     super.onStop();
     isInForeground = false;
+    playerScreen.onForegroundChanged(false);
     if (playerOsd != null) playerOsd.onHostForegroundChanged(false);
     foregroundVisit++;
     // An unlock lasts until the app leaves the foreground (decision 2026-10-23). A sitting that

@@ -20,7 +20,8 @@ can't play directly decides.
    the decoder or the display lacks it.
 3. **The display switches to the film's frame rate before the file opens.** The file opens once the
    display shows the mode, and the mode and the HDMI audio have stood still for a second. A TV
-   that ignores the request costs two seconds, and no wait is longer than eight.
+   that ignores the request costs two seconds, and no wait is longer than eight. Leaving the app
+   stops the wait, and coming back starts it over, so nothing opens behind another app.
 4. **Audio that opens and never moves counts as a failure of the sound output**, like audio that
    the output refuses. The app opens the file once more by itself. A second failure within a
    minute is reported as the sound output's, never as the file's or the server's.

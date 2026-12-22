@@ -89,6 +89,37 @@ public class OpenWhenSettledTest {
   }
 
   @Test
+  public void aFilmThatStartsWhileTheReceiverIsAwayWaitsForIt() {
+    opening.requestEnded(); // The last film's end switches the TV, and the audio goes away.
+    hasHdmi = false;
+    shown = FILM;
+    hold(FILM);
+    clock.pass(3_000);
+    assertEquals(0, opened);
+    hasHdmi = true;
+    clock.pass(OpenWhenSettled.STEADY_MS + OpenWhenSettled.POLL_MS);
+    assertEquals(1, opened);
+  }
+
+  @Test
+  public void nothingOpensBehindAnotherApp() {
+    hold(FILM);
+    opening.pause();
+    clock.pass(60_000);
+    assertEquals(0, opened);
+    assertTrue(opening.isHolding());
+    opening.resume();
+    clock.pass(400);
+    shown = FILM;
+    clock.pass(OpenWhenSettled.STEADY_MS + OpenWhenSettled.POLL_MS);
+    assertEquals(1, opened);
+    opening.pause();
+    opening.resume();
+    clock.pass(60_000);
+    assertEquals("nothing is held any more", 1, opened);
+  }
+
+  @Test
   public void theTvsOwnModeOnlyHasToStandStill() {
     shown = FILM;
     hold(0);

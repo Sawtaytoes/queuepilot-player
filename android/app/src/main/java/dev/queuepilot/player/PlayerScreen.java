@@ -114,8 +114,6 @@ final class PlayerScreen {
           public void onTracksChanged(Tracks tracks) {
             if (host.player == null) return;
             if (host.playbackTracks != null) host.playbackTracks.apply(host.player, tracks);
-            // A player that stops, or hasn't opened yet, has no tracks to match.
-            if (!tracks.isEmpty()) matchFrameRate();
             if (host.playerOsd != null) host.playerOsd.onTracksOrVideoChanged();
             // A file can open and still have no video or audio this TV decodes.
             DirectPlayFailure.Reason undecodable =
@@ -125,6 +123,8 @@ final class PlayerScreen {
                     host.conversionPlayback.playingFact("videoCodec"),
                     host.conversionPlayback.playingFact("audioCodec"));
             if (undecodable != null) host.conversionPlayback.cannotPlayDirectly(undecodable);
+            // A player that stops, or hasn't opened yet, has no tracks to match.
+            else if (!tracks.isEmpty()) matchFrameRate();
           }
 
           @Override
@@ -261,11 +261,12 @@ final class PlayerScreen {
    */
   void matchFrameRate() {
     if (host.player == null || opening.isHolding()) return;
+    // A player that stopped may open again at any moment; its tracks then bring it here.
+    int state = host.player.getPlaybackState();
+    if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return;
     int lastMode = DisplayModeSwitch.requested(host.getWindow());
     int mode = host.playbackMenus.requestFrameRate();
-    int state = host.player.getPlaybackState();
-    if (mode == lastMode || (state != Player.STATE_READY && state != Player.STATE_BUFFERING)) return;
-    if (!opening.isSwitching(lastMode, mode, false)) return;
+    if (mode == lastMode || !opening.isSwitching(lastMode, mode, false)) return;
     host.player.stop();
     hold(mode);
   }
@@ -279,8 +280,15 @@ final class PlayerScreen {
           android.util.Log.i(
               DisplayModeSwitch.LOG_TAG,
               "The video opens; shownMode=" + DisplayModeSwitch.shown(host.getWindow()));
-          host.player.prepare();
+          host.conversionPlayback.openAgain();
         });
+    if (!host.isInForeground) opening.pause();
+  }
+
+  /** The app left the screen, or is back on it. */
+  void onForegroundChanged(boolean isInForeground) {
+    if (isInForeground) opening.resume();
+    else opening.pause();
   }
 
   long playingDuration() {

@@ -58,7 +58,7 @@ final class ConversionPlayback {
     }
   }
 
-  /** Opens the failed address again, from the same place, to play or to stay paused as before. */
+  /** Opens a stopped player's address, from the same place, to play or to stay paused as before. */
   void openAgain() {
     host.status.setText("Opening video…");
     host.player.prepare();

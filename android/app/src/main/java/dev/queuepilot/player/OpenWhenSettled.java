@@ -36,7 +36,10 @@ final class OpenWhenSettled {
   private int wanted, firstMode, lastMode;
   private long startedAt, steadySince;
 
-  /** A TV with its own speakers has no HDMI audio to wait for. */
+  /**
+   * A TV with its own speakers never has HDMI audio to wait for. Kept from one video to the next,
+   * because the next can start while the audio is away.
+   */
   private boolean hadHdmiAudio;
 
   private boolean hasEnded;
@@ -51,6 +54,7 @@ final class OpenWhenSettled {
   void requestEnded() {
     hasEnded = true;
     endedAt = clock.now();
+    hadHdmiAudio |= tv.hasHdmiAudio();
   }
 
   boolean hasJustEnded() {
@@ -73,12 +77,22 @@ final class OpenWhenSettled {
     this.open = open;
     startedAt = steadySince = clock.now();
     firstMode = lastMode = tv.mode();
-    hadHdmiAudio = tv.hasHdmiAudio();
+    hadHdmiAudio |= tv.hasHdmiAudio();
     clock.later(check, POLL_MS);
   }
 
   boolean isHolding() {
     return open != null;
+  }
+
+  /** The app left the screen, and the TV its mode: nothing opens behind the next app. */
+  void pause() {
+    clock.cancel(check);
+  }
+
+  /** The app is back, and asks for its mode again: the wait starts over. */
+  void resume() {
+    if (isHolding()) hold(wanted, open);
   }
 
   /** The player is released: nothing is left to open. */
