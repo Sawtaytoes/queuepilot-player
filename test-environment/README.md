@@ -72,7 +72,9 @@ another run:
 2. The supervisor starts the emulator if needed and saves an emulator snapshot of the
    shared session. The page shows the automated-test banner and refuses input.
 3. It installs the test APK, starts `tools/fixture_server.py` from the given checkout,
-   and runs the command.
+   and runs the command. The command starts only after the fixture server answers and the
+   emulator can open `10.0.2.2:9010`. If it can't within a minute, the run ends with "this is
+   the environment, not the build" and the emulator's network, instead of failing every check.
 4. Whatever the result, the supervisor loads the snapshot and deletes it, then reinstalls
    the release APK if it differs. If the test had to start the emulator, it stops it again.
 

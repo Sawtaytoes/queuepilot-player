@@ -33,6 +33,9 @@ import qptest  # noqa: E402
 import turnqueue  # noqa: E402
 
 QUEUE_PATH = qptest.STATE / 'queue'
+FIXTURE_PORT = 9010
+FIXTURE_WAIT = 20
+EMULATOR_WAIT = 60
 
 
 class UnixConnection(http.client.HTTPConnection):
@@ -72,15 +75,88 @@ def describe(status):
     return '\n'.join(lines)
 
 
-def adb(*arguments, check=True):
+def adb(*arguments, check=True, timeout=None):
     return subprocess.run(['adb', '-s', qptest.SERIAL, *arguments], env=qptest.ENVIRONMENT,
-                          check=check, capture_output=True, text=True)
+                          check=check, capture_output=True, text=True, timeout=timeout)
 
 
 def require_emulator():
     hardware = adb('shell', 'getprop', 'ro.hardware').stdout.strip()
     if hardware not in ('ranchu', 'goldfish'):
         raise SystemExit('queuepilot-test: refusing a target that is not the emulator')
+
+
+def fixture_answers():
+    """Whether the fixture server accepts a connection in this container."""
+    try:
+        socket.create_connection(('127.0.0.1', FIXTURE_PORT), timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+def emulator_reaches_fixture():
+    """Whether the emulator can open the address the checks give the app."""
+    try:
+        return adb('shell', f'echo | toybox nc -w 2 10.0.2.2 {FIXTURE_PORT} > /dev/null 2>&1',
+                   check=False, timeout=15).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def wait_for(check, seconds):
+    deadline = time.monotonic() + seconds
+    while not check():
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.5)
+    return True
+
+
+def require_fixture(fixture, is_stopped=lambda: False):
+    """Ends the run at once when the app could not reach the fixture server: every check would
+    fail at sign-in, after about an hour, and none of those failures would be about the build.
+    A stopped run returns early; its command is then skipped."""
+    log = qptest.LOGS / 'fixture-server.log'
+
+    def wait(check, seconds):
+        found = wait_for(lambda: is_stopped() or fixture.poll() is not None or check(), seconds)
+        if fixture.poll() is not None and not is_stopped():
+            raise SystemExit(f'queuepilot-test: the fixture server stopped with {fixture.returncode}; see {log}')
+        return found or is_stopped()  # a stop during the last question, too
+
+    if not wait(fixture_answers, FIXTURE_WAIT):
+        raise SystemExit(f'queuepilot-test: the fixture server did not answer on port {FIXTURE_PORT} '
+                         f'in {FIXTURE_WAIT} s; see {log}')
+    if not wait(emulator_reaches_fixture, EMULATOR_WAIT):
+        raise SystemExit('queuepilot-test: this is the environment, not the build: the fixture server '
+                         f'answers here, but the emulator cannot reach 10.0.2.2:{FIXTURE_PORT}. '
+                         f'Run it again. The emulator\'s network:\n{emulator_network()}')
+    if not is_stopped():
+        print(f'queuepilot-test: the emulator reaches the fixture server on port {FIXTURE_PORT}', flush=True)
+
+
+def emulator_network():
+    try:
+        answer = adb('shell', 'ip -4 address; ip -4 route; uptime', check=False, timeout=15)
+        return answer.stdout or answer.stderr
+    except subprocess.TimeoutExpired:
+        return 'its shell does not answer'
+
+
+def stop_fixture(fixture):
+    """Ends the fixture server's process group, if it has not ended by itself."""
+    if fixture is None:
+        return
+    try:
+        os.killpg(fixture.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        fixture.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        os.killpg(fixture.pid, signal.SIGKILL)
+        fixture.wait()
 
 
 def command_install(arguments):
@@ -140,25 +216,27 @@ def command_run(arguments):
             print(f'queuepilot-test: installing {apk}', flush=True)
             asyncio.run(qptest.install_apk(apk, allow_uninstall=True))
         if source is not None and (source / 'tools/fixture_server.py').is_file():
-            log = open(qptest.LOGS / 'fixture-server.log', 'ab')
-            fixture = subprocess.Popen(
-                ['python3', str(source / 'tools/fixture_server.py')], stdout=log, stderr=log,
-                env={**qptest.ENVIRONMENT, 'FIXTURE_ROOT': str(qptest.FIXTURES)}, start_new_session=True)
-            time.sleep(1)
+            with open(qptest.LOGS / 'fixture-server.log', 'ab') as log:
+                log.write(f'{time.strftime("%Y-%m-%d %H:%M:%S %Z")} start for "{label}"\n'.encode())
+                log.flush()
+                fixture = subprocess.Popen(
+                    ['python3', str(source / 'tools/fixture_server.py')], stdout=log, stderr=log,
+                    env={**qptest.ENVIRONMENT, 'FIXTURE_ROOT': str(qptest.FIXTURES)}, start_new_session=True)
+            require_fixture(fixture, lambda: stopper.stopped is not None)
         environment = {**qptest.ENVIRONMENT, 'QUEUEPILOT_TEST_SOURCE': str(source or ''),
                        'FIXTURE_ROOT': str(qptest.FIXTURES)}
         status = stopper.run(command, env=environment, cwd=str(source) if source else None)
     finally:
-        stopper.end()
-        if fixture is not None:
-            os.killpg(fixture.pid, signal.SIGTERM)
-            fixture.wait()
-        print('queuepilot-test: restoring the shared session', flush=True)
         try:
-            call('POST', '/test/end')
+            stopper.end()
+            stop_fixture(fixture)
         finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
-            lock.close()
+            try:
+                print('queuepilot-test: restoring the shared session', flush=True)
+                call('POST', '/test/end')
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                lock.close()
     print(f'queuepilot-test: command exited with {status}', flush=True)
     raise SystemExit(status)
 
