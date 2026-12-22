@@ -65,6 +65,7 @@ jobs:
           python3 tools/smoke_launcher_test.py
           python3 tools/stats_probe_test.py
           python3 tools/smoke_rewind_test.py
+          python3 tools/smoke_page_test.py
           python3 tools/move_check_test.py
           python3 tools/activity_records_test.py
           python3 tools/fixture_connections_test.py

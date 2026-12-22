@@ -10,9 +10,11 @@ import json
 import re
 import time
 import urllib.request
+from functools import partial
 
 import queue_history_extra
 import smoke as s
+import smoke_page
 
 FIXTURE = "http://127.0.0.1:9010"
 assert s.adb("shell", "getprop", "ro.hardware").decode().strip() in ("ranchu", "goldfish")
@@ -76,11 +78,8 @@ def focused():
     return next((n for n in nodes() if n.get("focused") == "true"), None)
 
 
-def order(*labels):
-    """The labels appear in this order in the drawn screen, whatever is scrolled into view."""
-    found = texts()
-    at = [found.index(label) for label in labels]
-    assert at == sorted(at), ("Out of order", labels, at)
+# The labels appear in this order on the page. This scrolls, so read the focus before it.
+order = partial(smoke_page.order, s)
 
 
 def set_size(percent):
@@ -178,7 +177,12 @@ wait(
     ),
     "the Up next note",
 )
-order(
+start = focused()
+assert start is not None and start.get("content-desc", "").startswith(
+    "1. Orbit Nine, S1 · E9 · The signal. Next"
+), start.get("content-desc") if start is not None else None
+s.shot("queue-up-next-list")
+page = order(
     "Up next",
     "The signal",
     "A day between stars",
@@ -196,12 +200,7 @@ for hidden in (
     "Show 3 watched items",
     "TONIGHT'S LINEUP · STARTS AT YOUR NEXT ITEM",
 ):
-    assert hidden not in texts(), ("Up next shows only the lineup", hidden)
-start = focused()
-assert start is not None and start.get("content-desc", "").startswith(
-    "1. Orbit Nine, S1 · E9 · The signal. Next"
-), start.get("content-desc") if start is not None else None
-s.shot("queue-up-next-list")
+    assert hidden not in page, ("Up next shows only the lineup", hidden)
 # Every item in Up next opens the same actions as in the whole queue.
 s.click("4. Harbor Lights, S2 · E3 · The return. Not watched")
 wait_text("Start here, then continue")
@@ -244,15 +243,8 @@ assert switch.get("text") == "Show up next only", switch.get("text")
 # 1A, the whole queue as a list. Watched items fold into one row, tonight's lineup is marked, and
 # its end is drawn after endPosition.
 wait_text("Show 3 watched items")
-wait_text("Orbit Nine · Season 1")
-assert "Drift" not in texts(), "Watched items start folded"
-wait_text("Next · 10 min left")
-wait_text("Special")
-wait_text("Section 41:10 to 58:30")
-wait_text("Not watched")
-wait_text("Entry 1 of 3")
-wait_text("Entry 2 of 3")
-order(
+s.shot("fullqueue-list")
+page = order(
     "TONIGHT'S LINEUP · STARTS AT YOUR NEXT ITEM",
     "The signal",
     "A day between stars",
@@ -262,13 +254,22 @@ order(
     "Fog warning",
     "The river crossing",
 )
-assert not any("Plex" in t for t in texts()), "Source-neutral copy"
-s.shot("fullqueue-list")
+assert "Drift" not in page, "Watched items start folded"
+for label in (
+    "Orbit Nine · Season 1",
+    "Next · 10 min left",
+    "Special",
+    "Section 41:10 to 58:30",
+    "Not watched",
+    "Entry 1 of 3",
+    "Entry 2 of 3",
+):
+    assert label in page, ("Missing from the whole queue", label, page)
+assert not any("Plex" in t for t in page), "Source-neutral copy"
 s.click("Show 3 watched items")
-wait_text("Drift")
 wait_text("Hide 3 watched items")
-assert texts().count("Watched") == 3, texts()
-order("The long night", "Drift", "Old friends", "The signal")
+page = order("The long night", "Drift", "Old friends", "The signal")
+assert page.count("Watched") == 3, page
 s.shot("fullqueue-list-watched")
 
 # An item from a Plex-history entry starts here but cannot be marked: its watched state is the
@@ -316,10 +317,8 @@ wait(
     lambda: "Hide 3 watched items" in texts() or "Show 3 watched items" in texts(),
     "the full queue again",
 )
-returned = wait(focused, "focus")
-assert returned.get("content-desc", "").startswith("7. Harbor Lights, S2 · E3 · The return"), (
-    returned.get("content-desc")
-)
+returned = wait(focused, "focus").get("content-desc", "")
+assert returned.startswith("7. Harbor Lights, S2 · E3 · The return"), returned
 
 # Start here, then continue; the player's Up next action leaves playback for the queue page,
 # which opens on Up next again.
@@ -338,8 +337,8 @@ s.shot("player-full-queue-action")
 s.click("Chapters and Up next")
 s.click("Open full queue")
 wait_text("Show whole queue · 10 items")
-wait_text("Tonight's lineup ends here")
-assert "Orbit Nine · Season 1" not in texts(), "The player opens the queue page on Up next"
+page = order("Up next", "Tonight's lineup ends here")
+assert "Orbit Nine · Season 1" not in page, "The player opens the queue page on Up next"
 wait(
     lambda: any(e["state"] == "stopped" for e in get("/_native_events")),
     "a stopped event from leaving playback",
@@ -355,20 +354,20 @@ wait(
 assert get("/_queue_marks") == [{"setId": "ada-watch", "ratingKey": "2010", "isWatched": True}], (
     get("/_queue_marks")
 )
-order("Up next", "The signal", "A day between stars", "The return", "Tonight's lineup ends here")
+left = wait(focused, "focus").get("content-desc", "")
+assert left.startswith("1. Orbit Nine, S1 · E9 · The signal"), left
 wait(
     lambda: any(
         t.startswith("3 items · about ") and t.endswith(" · In play order") for t in texts()
     ),
     "the three-item Up next note",
 )
-wait(
-    lambda: any(t.startswith("3 items · about ") and "picks what plays next" in t for t in texts()),
-    "the three-item lineup note",
+page = order(
+    "Up next", "The signal", "A day between stars", "The return", "Tonight's lineup ends here"
 )
-left = wait(focused, "focus")
-assert left.get("content-desc", "").startswith("1. Orbit Nine, S1 · E9 · The signal"), left.get(
-    "content-desc"
+assert any(t.startswith("3 items · about ") and "picks what plays next" in t for t in page), (
+    "The three-item lineup note",
+    page,
 )
 s.click("Show whole queue · 10 items")
 wait_text("Show 4 watched items")

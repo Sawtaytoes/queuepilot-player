@@ -72,7 +72,10 @@ def run(h):
         wait_text("Show whole queue · 11 items")
         wait_desc("1. Glass City. Next · 38 min left")
         wait_desc("2. Signal Fire. Not watched")
-        order("Up next", "Glass City", "Signal Fire", "Tonight's lineup ends here")
+        if percent == 100:
+            s.shot("queue-up-next-grid")
+        assert len(first_row("1. Glass City")) == 2, "Up next is one row of posters"
+        page = order("Up next", "Glass City", "Signal Fire", "Tonight's lineup ends here")
         for hidden in (
             "Paper Moons",
             "The Quiet Orchard",
@@ -80,31 +83,28 @@ def run(h):
             "Friday films",
             "Watched",
         ):
-            assert hidden not in texts(), ("Up next shows only the lineup", hidden)
-        assert len(first_row("1. Glass City")) == 2, "Up next is one row of posters"
-        if percent == 100:
-            s.shot("queue-up-next-grid")
+            assert hidden not in page, ("Up next shows only the lineup", hidden)
         s.click("Show whole queue · 11 items")
-        wait_text("Friday films")
         wait_text("Show up next only")
-        wait_text("Next · 38 min left")
-        focus_card("3. Glass City")
-        assert "Show 2 watched items" not in texts() and texts().count("Watched") == 2, (
-            "The grid keeps watched cards in place"
-        )
-        assert "TONIGHT'S LINEUP · STARTS AT YOUR NEXT ITEM" not in texts(), (
-            "The next marker must not break a grid row"
-        )
-        assert not any(t.startswith("Lantern Pictures · ") for t in texts()), (
-            "A one-item entry has no heading of its own"
-        )
-        order(
+        page = order(
+            "Friday films",
             "Paper Moons",
             "Glass City",
             "Signal Fire",
             "Tonight's lineup ends here",
             "North of Tomorrow",
         )
+        assert "Next · 38 min left" in page, page
+        assert "Show 2 watched items" not in page and page.count("Watched") == 2, (
+            "The grid keeps watched cards in place"
+        )
+        assert "TONIGHT'S LINEUP · STARTS AT YOUR NEXT ITEM" not in page, (
+            "The next marker must not break a grid row"
+        )
+        assert not any(t.startswith("Lantern Pictures · ") for t in page), (
+            "A one-item entry has no heading of its own"
+        )
+        focus_card("3. Glass City")
         scroll_to("7. Small Hours")
         row = first_row("5. North of Tomorrow")
         columns[percent] = len(row)
@@ -157,7 +157,12 @@ def run(h):
         ),
         "the random-order note",
     )
-    order(
+    start = wait(focused, "focus")
+    assert start.get("content-desc", "").startswith(
+        "1. Harbor Lights, S2 · E3 · The return. Next"
+    ), start.get("content-desc")
+    s.shot("queue-up-next-shuffled")
+    page = order(
         "Up next",
         "The return",
         "The signal",
@@ -167,13 +172,8 @@ def run(h):
         "Tonight's lineup ends here",
     )
     for hidden in ("Lights out", "Drift", "The river crossing", "Orbit Nine · Season 1"):
-        assert hidden not in texts(), hidden
-    wait(lambda: any("plays in random order" in t for t in texts()), "the random-order lineup note")
-    start = wait(focused, "focus")
-    assert start.get("content-desc", "").startswith(
-        "1. Harbor Lights, S2 · E3 · The return. Next"
-    ), start.get("content-desc")
-    s.shot("queue-up-next-shuffled")
+        assert hidden not in page, hidden
+    assert any("plays in random order" in t for t in page), ("The random-order lineup note", page)
     s.back()
     wait_text("Your watching queues")
     s.post("_native_reset")

@@ -203,7 +203,8 @@ def click(smoke, label):
             )
         if node is not None:
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-            if 0 <= (y1 + y2) // 2 < height:
+            # A row that scrolls sideways has cards past the screen's edge, where no tap lands.
+            if 0 <= (y1 + y2) // 2 < height and 0 <= (x1 + x2) // 2 < width:
                 smoke.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 time.sleep(0.5)
                 return

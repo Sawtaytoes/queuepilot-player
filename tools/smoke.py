@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import smoke_main
+import smoke_page
 import smoke_ui
 
 SERIAL = "emulator-5554"
@@ -57,7 +58,7 @@ def dump():
     match = re.search(r"INSTRUMENTATION_RESULT: xml=(.*)", result)
     if not match:
         raise AssertionError("UI hierarchy unavailable: " + result)
-    return ET.fromstring(match.group(1))
+    return smoke_page.raise_descriptions(ET.fromstring(match.group(1)))
 
 
 def ensure_inspector():
