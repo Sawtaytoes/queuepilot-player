@@ -307,11 +307,18 @@ and `unsupported-audio.mkv` (TrueHD audio, which Media3 opens but the emulator c
 exits, also when a step fails, so a failure there does not make `conversion_smoke.py` fail too.
 
 `play_again_smoke.py` follows `conversion_smoke.py`. `POST /_refuse_video` answers 503 for the video
-file and for a conversion's pieces until `POST /_serve_video`. The check covers: the note that
+file and for a conversion's pieces until `POST /_serve_video`; the file from `/_unplayable` is still
+sent, so the app asks for the conversion. The check covers: the note that
 names the server while the player still tries; the reason in the middle of the screen; a second
-failure that says so again; Play through the media session, as a phone sends it, opening the file
-again; and Play after a conversion failed, which ends that session on the server and asks for a new
-one.
+failure that says so again; Play from another device, which opens the file again and lets the
+controls hide; and Play after a conversion failed, which ends that session on the server and asks
+for a new one, also when the server refused in between and with the refusal's panel still open.
+The other device is the inspector: `am instrument -e session play` presses Play on the media session.
+Media3 lets an app that the player can't see read the session but not control it, so the inspector is
+installed with `--force-queryable`. Voice search needs nothing: the manifest's speech query shows it.
+`cmd media_session dispatch play` is no substitute: on this Android 11 image it names no caller, and
+Media3 stops the app for that. A key from `input keyevent` names one, also with the app in the
+background (checked 2026-12-22).
 
 `kept_connection_smoke.py` follows `remote_start_smoke.py`. A server closes a kept-alive connection
 after an idle time, and a request the TV sends as it closes fails. `POST /_close_kept_session`

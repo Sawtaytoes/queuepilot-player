@@ -74,7 +74,7 @@ def ensure_inspector():
     subprocess.check_call(
         ["bash", source + "/tools/ui-inspector/build.sh", fixtures + "/inspector-build"]
     )
-    adb("install", "-r", fixtures + "/inspector-build/inspector.apk")
+    adb("install", "-r", "--force-queryable", fixtures + "/inspector-build/inspector.apk")
 
 
 def screen(recovered=0):

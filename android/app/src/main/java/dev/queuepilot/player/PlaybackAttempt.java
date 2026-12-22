@@ -17,13 +17,17 @@ final class PlaybackAttempt {
     WAIT
   }
 
-  private enum State { OPENED, ASKING, FAILED, CONVERSION_FAILED }
+  private enum State { OPENED, ASKING, FAILED }
 
   private State state = State.OPENED;
+
+  /** The player still holds the address of a conversion that ended, whatever is asked since. */
+  private boolean isAddressDead;
 
   /** A new item, or a new player for the same one. */
   void opened() {
     state = State.OPENED;
+    isAddressDead = false;
   }
 
   /** A first failure is handled; a second one before Play says nothing new. */
@@ -44,14 +48,15 @@ final class PlaybackAttempt {
   }
 
   void conversionFailed() {
-    state = State.CONVERSION_FAILED;
+    state = State.FAILED;
+    isAddressDead = true;
   }
 
   /** Play was pressed; {@code hasError} says that the player stopped with an error. */
   Play play(boolean hasError) {
-    if (state == State.CONVERSION_FAILED) return Play.CONVERT_AGAIN;
+    if (state == State.ASKING && (hasError || isAddressDead)) return Play.WAIT;
+    if (isAddressDead) return Play.CONVERT_AGAIN;
     if (!hasError) return Play.RESUME;
-    if (state == State.ASKING) return Play.WAIT;
     state = State.OPENED;
     return Play.OPEN_AGAIN;
   }

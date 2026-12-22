@@ -44,6 +44,8 @@ final class ConversionPlayback {
         host.status.setText("Opening video…");
         player.prepare();
         player.play();
+        // The player always meant to play, so its listener hears of no change.
+        if (host.playerOsd != null) host.playerOsd.onPlaybackPausedChanged(true);
       }
       case CONVERT_AGAIN -> convertOnServer(true);
       case WAIT -> {}

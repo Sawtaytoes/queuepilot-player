@@ -67,8 +67,8 @@ def post(handler, path):
         (state.unlock_gate.clear() if path == "/_hold_unlock" else state.unlock_gate.set())
         handler.respond("ok")
         return True
-    if path == "/_conversion_refused":
-        state.conversion_refused = True
+    if path in ("/_conversion_refused", "/_conversion_allowed"):
+        state.conversion_refused = path == "/_conversion_refused"
         handler.respond("ok")
         return True
     # Plex answers 503 for the video itself: the file, and a conversion's pieces.

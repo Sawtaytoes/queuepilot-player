@@ -51,7 +51,9 @@ def get(handler, path, parsed):
             "application/vnd.apple.mpegurl",
         )
         return True
-    if state.is_video_refused and path.endswith((".ts", "/sample.mp4")):
+    # An unplayable file is still sent, so the app asks for the conversion whose pieces are refused.
+    is_playable_file = path == "/video/sample.mp4" and state.video_fixture != "unplayable.wmv"
+    if state.is_video_refused and (is_playable_file or path.endswith(".ts")):
         handler.respond("busy", code=503)
         return True
     if path.startswith(CONVERSION + "/session/"):

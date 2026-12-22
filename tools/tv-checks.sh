@@ -23,7 +23,7 @@ echo "Emulator clock now: $(adb -s emulator-5554 shell date -u | tr -d '\r')"
 # (docs/testing.md). smoke.screen() answers the launcher instead.
 python3 -u "$source_directory/tools/theme_check.py"
 bash "$source_directory/tools/ui-inspector/build.sh" "$fixtures/inspector-build"
-adb -s emulator-5554 install -r "$fixtures/inspector-build/inspector.apk"
+adb -s emulator-5554 install -r --force-queryable "$fixtures/inspector-build/inspector.apk"
 # Every check runs, even after one fails, so one run shows every failure. A check that fails
 # can leave the app in a state that makes later ones fail too; fix the first failure first.
 failed=()

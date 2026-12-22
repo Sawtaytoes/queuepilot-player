@@ -1,23 +1,42 @@
 package dev.queuepilot.inspector;
 
 import android.app.Instrumentation;
+import android.content.ComponentName;
 import android.graphics.Rect;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
 import android.os.Bundle;
+import android.service.notification.NotificationListenerService;
 import android.util.Xml;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.StringWriter;
+import java.util.List;
 import org.xmlpull.v1.XmlSerializer;
 
 /** Emulator-only snapshot without waiting for playback animation to become globally idle. */
 public class Dump extends Instrumentation {
+  /** Reads nothing; play_again_smoke.py allows it, so the inspector may see media sessions. */
+  public static class Listener extends NotificationListenerService {}
+
+  private boolean isPlay;
+
+  /** With {@code -e session play}, presses Play on every media session, as a phone does. */
   public void onCreate(Bundle arguments) {
     super.onCreate(arguments);
+    isPlay = "play".equals(arguments.getString("session"));
     start();
   }
 
   public void onStart() {
     Bundle out = new Bundle();
     try {
+      if (isPlay) {
+        out.putInt("sessions", playSessions());
+        // The app looks up who pressed Play, so this process must outlive the press.
+        Thread.sleep(1000);
+        finish(0, out);
+        return;
+      }
       AccessibilityNodeInfo root = null;
       for (int attempt = 0; attempt < 20 && root == null; attempt++) {
         root = getUiAutomation().getRootInActiveWindow();
@@ -37,6 +56,15 @@ public class Dump extends Instrumentation {
       out.putString("error", error.toString());
       finish(1, out);
     }
+  }
+
+  private int playSessions() {
+    // Android shows the sessions to an app that the person lets read notifications.
+    ComponentName listener = new ComponentName(getContext(), Listener.class);
+    List<MediaController> sessions =
+        getContext().getSystemService(MediaSessionManager.class).getActiveSessions(listener);
+    for (MediaController session : sessions) session.getTransportControls().play();
+    return sessions.size();
   }
 
   private void node(XmlSerializer xml, AccessibilityNodeInfo n) throws Exception {

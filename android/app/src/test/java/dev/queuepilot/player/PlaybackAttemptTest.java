@@ -29,6 +29,15 @@ public class PlaybackAttemptTest {
   }
 
   @Test
+  public void aRefusedNewConversionStillLeavesTheOldAddressDead() {
+    attempt.conversionFailed();
+    attempt.asking();
+    assertEquals(Play.WAIT, attempt.play(true));
+    attempt.answeredNo();
+    assertEquals(Play.CONVERT_AGAIN, attempt.play(true));
+  }
+
+  @Test
   public void playWaitsWhileTheServerDecides() {
     assertTrue(attempt.takeFailure());
     attempt.asking();
