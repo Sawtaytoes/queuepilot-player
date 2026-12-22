@@ -275,19 +275,22 @@ wait(lambda:any(e['sessionId']==replacing and e['state']=='playing' and e['seque
 assert not [e for e in get('/_native_events') if e['sessionId']==held],'The replaced start plays nothing'
 s.adb('shell','input','keyevent','3');time.sleep(1)
 
-# 6. Home while the server is still answering: the answer is dropped, and nothing plays.
-s.post('_session_delay/4')
+# 6. Home while the server is still answering: the answer is dropped, and nothing plays. The
+# fixture holds the answer until the app is behind Home.
+s.post('_hold_next_session')
 count=len(sessions())
 remote_start('ada-watch')
-wait(lambda:len(sessions())>count or None,'the slow session request')
+wait(lambda:[c for c in sessions()[count:] if c['isHeld']] or None,'the held session request')
 media=len([r for r in get('/_requests') if r['path']==MEDIA])
 clear_log()
 s.adb('shell','input','keyevent','3')
-time.sleep(8)
-s.post('_session_delay/0')
+wait(lambda:cancelled() or None,'Home during the session request cancels the start')
+behind_home()
+s.post('_release_session')
+wait(lambda:sessions()[count].get('sessionId') or None,'the answer after Home')
+time.sleep(3)
 assert len([r for r in get('/_requests') if r['path']==MEDIA])==media,'A start the person left must never play'
 behind_home()
-assert cancelled(),'Home during the session request cancels the start'
 
 # 7. A ticket this server did not send (a card another QueuePilot server read) plays nothing, and
 # the TV says why.
@@ -329,6 +332,7 @@ clear_log()
 pressed=len(get('/_requests'))
 s.adb('shell','input','keyevent','3')
 wait(lambda:any(e['setId']=='ada-watch' and e['state']=='paused' for e in get('/_native_events')) or None,'the pause reported to the queue session')
+behind_home()
 # The media arrives at full speed while the app is behind Home: the player becomes ready (the
 # app logs each ready player with its state), paused, and never plays.
 s.post('_online')
