@@ -1,0 +1,7 @@
+pluginManagement { includeBuild('../node_modules/@react-native/gradle-plugin') }
+// No library here has native code, so there is no autolinking, and with it no need for the community
+// CLI, whose own dependencies fail the workspace's software-origin rule.
+plugins { id 'com.facebook.react.settings' }
+rootProject.name = 'BenchHomeUiRn'
+include ':app'
+includeBuild('../node_modules/@react-native/gradle-plugin')

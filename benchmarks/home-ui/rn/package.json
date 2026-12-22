@@ -1,0 +1,28 @@
+{
+  "name": "bench-home-ui-rn",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "@babel/runtime": "7.28.4",
+    "react": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.89.0-0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@react-native/community-cli-plugin": "0.89.0",
+    "@react-native/babel-preset": "0.89.0",
+    "@react-native/metro-config": "0.89.0",
+    "@react-native/typescript-config": "0.89.0",
+    "@types/react": "^19.2.0",
+    "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "@react-native-tvos/virtualized-lists": {
+      "react-native": "$react-native"
+    },
+    "@react-native/virtualized-lists": {
+      "react-native": "$react-native"
+    }
+  }
+}

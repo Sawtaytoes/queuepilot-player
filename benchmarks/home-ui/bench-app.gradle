@@ -1,0 +1,19 @@
+// What the views and compose apps share: the release build, the fixtures, and the probe.
+android {
+    compileSdk 36
+    defaultConfig { applicationId "dev.queuepilot.bench.${project.name}"; minSdk 30; targetSdk 36; versionCode 1; versionName '1' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main {
+        java.srcDir '../shared/java'
+        res.srcDir '../build/shared-res'
+        assets.srcDir '../build/shared-assets'
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.debug
+        }
+    }
+}

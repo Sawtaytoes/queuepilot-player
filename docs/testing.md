@@ -319,7 +319,9 @@ POSTs do not use a streaming mode.
 
 `tools/perf_probe.py` measures start time, frame timing, memory, and StrictMode findings in the
 shared emulator, and compares builds in one run. Results and their limits are in
-[performance](performance-2026-11.md).
+[performance](performance-2026-11.md). [`benchmarks/home-ui`](../benchmarks/home-ui/README.md)
+measures one Home screen in three UI frameworks on a real TV; see
+[its report](performance-2026-12-home-ui-frameworks.md).
 
 ```sh
 queuepilot-test run --source /source/.worktrees/<branch> --label '<branch> perf' -- \

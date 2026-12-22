@@ -1,0 +1,3 @@
+plugins { id 'com.android.application' }
+apply from: '../bench-app.gradle'
+android { namespace 'dev.queuepilot.bench.views' }

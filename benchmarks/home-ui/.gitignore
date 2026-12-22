@@ -1,0 +1,9 @@
+build/
+**/build/
+.gradle/
+.cxx/
+.kotlin/
+local.properties
+node_modules/
+rn/android/app/src/main/assets/
+results-raw/
