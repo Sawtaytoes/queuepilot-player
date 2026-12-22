@@ -20,9 +20,8 @@ import signal
 import time
 from pathlib import Path
 
-from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
-
 import qptest
+from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 from qptest import Console, adb, read_json, write_json
 
 WEB_ROOT = Path(os.environ.get('QPT_WEB_ROOT', Path(__file__).with_name('web')))
@@ -213,7 +212,7 @@ class Environment:
             self.ready_at = None
             try:
                 await self._start()
-            except Exception as error:  # noqa: BLE001 - reported to the page
+            except Exception as error:  # reported to the page
                 self.error = str(error)
                 print(f'start failed: {error}', flush=True)
                 await self._teardown()
@@ -322,12 +321,11 @@ class Environment:
             # A snapshot load frees the renderer's state for the whole guest (over 1 GiB
             # after a test); decommit returns it to the system instead of holding it.
             environment.setdefault('TCMALLOC_AGGRESSIVE_DECOMMIT', 'true')
-        log = open(qptest.LOGS / f'{name}.log', 'ab')
-        log.write(f'\n--- {time.strftime("%Y-%m-%dT%H:%M:%S")} {" ".join(command)}\n'.encode())
-        log.flush()
-        process = await asyncio.create_subprocess_exec(
-            *command, stdout=log, stderr=log, env=environment, start_new_session=True)
-        log.close()
+        with open(qptest.LOGS / f'{name}.log', 'ab') as log:
+            log.write(f'\n--- {time.strftime("%Y-%m-%dT%H:%M:%S")} {" ".join(command)}\n'.encode())
+            log.flush()
+            process = await asyncio.create_subprocess_exec(
+                *command, stdout=log, stderr=log, env=environment, start_new_session=True)
         self.processes[name] = process
         return process
 
@@ -400,7 +398,7 @@ class Environment:
                     os.killpg(process.pid, signal.SIGTERM)
                 try:
                     await asyncio.wait_for(process.wait(), 10)
-                except asyncio.TimeoutError:
+                except asyncio.TimeoutError:  # noqa: UP041 - its own class in the container's Python 3.10
                     with contextlib.suppress(ProcessLookupError):
                         os.killpg(process.pid, signal.SIGKILL)
                     await process.wait()
@@ -487,7 +485,7 @@ class Environment:
                 try:
                     await self._restore_in_place()
                     is_restored = True
-                except Exception as error:  # noqa: BLE001 - recovered below: boot from the snapshot
+                except Exception as error:  # recovered below: boot from the snapshot
                     # A guest that never answers ADB after the load is stopped and booted, too.
                     if self._is_alive('emulator') and 'did not attach to ADB' not in str(error):
                         raise
@@ -551,7 +549,7 @@ class Environment:
                         and now() >= self.last_activity + self.idle_seconds):
                     await self.stop('idle')
                 await self.broadcast()
-            except Exception as error:  # noqa: BLE001 - keep monitoring
+            except Exception as error:  # keep monitoring
                 print(f'monitor: {error}', flush=True)
 
 
@@ -578,11 +576,13 @@ async def is_authorized(request):
         'Cookie': cookie,
     }
     try:
-        async with ClientSession(timeout=ClientTimeout(total=5)) as session:
-            async with session.get(AUTHZ_URL, headers=headers, allow_redirects=False) as response:
-                allowed = response.status == 200
-                location = response.headers.get('Location')
-    except Exception as error:  # noqa: BLE001 - fail closed
+        async with (
+            ClientSession(timeout=ClientTimeout(total=5)) as session,
+            session.get(AUTHZ_URL, headers=headers, allow_redirects=False) as response,
+        ):
+            allowed = response.status == 200
+            location = response.headers.get('Location')
+    except Exception as error:  # fail closed
         print(f'authorization check failed: {error}', flush=True)
         return False, None
     authorization_cache[key] = (time.monotonic() + (60 if allowed else 5), allowed, location)
@@ -632,7 +632,7 @@ async def control_socket(request):
             try:
                 data = json.loads(message.data)
                 await handle_control(socket, data)
-            except Exception as error:  # noqa: BLE001 - reported to the page
+            except Exception as error:  # reported to the page
                 await socket.send_str(json.dumps({'type': 'notice', 'level': 'error', 'text': str(error)[:300]}))
     finally:
         environment.clients.discard(socket)
@@ -675,7 +675,7 @@ async def vnc_socket(request):
     await socket.prepare(request)
     try:
         reader, writer = await asyncio.wait_for(asyncio.open_connection('127.0.0.1', VNC_PORT), 5)
-    except Exception:  # noqa: BLE001
+    except Exception:
         await socket.close()
         return socket
 
@@ -731,7 +731,7 @@ async def internal_end(request):
     async with environment.lifecycle:
         try:
             await environment.end_test()
-        except Exception as error:  # noqa: BLE001 - reported to the command-line tool
+        except Exception as error:  # reported to the command-line tool
             print(f'restore failed: {error}', flush=True)
             raise web.HTTPInternalServerError(text=f'The session restore failed: {error}') from error
     return web.json_response(environment.status())
