@@ -5,6 +5,7 @@ the reasons and evidence for one choice. A later record supersedes an earlier on
 is never rewritten to change its meaning. Product decisions that name the household live in
 the private project notes, not here.
 
+- [2026-12-22 A file is refused only when no decoder exists, and the display switches before it opens](2026-12-22-a-file-is-refused-only-when-no-decoder-exists-and-the-display-switches-before-it-opens.md)
 - [2026-12-22 A page of many cards draws only the cards near the screen, and moves focus by row and column](2026-12-22-a-page-of-many-cards-draws-only-the-cards-near-the-screen-and-moves-focus-by-row-and-column.md)
 - [2026-12-22 The TV app wears the QueuePilot mark, and every queue keeps one color](2026-12-22-the-tv-app-wears-the-queuepilot-mark-and-every-queue-keeps-one-color.md)
 - [2026-12-22 The TV screens stay in Compose after a benchmark, and every install compiles the app](2026-12-22-the-tv-screens-stay-in-compose-after-a-benchmark-and-every-install-compiles-the-app.md)

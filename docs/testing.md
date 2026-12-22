@@ -308,7 +308,10 @@ same parameters for `decision` and `start.m3u8`, no `offset`, and no token in th
 `stop` with the same session on leaving; Stop so I can fix the file, with no conversion; the Stop
 and Convert on the server settings; Plex's refusal text; and a queue that plays as Grace converting
 with Grace's grant, reporting to its own QueuePilot session (the fixture tags each event with its
-queue) and sending no Plex timeline of its own. `tools/generate-fixtures.mjs` makes both fixtures,
+queue) and sending no Plex timeline of its own. `POST /_dolby_vision` makes the episode a file marked
+as Dolby Vision profile 7 (`dolby-vision-7.mkv`, from `tools/dolby_vision_fixture.py`), which the
+emulator has no decoder for: it must play directly, as the HEVC inside, with no question. And when
+only the audio can't be decoded, the request must let the server copy the video. `tools/generate-fixtures.mjs` makes both fixtures,
 and `unsupported-audio.mkv` (TrueHD audio, which Media3 opens but the emulator can't decode), which
 `tools/remote_start_smoke.py` uses for Home while a conversion is decided.
 `remote_start_smoke.py` sets When a file can't play directly back to the value it found when it
@@ -330,8 +333,12 @@ background (checked 2026-12-22).
 
 No emulator check covers `AudioRetry`, which opens a file again after the TV's audio went away. The
 emulator has no HDMI to unplug, and as a production image it refuses to stop its audio server
-(checked 2026-12-22). `AudioRetryTest` covers its waits, its one try, and a player that is released
-meanwhile; what a TV and its receiver do needs a TV. The log says `Audio retry`.
+(checked 2026-12-22). `AudioRetryTest` covers its waits, its one try, a player that says it plays
+while its position stands still, and a player that is released meanwhile; what a TV and its receiver do needs a TV. The log says `Audio retry`.
+The same holds for `OpenWhenSettled`, which holds a video until the display has switched: the
+emulator has one display mode. `OpenWhenSettledTest` covers it. The `QueuePilotFrameRate` log says
+`The video waits for the display` and `The video opens` around each wait. In `playback_smoke.py`,
+Match frame rate turned off during playback runs the wait, though nothing switches.
 
 `kept_connection_smoke.py` follows `remote_start_smoke.py`. A server closes a kept-alive connection
 after an idle time, and a request the TV sends as it closes fails. `POST /_close_kept_session`

@@ -342,8 +342,10 @@ seamless unless the app passes `CHANGE_FRAME_RATE_ALWAYS`, which needs Android 1
 change is never seamless, and the NVIDIA Shield runs Android 11. A display already at a whole
 multiple keeps its mode, so a 29.97 fps video on a 59.94 Hz display causes no switch. Leaving the
 player clears the request. The frame rate comes from Plex's video stream, else from the decoder.
-Switching has been checked only on the emulator, which offers one mode; it is not yet verified on
-a Shield.
+The switch comes before the file opens: HDMI connects again at a switch, and sound that is already
+open can be lost. The video opens once the display shows the mode and the HDMI audio has been back
+for a second, and after eight seconds in any case. A switch during playback, after the setting
+changed, stops the video for the same wait.
 
 **Subtitle size and background.** Text subtitles (SRT, WebVTT and similar) use Android's caption
 style: size, font, color, and background, from the device's caption settings, which
@@ -351,10 +353,12 @@ style: size, font, color, and background, from the device's caption settings, wh
 own look.
 
 **When a file can't play directly** (Settings → Playback) decides what happens when this TV
-can't open a file or decode its video or audio. **Ask** (the default) shows the reason, such as
+can't open a file, has no decoder for its video or audio, or fails to play it. A file that asks for more
+than a decoder lists is tried first, because some decoders play more than they list. **Ask** (the default) shows the reason, such as
 "This TV can't open WMV files like this one.", with two buttons: **Convert on the server** and
 **Stop so I can fix the file**. **Convert on the server** and **Stop** do that without asking.
-Conversion uses Plex's universal transcoder: the app asks Plex's `decision` endpoint first, then
+When only the audio stands in the way, the video is copied as it is, 4K HEVC too, and the audio
+becomes AAC. Conversion uses Plex's universal transcoder: the app asks Plex's `decision` endpoint first, then
 plays HLS with H.264 video and AAC, AC3, E-AC3, or MP3 audio, copying streams the TV can play.
 It continues from the same point, as the same profile (a queue item converts with the queue
 profile's grant), so watch progress and scrobbling reach the right account. Plex's selected
@@ -363,6 +367,13 @@ saves it as the profile's choice, because Plex burns the stored one (if Plex ref
 nothing is converted). A subtitle file beside the media stays as you had it. A paused conversion is kept
 alive, and leaving the player or a failure of the converted stream ends it on the server. If Plex refuses, its
 reason is shown. A network failure is never offered for conversion.
+
+**Sound that doesn't start.** When the TV's sound output refuses the audio, or takes it and never
+plays it, the app opens the file once more by itself. A second failure within a minute says that the
+sound didn't start, that the file seems fine, and offers a conversion of the sound.
+
+**Dolby Vision profile 7**, the kind on Ultra HD discs, plays as Dolby Vision where the decoder and
+the display have it, and as the HDR10 picture inside the file where they don't.
 
 **Settings → Playback** holds these options, and the player's options menu opens the same panel
 as **Playback settings**, so they are one press away while watching.
