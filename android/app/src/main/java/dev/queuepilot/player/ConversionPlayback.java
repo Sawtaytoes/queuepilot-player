@@ -47,7 +47,10 @@ final class ConversionPlayback {
         // The player always meant to play, so its listener hears of no change.
         if (host.playerOsd != null) host.playerOsd.onPlaybackPausedChanged(true);
       }
-      case CONVERT_AGAIN -> convertOnServer(true);
+      case CONVERT_AGAIN -> {
+        host.closePanels(); // The last refusal's panel; a new refusal opens its own.
+        convertOnServer(true);
+      }
       case WAIT -> {}
     }
   }

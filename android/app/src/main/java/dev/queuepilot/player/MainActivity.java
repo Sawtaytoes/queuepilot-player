@@ -948,7 +948,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         "");
   }
 
-  private void closePanels() {
+  void closePanels() {
     for (TvPanel panel : new ArrayList<>(panels)) panel.dismiss();
     panels.clear();
   }
