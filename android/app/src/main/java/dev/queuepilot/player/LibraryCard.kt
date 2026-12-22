@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
 /**
@@ -55,17 +57,24 @@ internal fun LibraryCard(
                 art,
                 entry.posterThumb(),
                 POSTER_WIDTH,
-                height,
+                DpSize(posterWidth(width), height),
                 Modifier.fillMaxWidth().height(height),
                 ViewColors.panel
             )
         }
         Spacer(Modifier.height(10.dp))
         CardWords {
-            ViewText(entry.primary(), 16, ViewColors.white, isTitle = true, maxLines = 2)
+            ViewText(
+                entry.primary(),
+                16,
+                ViewColors.white,
+                isTitle = true,
+                maxLines = 2,
+                isSpoken = false
+            )
             if (line.isNotEmpty()) {
                 Spacer(Modifier.height(5.dp))
-                ViewText(line, 12, ViewColors.muted, maxLines = 2)
+                ViewText(line, 12, ViewColors.muted, maxLines = 2, isSpoken = false)
             }
             val library = entry.facts()?.optString("libraryTitle").orEmpty()
             if (library.isNotEmpty()) {
@@ -116,9 +125,13 @@ private fun LibraryName(title: String, number: Int) {
             )
             .padding(start = 7.dp, top = 2.dp, end = 7.dp, bottom = 3.dp),
         isTitle = true,
-        maxLines = 1
+        maxLines = 1,
+        isSpoken = false
     )
 }
+
+/** The width of the art on a [PosterCard] that is [card] dp wide: its focus ring is outside it. */
+internal fun posterWidth(card: Int): Dp = (card - 2 * TvTheme.FOCUS_RING_WIDTH).dp
 
 /** The width of a card's picture on the server, as the View cards ask for it. */
 internal const val POSTER_WIDTH = 720

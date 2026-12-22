@@ -66,13 +66,10 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
     /** The header's height in pixels: the list's first item leaves this much room for it. */
     var headerHeight by mutableIntStateOf(0)
 
-    /** The card that has focus, or has it again when focus returns to the cards. */
-    var target: Int? = null
-        private set
+    private val focus = CardFocus()
 
-    /** Whether a card has the real focus now. */
-    var isFocused = false
-        private set
+    /** The card that has focus, or has it again when focus returns to the cards. */
+    val target: Int? get() = focus.target
 
     var sizes: List<Int> = emptyList()
         private set
@@ -81,7 +78,6 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
     private var scope: CoroutineScope? = null
     private var scrolling: Job? = null
     private var waiting: Job? = null
-    private var isWaiting = false
 
     val firstRow: PageRow.Cards?
         get() = rows.firstOrNull { it is PageRow.Cards } as PageRow.Cards?
@@ -100,17 +96,24 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
                 }
             }
         }
+        focus.keepIf(places::containsKey)
     }
 
-    /** Adds rows under the header, and keeps the rows on screen where they are. */
-    fun showAbove(added: List<PageRow>) {
+    /**
+     * Adds rows under the header, and keeps the rows on screen where they are, or the header
+     * when it has the focus ([isHeaderFocused]).
+     */
+    fun showAbove(added: List<PageRow>, isHeaderFocused: Boolean) {
         val anchor = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index > 0 }
         show(added + rows)
-        if (anchor == null) return
-        list.requestScrollToItem(anchor.index + added.size, -anchor.offset)
+        val index = PageNav.anchorAfter(anchor?.index, added.size, isHeaderFocused) ?: return
+        list.requestScrollToItem(index, -(anchor?.offset ?: 0))
         // That stops a scroll in progress, so the focused card finishes its own.
-        if (isFocused) await()
+        if (focus.focused != null) await()
     }
+
+    /** The card that an arrow key starts from ([CardFocus.start]). */
+    fun keyStart(): Int? = focus.start { rect(it) != null }
 
     fun place(id: Int?): PagePlace? = places[id]
 
@@ -149,10 +152,21 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
         return if (first.index == 0) first.offset else -headerHeight
     }
 
-    /** Scrolls until at least the header's last pixel is on the screen. */
-    fun bringHeaderNear() {
+    /** Scrolls until at least the header's last pixel is on the screen; false from far away. */
+    fun bringHeaderNear(): Boolean {
         stopScroll()
-        if (isLaidOut) bringNear(0)
+        return isLaidOut && bringNear(0)
+    }
+
+    /** Shows the part of the header from [top] to [bottom], from however far down the page. */
+    fun revealHeader(top: Int, bottom: Int, isQuick: Boolean) {
+        stopWaiting()
+        if (bringHeaderNear()) {
+            val from = headerTop()
+            scrollBy(PageNav.reveal(from + top, from + bottom, height), isQuick)
+        } else if (height > 0) {
+            list.requestScrollToItem(0, PageNav.reveal(top, bottom, height))
+        }
     }
 
     /**
@@ -162,13 +176,13 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
      */
     fun focus(id: Int, isQuick: Boolean): Boolean {
         val place = place(id) ?: return false
-        target = id
+        focus.aim(id)
         stopScroll()
         if (!isLaidOut || !bringNear(place.row + 1) || !request(id)) {
             await()
             return true
         }
-        isWaiting = false
+        focus.stopWaiting()
         settle(id, isQuick)
         return true
     }
@@ -219,7 +233,7 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
 
     fun scrollToTop() {
         stopScroll()
-        isWaiting = false
+        focus.stopWaiting()
         list.requestScrollToItem(0)
     }
 
@@ -229,18 +243,19 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
     /** The page is composed: a focus asked for before now can be given. */
     fun start(scope: CoroutineScope) {
         this.scope = scope
-        if (isWaiting) await()
+        if (focus.isWaiting) await()
     }
 
     /** Gives [target] focus as soon as its row can be laid out. */
     private fun await() {
-        isWaiting = true
+        focus.startWaiting()
         waiting?.cancel()
         waiting =
             scope?.launch {
                 repeat(WAIT_FRAMES) {
                     withFrameNanos { }
-                    if (!isWaiting) return@launch
+                    if (!focus.isWaiting) return@launch
+                    // A page forgets a target that it no longer has, and then waits for none.
                     val id = target ?: return@launch
                     val index = (place(id) ?: return@launch).row + 1
                     if (!isLaidOut) return@repeat
@@ -249,31 +264,27 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
                         // rises into view as it does when focus comes from above.
                         list.requestScrollToItem(index, 1 - height)
                     } else if (request(id)) {
-                        isWaiting = false
+                        focus.stopWaiting()
                         settle(id, isQuick = true)
                         return@launch
                     }
                 }
-                isWaiting = false
+                focus.giveUp()
             }
     }
 
     /** Focus comes to the cards from elsewhere: the last focused card takes it. */
     fun enter(): Boolean {
         val id = target ?: firstRow?.cards?.firstOrNull()?.id ?: return false
-        target = id
+        focus.aim(id)
         return request(id)
     }
 
     /** A viewer's own move elsewhere ends the wait for a card. */
-    fun stopWaiting() {
-        isWaiting = false
-    }
+    fun stopWaiting() = focus.stopWaiting()
 
     /** Makes [id] the card that focus comes to, without moving focus now. */
-    fun aim(id: Int) {
-        target = id
-    }
+    fun aim(id: Int) = focus.aim(id)
 
     fun attach(id: Int, card: DrawnCard) {
         drawn[id] = card
@@ -281,16 +292,14 @@ internal class LazyPageState(private val moved: (PageCard) -> Unit) {
 
     fun detach(id: Int, card: DrawnCard) {
         // A card that came back in another row is here already, and stays.
-        if (drawn.remove(id, card) && card.isFocused) isFocused = false
+        if (drawn.remove(id, card) && card.isFocused) focus.lost(id)
     }
 
     fun focusChanged(card: PageCard, isFocused: Boolean) {
-        if (isFocused) {
-            this.isFocused = true
-            target = card.id
+        if (!isFocused) {
+            focus.lost(card.id)
+        } else if (focus.gained(card.id)) {
             moved(card)
-        } else if (target == card.id) {
-            this.isFocused = false
         }
     }
 

@@ -1,6 +1,8 @@
 package dev.queuepilot.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageNavTest {
@@ -95,5 +97,43 @@ class PageNavTest {
         val letter = PageRect(1800, 500, 1840, 540)
         val cards = listOf(PageRect(1300, 0, 1580, 350), PageRect(1300, 400, 1580, 800))
         assertEquals(1, PageNav.nearest(letter, PageKey.LEFT, cards))
+    }
+
+    /** Where a page 1,900 by 1,000 pixels large that is scrolled far down has its header. */
+    private val sortButton = PageRect(100, -180, 300, -120)
+
+    @Test
+    fun rightFromTheRailNeverTakesAControlAboveTheScreen() {
+        val home = PageRect(0, 100, 60, 146)
+        val card = PageRect(400, 160, 600, 460)
+        // By distance alone the hidden button is the nearer one; nothing is straight across.
+        assertEquals(0, PageNav.nearest(home, PageKey.RIGHT, listOf(sortButton, card)))
+        assertFalse(PageNav.isOnScreen(sortButton, 1900, 1000))
+        assertTrue(PageNav.isOnScreen(card, 1900, 1000))
+    }
+
+    @Test
+    fun onlyWhatThePageShowsAPartOfIsOnTheScreen() {
+        assertTrue(PageNav.isOnScreen(PageRect(100, -40, 300, 20), 1900, 1000))
+        assertFalse(PageNav.isOnScreen(PageRect(100, 1000, 300, 1060), 1900, 1000))
+        // A row that scrolls sideways has cards past the screen's side.
+        assertFalse(PageNav.isOnScreen(PageRect(1900, 100, 2100, 400), 1900, 1000))
+        assertFalse(PageNav.isOnScreen(PageRect(-300, 100, 0, 400), 1900, 1000))
+    }
+
+    @Test
+    fun rightFromAShortRowReachesALetterBarThatEndsAboveIt() {
+        val lastCard = PageRect(100, 700, 300, 1000)
+        val letters = List(8) { PageRect(1850, 300 + it * 40, 1890, 340 + it * 40) }
+        val button = PageRect(400, 640, 700, 690)
+        assertEquals(0, PageNav.nearest(lastCard, PageKey.RIGHT, listOf(button) + letters))
+        assertEquals(7, PageNav.nearest(lastCard, PageKey.RIGHT, letters))
+    }
+
+    @Test
+    fun rowsAddedAboveMoveTheRowsOnScreenDownButNotAFocusedHeader() {
+        assertEquals(13, PageNav.anchorAfter(3, 10, isHeaderFocused = false))
+        assertEquals(null, PageNav.anchorAfter(3, 10, isHeaderFocused = true))
+        assertEquals(null, PageNav.anchorAfter(null, 10, isHeaderFocused = false))
     }
 }

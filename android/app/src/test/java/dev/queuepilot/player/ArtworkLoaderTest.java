@@ -30,6 +30,13 @@ public class ArtworkLoaderTest {
   }
 
   @Test
+  public void aTallPosterInAWideRowStaysAsWideAsTheRow() {
+    // A queue row's 168 x 95 pixel picture with a 240 x 360 poster: its height alone would halve it.
+    assertEquals(2, ArtworkLoader.sampleSize(240, 360, 0, 95));
+    assertEquals(1, ArtworkLoader.sampleSize(240, 360, 168, 95));
+  }
+
+  @Test
   public void anUnknownViewSizeDecodesAtFullSize() {
     assertEquals(1, ArtworkLoader.sampleSize(720, 1080, 0, 0));
     assertEquals(1, ArtworkLoader.sampleSize(0, 0, 360, 540));

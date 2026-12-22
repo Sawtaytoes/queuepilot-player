@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -150,6 +152,7 @@ private fun FocusableCard(card: PageCard, state: LazyPageState) {
     val modifier =
         remember(card) {
             Modifier
+                .speaksItself(card.spoken)
                 .drawnLast(isFocused)
                 .onPlaced { drawn.at = it }
                 .onSizeChanged { drawn.height = it.height }
@@ -161,13 +164,25 @@ private fun FocusableCard(card: PageCard, state: LazyPageState) {
                     }
                 }
                 .clickable(interactionSource = null, indication = null, onClick = card.open)
-                .semantics(mergeDescendants = true) { contentDescription = card.spoken }
         }
     DisposableEffect(card.id, state) {
         state.attach(card.id, drawn)
         onDispose { state.detach(card.id, drawn) }
     }
     card.face(modifier, isFocused)
+}
+
+/** Placed before a click modifier: the description is on the card, which also has the focus. */
+private fun Modifier.speaksItself(spoken: String): Modifier = semantics { speakItself(spoken) }
+
+/**
+ * Gives a clickable node its own description, as a View card has it. Compose lets a clickable
+ * node speak for its content, and then reports the description on an extra child and none on the
+ * node itself. The words on a card are not spoken ([ViewText]), so the card merges nothing.
+ */
+internal fun SemanticsPropertyReceiver.speakItself(spoken: String) {
+    contentDescription = spoken
+    (this as? SemanticsConfiguration)?.isMergingSemanticsOfDescendants = false
 }
 
 /** Draws this after its neighbors while [isOnTop], as a raised View is; nothing is composed. */

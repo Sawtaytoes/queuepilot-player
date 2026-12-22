@@ -55,6 +55,7 @@ check guide_home_smoke.py
 check guide_home_smoke.py --font-scale-1.3
 check restyle_smoke.py
 check library_smoke.py
+check lazy_focus_smoke.py
 check title_smoke.py
 check library_views_smoke.py
 check playback_smoke.py

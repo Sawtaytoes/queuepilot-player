@@ -1,6 +1,5 @@
-"""Reading a screen that Compose draws: descriptions on the cards themselves, and a long page read
-from its top to its end. A lazy page has only the cards near the screen in the view tree, so a
-check that is about the whole page scrolls through it, as a viewer does.
+"""Reading a long page from its top to its end. A lazy page has only the cards near the screen in
+the view tree, so a check that is about the whole page scrolls through it, as a viewer does.
 """
 
 import re
@@ -11,29 +10,6 @@ from collections import Counter
 
 def bounds(node):
     return tuple(map(int, re.findall(r"-?\d+", node.get("bounds", ""))))
-
-
-def raise_descriptions(root):
-    """Compose reports a card's description on a child as large as the card, and leaves the card,
-    which has the focus and the click, without one. This moves it to the card, where a View has
-    it."""
-    for card in root.iter("node"):
-        if card.get("content-desc") or card.get("text"):
-            continue
-        if "true" not in (card.get("clickable"), card.get("focusable")):
-            continue
-        for child in card.findall("node"):
-            if (
-                child.get("content-desc")
-                and not child.get("text")
-                and len(child) == 0
-                and child.get("bounds") == card.get("bounds")
-                and "true" not in (child.get("clickable"), child.get("focusable"))
-            ):
-                card.set("content-desc", child.get("content-desc"))
-                child.set("content-desc", "")
-                break
-    return root
 
 
 def words(node):

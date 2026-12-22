@@ -1,4 +1,4 @@
-"""Tests for smoke_page.py, which reads the screens that Compose draws."""
+"""Tests for smoke_page.py, which reads long pages."""
 
 import unittest
 import xml.etree.ElementTree as ET
@@ -40,24 +40,6 @@ class Screen:
 
 
 class SmokePageTest(unittest.TestCase):
-    def test_a_card_gets_the_description_of_the_child_that_covers_it(self):
-        fake = node("[0,0][10,10]", content_desc="Glass City")
-        root = ET.fromstring(
-            node("[0,0][10,10]", node("[1,1][5,5]", text="1") + fake, focusable="true")
-        )
-        smoke_page.raise_descriptions(root)
-        self.assertEqual("Glass City", root.get("content-desc"))
-        self.assertEqual(1, sum(bool(n.get("content-desc")) for n in root.iter("node")))
-
-    def test_other_descriptions_stay_where_they_are(self):
-        for inner in (
-            node("[1,1][5,5]", content_desc="A picture"),
-            node("[0,0][10,10]", content_desc="A button", clickable="true"),
-        ):
-            root = ET.fromstring(node("[0,0][10,10]", inner, focusable="true"))
-            smoke_page.raise_descriptions(root)
-            self.assertIsNone(root.get("content-desc"))
-
     def test_a_long_page_is_read_once_from_top_to_end(self):
         smoke_page.time.sleep = lambda _seconds: None
         names = [f"Film {i}" for i in range(23)]

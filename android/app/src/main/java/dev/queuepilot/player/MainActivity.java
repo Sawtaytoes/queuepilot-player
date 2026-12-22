@@ -376,6 +376,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   void reset() {
     closePanels();
+    lazyPage = null;
+    libraryGrid.close();
     generation++;
     isStartingQueue = false;
     handler.removeCallbacksAndMessages(null);

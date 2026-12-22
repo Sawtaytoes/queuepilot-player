@@ -88,6 +88,17 @@ internal object PageNav {
         return best
     }
 
+    /** Whether a page [width] by [height] pixels large shows a part of [rect]. */
+    fun isOnScreen(rect: PageRect, width: Int, height: Int): Boolean =
+        rect.right > 0 && rect.left < width && rect.bottom > 0 && rect.top < height
+
+    /**
+     * Where the first row on the screen, item [index], is after [added] rows come above it: the
+     * page scrolls there to stand still. Null to stay at the top, where the header has focus.
+     */
+    fun anchorAfter(index: Int?, added: Int, isHeaderFocused: Boolean): Int? =
+        if (index == null || isHeaderFocused) null else index + added
+
     private fun isCandidate(from: PageRect, to: PageRect, key: PageKey): Boolean = when (key) {
         PageKey.LEFT ->
             (from.right > to.right || from.left >= to.right) && from.left > to.left

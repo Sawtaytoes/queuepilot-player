@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
 /** What a queue item's card draws, worded once from what the server sent. */
@@ -47,6 +48,9 @@ internal class QueueItemWords(pick: QueuePick, val picture: String) {
     }
 }
 
+/** The picture on a list row, whatever shape the picture has on the server. */
+private val ROW_PICTURE = DpSize(112.dp, 63.dp)
+
 /** 1A: one row per item, with a small square-cornered picture. */
 @Composable
 internal fun QueueItemRow(
@@ -64,21 +68,21 @@ internal fun QueueItemRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-            ViewText(words.number, 14, ViewColors.muted)
+            ViewText(words.number, 14, ViewColors.muted, isSpoken = false)
         }
         CardPicture(
             art,
             words.picture,
             240,
-            63.dp,
-            Modifier.dimmed(words.isWatched, 0.5f).size(112.dp, 63.dp),
+            ROW_PICTURE,
+            Modifier.dimmed(words.isWatched, 0.5f).size(ROW_PICTURE),
             ViewColors.page
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).dimmed(words.isWatched, 0.6f)) {
-            ViewText(words.title, 17, ViewColors.white, isTitle = true, maxLines = 1)
+            TitleLine(words.title, 17, maxLines = 1)
             Spacer(Modifier.height(6.dp))
-            ViewText(words.detail, 13, ViewColors.muted, maxLines = 1)
+            ViewText(words.detail, 13, ViewColors.muted, maxLines = 1, isSpoken = false)
             if (words.progress >= 0) {
                 Spacer(Modifier.height(8.dp))
                 ProgressLine(words.progress, Modifier.width(220.dp))
@@ -107,7 +111,13 @@ internal fun QueueItemTile(
                 .height(height)
                 .background(ViewColors.panel)
         ) {
-            CardPicture(art, words.picture, POSTER_WIDTH, height, Modifier.matchParentSize())
+            CardPicture(
+                art,
+                words.picture,
+                POSTER_WIDTH,
+                DpSize(posterWidth(width), height),
+                Modifier.matchParentSize()
+            )
             ViewText(
                 words.number,
                 12,
@@ -115,7 +125,8 @@ internal fun QueueItemTile(
                 Modifier
                     .padding(start = 8.dp, top = 8.dp)
                     .viewShape(ViewColors.artLabel, 5.dp)
-                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                isSpoken = false
             )
         }
         if (words.progress >= 0) {
@@ -124,14 +135,27 @@ internal fun QueueItemTile(
         }
         Spacer(Modifier.height(10.dp))
         CardWords(Modifier.dimmed(words.isWatched, 0.6f)) {
-            ViewText(words.title, 16, ViewColors.white, isTitle = true, maxLines = 2)
+            TitleLine(words.title, 16, maxLines = 2)
             Spacer(Modifier.height(5.dp))
-            ViewText(words.detail, 12, ViewColors.muted, maxLines = 2)
+            ViewText(words.detail, 12, ViewColors.muted, maxLines = 2, isSpoken = false)
             Spacer(Modifier.height(8.dp))
             // A tile is narrow: "Next · 1 h 10 min left" takes a second line, and is never cut.
             StateBadge(words, sidePad = 8, maxLines = 2)
         }
     }
+}
+
+/** The item's name; the card's description says it too. */
+@Composable
+private fun TitleLine(title: String, size: Int, maxLines: Int) {
+    ViewText(
+        title,
+        size,
+        ViewColors.white,
+        isTitle = true,
+        maxLines = maxLines,
+        isSpoken = false
+    )
 }
 
 private fun Modifier.dimmed(isDimmed: Boolean, alpha: Float): Modifier =
@@ -148,9 +172,9 @@ private fun StateBadge(words: QueueItemWords, sidePad: Int, maxLines: Int) {
     val modifier =
         Modifier.viewShape(fill, 7.dp).padding(horizontal = sidePad.dp, vertical = 6.dp)
     if (words.icon == null) {
-        ViewText(words.badge, 13, ink, modifier, maxLines = maxLines)
+        ViewText(words.badge, 13, ink, modifier, maxLines = maxLines, isSpoken = false)
     } else {
-        ViewIconText(words.icon, words.badge, 13, ink, modifier, maxLines)
+        ViewIconText(words.icon, words.badge, 13, ink, modifier, maxLines, isSpoken = false)
     }
 }
 

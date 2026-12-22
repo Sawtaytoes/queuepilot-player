@@ -34,10 +34,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import java.util.concurrent.atomic.AtomicBoolean
@@ -76,7 +80,14 @@ internal fun viewStyle(size: Int, color: Color, isTitle: Boolean = false): TextS
     }
 }
 
-/** A line of [TvUi.text] or, when [isTitle], of [TvUi.title]. */
+/** Leaves a card's words out of a screen reader when the card's own description has them. */
+private fun Modifier.spokenIf(isSpoken: Boolean): Modifier =
+    if (isSpoken) this else semantics { hideFromAccessibility() }
+
+/**
+ * A line of [TvUi.text] or, when [isTitle], of [TvUi.title]. On a card it is not [isSpoken]: the
+ * card has a description.
+ */
 @Composable
 internal fun ViewText(
     text: String,
@@ -84,11 +95,12 @@ internal fun ViewText(
     color: Color,
     modifier: Modifier = Modifier,
     isTitle: Boolean = false,
-    maxLines: Int = Int.MAX_VALUE
+    maxLines: Int = Int.MAX_VALUE,
+    isSpoken: Boolean = true
 ) {
     BasicText(
         text,
-        modifier = modifier,
+        modifier = modifier.spokenIf(isSpoken),
         style = viewStyle(size, color, isTitle),
         overflow = TextOverflow.Ellipsis,
         maxLines = maxLines
@@ -103,7 +115,8 @@ internal fun ViewIconText(
     size: Int,
     color: Color,
     modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE
+    maxLines: Int = Int.MAX_VALUE,
+    isSpoken: Boolean = true
 ) {
     val style = viewStyle(size, color)
     val side = with(LocalDensity.current) { (style.fontSize.toPx() * 1.25f).roundToInt().toDp() }
@@ -117,7 +130,7 @@ internal fun ViewIconText(
         Box(Modifier.width(8.dp))
         BasicText(
             text,
-            modifier = Modifier.align(Alignment.Top),
+            modifier = Modifier.align(Alignment.Top).spokenIf(isSpoken),
             style = style,
             overflow = TextOverflow.Ellipsis,
             maxLines = maxLines
@@ -162,13 +175,13 @@ internal fun Modifier.viewFocusable(fill: Color, radius: Dp, isFocused: () -> Bo
 @Stable
 internal interface CardArt {
     /** The picture if it is still in memory. */
-    fun remembered(thumb: String, width: Int, height: Int): ImageBitmap?
+    fun remembered(thumb: String, width: Int, box: IntSize): ImageBitmap?
 
-    /** The picture [width] pixels wide on the server, decoded for a card [height] pixels tall. */
+    /** The picture [width] pixels wide on the server, decoded to cover a [box] in pixels. */
     fun load(
         thumb: String,
         width: Int,
-        height: Int,
+        box: IntSize,
         isWanted: () -> Boolean,
         done: (ImageBitmap) -> Unit
     )
@@ -179,14 +192,14 @@ internal interface CardArt {
 internal class ServerCardArt(private val host: MainActivity) : CardArt {
     private val request = host.generation
 
-    override fun remembered(thumb: String, width: Int, height: Int): ImageBitmap? =
-        ArtworkLoader.remembered(host.server(), host.token(), thumb, width, 0, height)
-            ?.asImageBitmap()
+    override fun remembered(thumb: String, width: Int, box: IntSize): ImageBitmap? = ArtworkLoader
+        .remembered(host.server(), host.token(), thumb, width, box.width, box.height)
+        ?.asImageBitmap()
 
     override fun load(
         thumb: String,
         width: Int,
-        height: Int,
+        box: IntSize,
         isWanted: () -> Boolean,
         done: (ImageBitmap) -> Unit
     ) = ArtworkLoader.load(
@@ -195,14 +208,14 @@ internal class ServerCardArt(private val host: MainActivity) : CardArt {
         host.token(),
         thumb,
         width,
-        0,
-        height,
+        box.width,
+        box.height,
         { isWanted() && request == host.generation }
     ) { done(it.asImageBitmap()) }
 }
 
 /**
- * A card's picture, cropped to fill its box, over [background] until it loads. The picture
+ * A card's picture, cropped to fill its box of [size], over [background] until it loads. The picture
  * belongs to its [thumb], so a card that is used again for another title never shows the last one.
  */
 @Composable
@@ -210,11 +223,13 @@ internal fun CardPicture(
     art: CardArt,
     thumb: String,
     width: Int,
-    height: Dp,
+    size: DpSize,
     modifier: Modifier = Modifier,
     background: Color = Color.Transparent
 ) {
-    val pixels = with(LocalDensity.current) { height.roundToPx() }
+    // Both sides count: a tall poster in a wide box is cropped, and has to be as wide as the box.
+    val pixels =
+        with(LocalDensity.current) { IntSize(size.width.roundToPx(), size.height.roundToPx()) }
     var picture by remember(art, thumb, pixels) {
         mutableStateOf(if (thumb.isEmpty()) null else art.remembered(thumb, width, pixels))
     }

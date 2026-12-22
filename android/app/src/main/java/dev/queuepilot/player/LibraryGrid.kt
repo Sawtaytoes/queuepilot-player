@@ -54,6 +54,11 @@ internal class LibraryGrid(private val host: MainActivity) {
         if (g.sort == LibraryBrowse.DEFAULT_SORT) loadLetters(g)
     }
 
+    /** Forgets the grid with all its titles: its screen is gone. */
+    fun close() {
+        grid = null
+    }
+
     /** One page of a paged listing, with the listing's total; the last copy when offline. */
     private fun interface Page {
         fun ready(entries: JSONArray, total: Int, isSaved: Boolean)

@@ -70,7 +70,7 @@ blocks the browser remote. It then installs the checkout's APK, starts
 inspector build and install, then `smoke.py`, `native_smoke.py`, `panels_smoke.py`,
 `markers_smoke.py`, `labels_smoke.py`, `display_smoke.py` (density 240 and 320),
 `rail_smoke.py` (240 and 320), `details_smoke.py`, `queue_history_smoke.py`, `household_smoke.py`,
-`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `who_watching_smoke.py`, `guide_home_smoke.py` (also with `--font-scale-1.3`, system text 1.3 times larger), `restyle_smoke.py`, `library_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, `play_again_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
+`cold_start_smoke.py`, `remote_start_smoke.py`, `kept_connection_smoke.py`, `who_watching_smoke.py`, `guide_home_smoke.py` (also with `--font-scale-1.3`, system text 1.3 times larger), `restyle_smoke.py`, `library_smoke.py`, `lazy_focus_smoke.py`, `title_smoke.py`, `library_views_smoke.py`, `playback_smoke.py`, `conversion_smoke.py`, `play_again_smoke.py`, and `layout_smoke.py` (240 and 320). Whatever the result, the snapshot and the release
 APK are restored afterward. If the environment was stopped, the run starts it and stops it again.
 `QUEUEPILOT_TEST_CONTAINER` names the container when it is not the TrueNAS app default.
 
@@ -133,10 +133,10 @@ its portrait has been decoded and shown, which is what the checks wait for.
 The library grid and the queue page draw only the cards near the screen, so the accessibility
 tree holds no others. A check that is about a whole page reads it with `smoke_page.order`, which
 scrolls from the top of the page to its end and then back to the top. Read the focus before it:
-the scroll is a touch, and a touch can end the focus of a card that leaves the screen. Compose
-also reports a card's description on a child as large as the card. `smoke.screen()` moves it to
-the card, which has the focus, so a check finds it where a View has it.
-`tools/smoke_page_test.py` tests both.
+the scroll is a touch, and a touch can end the focus of a card that leaves the screen.
+`tools/smoke_page_test.py` tests that reading. `lazy_focus_smoke.py` follows the library check:
+it sends arrow keys faster than the page draws its rows, and comes back from the rail far down
+the page.
 
 The resume rewind is measured from the playback events: the position reported at the pause,
 then the one reported at the resume. When the app pauses, Media3 reports the position as of the

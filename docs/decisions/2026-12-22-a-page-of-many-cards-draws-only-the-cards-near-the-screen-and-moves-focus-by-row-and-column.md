@@ -17,6 +17,9 @@
 2. **The page moves the focus itself.** Inside the cards, a move is counted in rows and columns
    (`PageNav.move`). A search among the drawn cards is used only between the cards and the views
    around them, with the rules of Android's own focus search.
+   From the rail or the letter bar, a key goes only to something on the screen: the header is
+   still there far above it. While a card is on its way to being drawn, the next key counts from
+   that card (`CardFocus`).
 3. **The top of the page stays a View.** The heading, tools, notes, and Recently Added row scroll
    with the list, but the screens that own them keep writing to them as before.
 4. **The cards keep their look.** `ViewLook.kt` draws text, shapes, and the focus ring as the View
