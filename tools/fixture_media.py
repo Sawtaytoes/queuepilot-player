@@ -44,6 +44,8 @@ def plex_media():
     file's facts for unplayable.wmv, and TrueHD audio for unsupported-audio.mkv."""
     if state.video_fixture == "unsupported-audio.mkv":
         return '<Media container="mkv" videoCodec="h264" audioCodec="truehd"><Part id="1102" container="mkv" key="/video/sample.mp4"/></Media>'
+    if state.video_fixture == "dolby-vision-7.mkv":
+        return '<Media container="mkv" videoCodec="hevc" audioCodec="aac"><Part id="1102" container="mkv" key="/video/sample.mp4"/></Media>'
     if state.video_fixture == "unplayable.wmv":
         return '<Media container="asf" videoCodec="wmv2" audioCodec="wmav2"><Part id="1102" container="asf" key="/video/sample.mp4"/></Media>'
     if not state.plex_tracks:

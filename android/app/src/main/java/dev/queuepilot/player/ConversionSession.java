@@ -11,6 +11,7 @@ import org.xmlpull.v1.XmlPullParser;
  * conversion, its keep-alive and its end all run as that profile. A queue item converts with the
  * queue profile's grant.
  */
+@androidx.media3.common.util.UnstableApi
 final class ConversionSession {
   final String origin, token;
   final ServerConversion.Request request;
@@ -79,15 +80,18 @@ final class ConversionSession {
       Runnable convert,
       Runnable stop,
       Runnable closedUnanswered) {
+    boolean isFileFine = reason.kind() == DirectPlayFailure.Kind.SOUND_OUTPUT;
     TvPanel panel =
         builder
-            .setTitle("This file can't play directly")
+            .setTitle(reason.title())
             .setMessage(
                 reason.text()
-                    + " The server can convert it while you watch, or you can stop and fix the"
-                    + " file so it plays directly next time.")
+                    + (isFileFine
+                        ? " The server can convert the sound while you watch, or you can stop."
+                        : " The server can convert it while you watch, or you can stop and fix the"
+                            + " file so it plays directly next time."))
             .setPositiveButton("Convert on the server", (d, i) -> convert.run())
-            .setNegativeButton("Stop so I can fix the file", (d, i) -> stop.run())
+            .setNegativeButton(isFileFine ? "Stop" : "Stop so I can fix the file", (d, i) -> stop.run())
             .create();
     // Back closes the panel with no answer; its buttons do not cancel it.
     panel.setOnCancelListener(d -> closedUnanswered.run());

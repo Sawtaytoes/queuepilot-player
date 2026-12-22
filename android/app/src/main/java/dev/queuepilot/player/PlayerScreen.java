@@ -2,10 +2,13 @@ package dev.queuepilot.player;
 
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.util.Util;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
@@ -19,8 +22,25 @@ import java.util.List;
 final class PlayerScreen {
   private final MainActivity host;
 
+  /** Holds a video until the TV has switched to its frame rate. */
+  private final OpenWhenSettled opening;
+
   PlayerScreen(MainActivity host) {
     this.host = host;
+    opening =
+        new OpenWhenSettled(
+            new MainThreadClock(host.handler),
+            new OpenWhenSettled.Tv() {
+              @Override
+              public int mode() {
+                return DisplayModeSwitch.shown(host.getWindow());
+              }
+
+              @Override
+              public boolean hasHdmiAudio() {
+                return AudioRetry.hasHdmiAudio(host);
+              }
+            });
   }
 
   private AssPlayback assPlayback;
@@ -30,6 +50,9 @@ final class PlayerScreen {
   private androidx.media3.session.MediaSession mediaSession;
 
   void startPlayer(String url, String secret, String title, String cast) {
+    // Read before the last player goes: its request for a display mode ends with it.
+    boolean hadJustEnded = opening.hasJustEnded();
+    int lastMode = DisplayModeSwitch.requested(host.getWindow());
     host.reset();
     if (host.current == null || !host.current.kind().equals("player")) host.history.push(host.current);
     host.current = new Screen("player");
@@ -51,9 +74,10 @@ final class PlayerScreen {
     PlaybackStats playbackStats = new PlaybackStats();
     long statedKbps = host.playingEntry == null ? -1 : host.playingEntry.facts().optLong("bitrate", -1);
     playbackStats.setStated(statedKbps > 0 ? statedKbps * 1000 : -1, -1, -1);
+    ExoPlayer.Builder builder = new ExoPlayer.Builder(host, ass.renderers(host));
+    if (!Util.isRunningOnEmulator()) builder.setStuckPlayingDetectionTimeoutMs(AudioRetry.STUCK_MS);
     host.player =
-        PlaybackStatsTaps.tap(
-                playbackStats, new ExoPlayer.Builder(host, ass.renderers(host)), host)
+        PlaybackStatsTaps.tap(playbackStats, builder, host)
             .setSeekBackIncrementMs(SkipIntervals.backMs(PlaybackSettings.back(host.prefs())))
             .setSeekForwardIncrementMs(
                 SkipIntervals.forwardMs(
@@ -67,11 +91,12 @@ final class PlayerScreen {
                     .build())
             .setMediaSourceFactory(
                 new DefaultMediaSourceFactory(
-                    dataSourceFactory, PlaybackStatsTaps.tap(playbackStats, ass.extractors())))
+                    dataSourceFactory, PlaybackStatsTaps.tap(playbackStats, ass.extractors(host))))
             .build();
     playbackStats.attach(host.player);
     mediaSession = new androidx.media3.session.MediaSession.Builder(
-                host, new SessionPlayer(host.player, host.conversionPlayback::play))
+                host, new SessionPlayer(
+                    host.player, host.conversionPlayback::play, opening::isHolding))
             .build();
     host.playerView.setPlayer(host.player);
     host.playbackMenus.applyCaptionStyle();
@@ -86,18 +111,17 @@ final class PlayerScreen {
     host.player.addListener(
         new Player.Listener() {
           @Override
-          public void onTracksChanged(androidx.media3.common.Tracks tracks) {
+          public void onTracksChanged(Tracks tracks) {
             if (host.player == null) return;
             if (host.playbackTracks != null) host.playbackTracks.apply(host.player, tracks);
-            host.playbackMenus.matchFrameRate();
+            // A player that stops, or hasn't opened yet, has no tracks to match.
+            if (!tracks.isEmpty()) matchFrameRate();
             if (host.playerOsd != null) host.playerOsd.onTracksOrVideoChanged();
             // A file can open and still have no video or audio this TV decodes.
-            boolean hasVideo = tracks.containsType(androidx.media3.common.C.TRACK_TYPE_VIDEO),
-                hasAudio = tracks.containsType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
             DirectPlayFailure.Reason undecodable =
                 DirectPlayFailure.fromTracks(
-                    hasVideo && !tracks.isTypeSupported(androidx.media3.common.C.TRACK_TYPE_VIDEO),
-                    hasAudio && !tracks.isTypeSupported(androidx.media3.common.C.TRACK_TYPE_AUDIO),
+                    DirectPlayFailure.isUndecodable(tracks, C.TRACK_TYPE_VIDEO),
+                    DirectPlayFailure.isUndecodable(tracks, C.TRACK_TYPE_AUDIO),
                     host.conversionPlayback.playingFact("videoCodec"),
                     host.conversionPlayback.playingFact("audioCodec"));
             if (undecodable != null) host.conversionPlayback.cannotPlayDirectly(undecodable);
@@ -158,18 +182,22 @@ final class PlayerScreen {
 
           @Override
           public void onPlayerError(PlaybackException error) {
-            if (host.conversionPlayback.attempt.isOpen() && audioRetry.take(error.errorCode)) {
+            boolean isSoundFault = AudioRetry.isOutputFault(error.errorCode, error.getCause());
+            if (isSoundFault && host.conversionPlayback.attempt.isOpen() && audioRetry.take()) {
               host.conversionPlayback.waitForAudio();
               return;
             }
             host.playbackReports.reportPlayback("error");
             if (host.playerOsd != null) host.playerOsd.showErrorControls();
             host.conversionPlayback.cannotPlayDirectly(
-                DirectPlayFailure.fromError(
-                    error.errorCode,
-                    host.conversionPlayback.playingFact("container"),
-                    host.conversionPlayback.playingFact("videoCodec"),
-                    host.conversionPlayback.playingFact("audioCodec")));
+                isSoundFault
+                    ? DirectPlayFailure.fromSoundOutput(
+                        host.conversionPlayback.playingFact("audioCodec"))
+                    : DirectPlayFailure.fromError(
+                        error.errorCode,
+                        host.conversionPlayback.playingFact("container"),
+                        host.conversionPlayback.playingFact("videoCodec"),
+                        host.conversionPlayback.playingFact("audioCodec")));
           }
         });
     host.player.setMediaItem(
@@ -188,7 +216,9 @@ final class PlayerScreen {
                         host.playingOrigin.isEmpty() ? host.server() : host.playingOrigin))
             .build());
     if (host.playbackTracks != null) host.playbackTracks.prepare(host.player);
-    host.player.prepare();
+    int mode = host.playbackMenus.requestFrameRate();
+    if (opening.isSwitching(lastMode, mode, hadJustEnded)) hold(mode);
+    else host.player.prepare();
     // An item whose answer came after the person left the app (the next queue item, a converted
     // stream, a start) waits paused; leaving pauses any player that already plays (onStop).
     if (host.isInForeground) host.player.play();
@@ -225,6 +255,34 @@ final class PlayerScreen {
         250);
   }
 
+  /**
+   * Matches the TV to the playing video again: the setting changed, or only the opened file told
+   * its frame rate. A switch would take the sound away, so the player stops for it and goes on.
+   */
+  void matchFrameRate() {
+    if (host.player == null || opening.isHolding()) return;
+    int lastMode = DisplayModeSwitch.requested(host.getWindow());
+    int mode = host.playbackMenus.requestFrameRate();
+    int state = host.player.getPlaybackState();
+    if (mode == lastMode || (state != Player.STATE_READY && state != Player.STATE_BUFFERING)) return;
+    if (!opening.isSwitching(lastMode, mode, false)) return;
+    host.player.stop();
+    hold(mode);
+  }
+
+  /** Opens the file, to play or to stay paused as before, once the TV has switched. */
+  private void hold(int mode) {
+    android.util.Log.i(DisplayModeSwitch.LOG_TAG, "The video waits for the display");
+    opening.hold(
+        mode,
+        () -> {
+          android.util.Log.i(
+              DisplayModeSwitch.LOG_TAG,
+              "The video opens; shownMode=" + DisplayModeSwitch.shown(host.getWindow()));
+          host.player.prepare();
+        });
+  }
+
   long playingDuration() {
     long duration = host.player == null ? -1 : host.player.getDuration();
     if (duration > 0) return duration;
@@ -233,6 +291,8 @@ final class PlayerScreen {
 
   void releasePlayer() {
     host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    opening.cancel();
+    if (DisplayModeSwitch.requested(host.getWindow()) != 0) opening.requestEnded();
     DisplayModeSwitch.clear(host.getWindow());
     host.conversionPlayback.attempt.opened();
     host.conversionPlayback.endConversion();

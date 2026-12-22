@@ -4,20 +4,29 @@ import android.content.Context;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.util.StuckPlayerException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Plays on from the same place when the TV's audio goes away for a moment. A frame-rate switch
- * makes HDMI connect again, and a receiver behind it may lose its audio formats for a second or
- * two. The player then fails to open the audio, though nothing is wrong with the file. So the
- * first failure waits for the HDMI audio and opens the file again; only a second one soon after is
- * taken as the file's fault. {@link PlaybackAttempt#retrying} keeps Play from opening it earlier.
+ * Plays on from the same place when the TV's audio output fails for a moment. HDMI may connect
+ * again, and a receiver behind it may lose its audio formats for a second or two. The player then
+ * fails to open the audio, or opens it and the audio never moves, though nothing is wrong with the
+ * file. So the first failure waits for the HDMI audio and opens the file again; a second one soon
+ * after goes to {@link ConversionPlayback#cannotPlayDirectly}. {@link PlaybackAttempt#retrying}
+ * keeps Play from opening it earlier.
  */
+@androidx.media3.common.util.UnstableApi
 final class AudioRetry {
   /** One try, then none until this much time has gone by. */
   static final long AGAIN_AFTER_MS = 60_000;
 
   static final long FIRST_WAIT_MS = 2_000, POLL_MS = 500, LAST_WAIT_MS = 8_000;
+
+  /**
+   * A player that says it plays while its position stands still this long has audio that never
+   * started. Media3 alone waits 10 seconds, and 30 on an emulator, whose audio can be that slow.
+   */
+  static final int STUCK_MS = 6_000;
 
   private final WaitClock clock;
   private final BooleanSupplier hasHdmiAudio;
@@ -33,10 +42,19 @@ final class AudioRetry {
     this.openAgain = openAgain;
   }
 
-  /** True when the file is opened again soon, so the failure is not the file's. */
-  boolean take(int code) {
-    if (code != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
-        && code != PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) return false;
+  /**
+   * Whether the TV's audio output failed: it refused the audio, or took it and never played it.
+   * The audio is the player's clock, so its position then stands still.
+   */
+  static boolean isOutputFault(int code, Throwable cause) {
+    return code == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+        || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+        || (cause instanceof StuckPlayerException stuck
+            && stuck.stuckType == StuckPlayerException.STUCK_PLAYING_NO_PROGRESS);
+  }
+
+  /** After an output fault: true when the file is opened again soon. */
+  boolean take() {
     long now = clock.now();
     if (hasTried && now - failedAt < AGAIN_AFTER_MS) return false;
     hasTried = true;

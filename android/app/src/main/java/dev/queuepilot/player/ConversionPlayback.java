@@ -23,6 +23,9 @@ final class ConversionPlayback {
   /** The subtitle that the last conversion burned, for another try: its tracks don't name it. */
   private long burnedSubtitle = -1;
 
+  /** Whether the last conversion left the video as it is, for another try. */
+  private boolean isOnlyAudio;
+
   String playingFact(String name) {
     return host.playingEntry == null ? "" : host.playingEntry.facts().optString(name);
   }
@@ -67,7 +70,7 @@ final class ConversionPlayback {
 
   /** The TV's audio went away: {@link AudioRetry} opens the file again soon. */
   void waitForAudio() {
-    android.util.Log.i(MainActivity.QUEUE_LOG, "Audio retry: the TV's audio went away");
+    android.util.Log.i(MainActivity.QUEUE_LOG, "Audio retry: the TV's audio output failed");
     attempt.retrying();
     explain("The TV's audio stopped for a moment. Trying again…");
   }
@@ -103,11 +106,12 @@ final class ConversionPlayback {
       return;
     }
     explain(reason.text());
+    isOnlyAudio = reason.isOnlyAudio();
     switch (ServerConversion.mode(host.prefs().getString(ServerConversion.PREFERENCE_KEY, null))) {
       case ServerConversion.CONVERT -> convertOnServer(false);
       case ServerConversion.STOP -> {
         host.back();
-        host.message("This file can't play directly", reason.text() + " Settings says to stop.");
+        host.message(reason.title(), reason.text() + " Settings says to stop.");
       }
       default -> {
         attempt.asking();
@@ -156,7 +160,8 @@ final class ConversionPlayback {
                 host.prefs().getString("plex-client-id", ""),
                 host.deviceName,
                 -1,
-                burned >= 0));
+                burned >= 0,
+                isOnlyAudio));
     PlaybackTracks tracks =
         host.playbackTracks == null
             ? null
@@ -199,7 +204,10 @@ final class ConversionPlayback {
                 // Set after startPlayer, whose release of the direct player ends no conversion.
                 conversion = session;
                 host.player.seekTo(position);
-                host.status.setText("Converting on the server");
+                host.status.setText(
+                    isOnlyAudio && burned < 0
+                        ? "Converting the sound on the server"
+                        : "Converting on the server");
               });
         });
   }

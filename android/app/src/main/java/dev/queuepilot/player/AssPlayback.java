@@ -67,7 +67,7 @@ final class AssPlayback {
     };
   }
 
-  ExtractorsFactory extractors() {
+  ExtractorsFactory extractors(Context context) {
     SubtitleParser.Factory defaults = new DefaultSubtitleParserFactory();
     SubtitleParser.Factory parsers =
         new SubtitleParser.Factory() {
@@ -90,7 +90,7 @@ final class AssPlayback {
         };
     DefaultExtractorsFactory defaultsFactory =
         new DefaultExtractorsFactory().setSubtitleParserFactory(parsers);
-    return new ExtractorsFactory() {
+    ExtractorsFactory styled = new ExtractorsFactory() {
       private Extractor[] replace(Extractor[] extractors) {
         for (int index = 0; index < extractors.length; index++)
           if (extractors[index] instanceof MatroskaExtractor)
@@ -109,5 +109,6 @@ final class AssPlayback {
         return replace(defaultsFactory.createExtractors(uri, headers));
       }
     };
+    return DolbyVisionBase.wrap(context, styled);
   }
 }

@@ -7,7 +7,8 @@ import java.util.Map;
  * Plex's universal transcoder, for a file this TV cannot play directly. The player asks the server
  * for HLS with H.264 video and AAC, AC3, E-AC3 or MP3 audio in MPEG-TS segments, the target Plex's
  * own long-standing clients request. Streams the TV can play are copied ({@code directStream=1});
- * only the rest is converted. The URLs carry no token: {@link PlexDataSource} sends it as a header
+ * only the rest is converted. When only the audio stands in the way, HEVC video is copied too, so a
+ * 4K HDR picture stays as it is, and the audio becomes AAC, which every TV decodes. The URLs carry no token: {@link PlexDataSource} sends it as a header
  * to the playing server only.
  *
  * <p>The request follows the Plezy reference's measured behavior against Plex Media Server: no
@@ -30,6 +31,12 @@ final class ServerConversion {
           + "+add-transcode-target(type=videoProfile&context=streaming&protocol=hls"
           + "&container=mpegts&videoCodec=h264&audioCodec=aac%2Cac3%2Ceac3%2Cmp3)";
 
+  /** The same for a file whose video plays and whose audio doesn't. */
+  static final String AUDIO_ONLY_PROFILE_EXTRA =
+      "add-settings(DirectPlayStreamSelection=true)"
+          + "+add-transcode-target(type=videoProfile&context=streaming&protocol=hls"
+          + "&container=mpegts&videoCodec=h264%2Chevc&audioCodec=aac)";
+
   private ServerConversion() {}
 
   static String mode(String stored) {
@@ -49,14 +56,19 @@ final class ServerConversion {
     return 0;
   }
 
-  /** One conversion: the item, the session that names it to the server, and the client. */
+  /**
+   * One conversion: the item, the session that names it to the server, and the client. {@code
+   * isOnlyAudio} says that the video needs no conversion and the audio must have one. A burned
+   * subtitle changes the video, so HEVC isn't offered then.
+   */
   record Request(
       String ratingKey,
       String session,
       String clientId,
       String deviceName,
       long audioStreamId,
-      boolean isSubtitleBurned) {
+      boolean isSubtitleBurned,
+      boolean isOnlyAudio) {
     Map<String, String> parameters() {
       Map<String, String> p = new LinkedHashMap<>();
       p.put("hasMDE", "1");
@@ -67,7 +79,7 @@ final class ServerConversion {
       p.put("fastSeek", "1");
       p.put("directPlay", "0");
       p.put("directStream", "1");
-      p.put("directStreamAudio", "1");
+      p.put("directStreamAudio", isOnlyAudio ? "0" : "1");
       p.put("subtitleSize", "100");
       p.put("audioBoost", "100");
       p.put("location", "lan");
@@ -77,7 +89,9 @@ final class ServerConversion {
       p.put("subtitles", isSubtitleBurned ? "burn" : "none");
       if (audioStreamId >= 0) p.put("audioStreamID", Long.toString(audioStreamId));
       p.put("X-Plex-Session-Identifier", session);
-      p.put("X-Plex-Client-Profile-Extra", PROFILE_EXTRA);
+      p.put(
+          "X-Plex-Client-Profile-Extra",
+          isOnlyAudio && !isSubtitleBurned ? AUDIO_ONLY_PROFILE_EXTRA : PROFILE_EXTRA);
       p.put("X-Plex-Client-Profile-Name", "Generic");
       p.put("X-Plex-Product", "QueuePilot TV");
       p.put("X-Plex-Platform", "Android");

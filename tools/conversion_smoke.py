@@ -87,7 +87,24 @@ s.post('_conversion_refused');starts=len(calls('start.m3u8'))
 s.click('Play');s.answer_resume('Start from the beginning')
 s.contains("The server can't convert this file");s.contains('Conversion is turned off on this server.')
 assert len(calls('start.m3u8'))==starts;s.shot('conversion-refused');s.click('Close');leave('Watch with Ada')
-s.post('_online');s.post('_unplayable')
+s.post('_online')
+
+# 5a. A Dolby Vision profile 7 file plays directly, as the HEVC inside, with no question: the app
+# once called such a file "HEVC, which this TV can't decode". The setting would hide a question by
+# converting, so no conversion may be asked for either.
+s.post('_dolby_vision');open_episode();s.adb('logcat','-c');asked=len(calls('decision'));known=len(timelines())
+s.click('Play');s.answer_resume('Start from the beginning')
+wait_for(lambda:'Player ready, playing, direct' in s.adb('logcat','-d','-s','QueuePilotQueues').decode(errors='replace'),'the Dolby Vision file to play directly')
+wait_for(lambda:any(int(r['query']['time'][0])>=3000 for r in timelines()[known:] if r['query'].get('state')==['playing']),'the Dolby Vision file to move on')
+s.shot('dolby-vision-7');assert len(calls('decision'))==asked,'the Dolby Vision file was converted'
+assert "can't decode" not in s.text();leave('Watch with Ada')
+
+# 5b. When only the audio can't be decoded, the server is asked to leave the video as it is.
+s.post('_unsupported_audio');starts=len(calls('start.m3u8'));open_episode();s.click('Play');s.answer_resume('Start from the beginning')
+wait_for(lambda:len(calls('start.m3u8'))>starts,'conversion of the audio')
+q=calls('start.m3u8')[-1]['query'];assert q['directStreamAudio']==['0'] and q['directStream']==['1'],q
+assert 'videoCodec=h264%2Chevc&audioCodec=aac' in q['X-Plex-Client-Profile-Extra'][0],q
+leave('Watch with Ada');s.post('_online');s.post('_unplayable')
 
 # 6. In a queue that plays as Grace, the conversion runs with the queue profile's grant.
 s.post('_native_reset');s.click('Home');s.click('Watching');s.contains('Your watching queues')
@@ -110,4 +127,4 @@ assert len(timelines())==known,'a queue item sent its own Plex timeline'
 setting('Ask')
 assert 'FATAL EXCEPTION' not in s.adb('logcat','-d','-b','crash').decode()
 s.post('_online');s.post('_native_reset')
-print("PASS: a file that can't play directly asks with its reason, converts on the server from the resume point as the playing profile (library as Ada, queue as Grace), ends the conversion on leaving, stops when asked or when Settings says so, converts without asking when Settings says so, and shows Plex's refusal",flush=True)
+print("PASS: a file that can't play directly asks with its reason, converts on the server from the resume point as the playing profile (library as Ada, queue as Grace), ends the conversion on leaving, stops when asked or when Settings says so, converts without asking when Settings says so, and shows Plex's refusal, plays Dolby Vision profile 7 directly, and leaves the video alone when only the audio needs converting",flush=True)

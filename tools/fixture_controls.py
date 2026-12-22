@@ -45,6 +45,11 @@ def post(handler, path):
         state.video_fixture = "unsupported-audio.mkv"
         handler.respond("ok")
         return True
+    # Dolby Vision profile 7, which this TV plays as the HEVC inside.
+    if path == "/_dolby_vision":
+        state.video_fixture = "dolby-vision-7.mkv"
+        handler.respond("ok")
+        return True
     if path == "/_hold_decision":
         state.decision_gate.clear()
         handler.respond("ok")

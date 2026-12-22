@@ -2,7 +2,9 @@ package dev.queuepilot.player;
 
 import static org.junit.Assert.*;
 
+import androidx.media3.common.C;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Tracks;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +12,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.Test;
 
+@androidx.media3.common.util.UnstableApi
 public class ServerConversionTest {
   private static Map<String, String> query(String path) {
     Map<String, String> values = new HashMap<>();
@@ -23,7 +26,7 @@ public class ServerConversionTest {
   }
 
   private static final ServerConversion.Request REQUEST =
-      new ServerConversion.Request("102", "session-1", "client-1", "Living Room TV", 9001, false);
+      new ServerConversion.Request("102", "session-1", "client-1", "Living Room TV", 9001, false, false);
 
   @Test
   public void startsAnHlsConversionOfTheItem() {
@@ -59,9 +62,28 @@ public class ServerConversionTest {
   @Test
   public void burnsTheSelectedSubtitleAndLeavesUnknownAudioToPlex() {
     Map<String, String> q =
-        query(new ServerConversion.Request("7", "s", "c", "d", -1, true).startPath());
+        query(new ServerConversion.Request("7", "s", "c", "d", -1, true, false).startPath());
     assertEquals("burn", q.get("subtitles"));
     assertFalse(q.containsKey("audioStreamID"));
+  }
+
+  @Test
+  public void audioAloneIsConvertedAndA4KPictureIsCopied() {
+    Map<String, String> q =
+        query(new ServerConversion.Request("7", "s", "c", "d", -1, false, true).startPath());
+    assertTrue(
+        q.get("X-Plex-Client-Profile-Extra").contains("videoCodec=h264%2Chevc&audioCodec=aac)"));
+    assertEquals("1", q.get("directStream"));
+    // The TV's sound output refused the file's audio, so the server may not copy it.
+    assertEquals("0", q.get("directStreamAudio"));
+  }
+
+  @Test
+  public void aBurnedSubtitleConvertsTheVideoWithTheAudio() {
+    Map<String, String> q =
+        query(new ServerConversion.Request("7", "s", "c", "d", -1, true, true).startPath());
+    assertTrue(q.get("X-Plex-Client-Profile-Extra").contains("videoCodec=h264&audioCodec"));
+    assertEquals("0", q.get("directStreamAudio"));
   }
 
   @Test
@@ -103,6 +125,29 @@ public class ServerConversionTest {
         DirectPlayFailure.fromError(
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, "mkv", "h264", "aac");
     assertFalse(network.isConvertible());
+  }
+
+  @Test
+  public void aSoundOutputFaultIsNotTheFiles() {
+    DirectPlayFailure.Reason sound = DirectPlayFailure.fromSoundOutput("dca");
+    assertEquals(
+        "The DTS audio didn't start on this TV's sound output. The file seems fine.",
+        sound.text());
+    assertEquals("The sound didn't start", sound.title());
+    assertTrue(sound.isConvertible());
+    assertTrue(sound.isOnlyAudio());
+    assertTrue(DirectPlayFailure.fromTracks(false, true, "hevc", "truehd").isOnlyAudio());
+    assertFalse(DirectPlayFailure.fromTracks(true, false, "hevc", "dca").isOnlyAudio());
+  }
+
+  @Test
+  public void aDecoderThatListsLessThanTheVideoNeedsIsTried() {
+    // The regression: a decoder that plays Dolby Vision profile 7 without listing it.
+    assertTrue(DirectPlayFailure.isWorthTrying(C.FORMAT_EXCEEDS_CAPABILITIES));
+    assertTrue(DirectPlayFailure.isWorthTrying(C.FORMAT_HANDLED));
+    assertFalse(DirectPlayFailure.isWorthTrying(C.FORMAT_UNSUPPORTED_SUBTYPE));
+    assertFalse(DirectPlayFailure.isWorthTrying(C.FORMAT_UNSUPPORTED_TYPE));
+    assertFalse(DirectPlayFailure.isUndecodable(Tracks.EMPTY, C.TRACK_TYPE_VIDEO));
   }
 
   @Test

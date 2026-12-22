@@ -66,7 +66,7 @@ final class PlaybackMenus {
       for (Tracks.Group group : tracks.getGroups()) {
         if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
         for (int i = 0; i < group.length; i++) {
-          if (!group.isTrackSupported(i)) continue;
+          if (!group.isTrackSupported(i, true)) continue;
           Format f = group.getTrackFormat(i);
           String detail = StreamFacts.INSTANCE.formatRate(f.averageBitrate > 0 ? f.averageBitrate : f.peakBitrate);
           list.add(new PopoverChoice("video-" + count++, names.getTrackName(f), detail, group.isTrackSelected(i), false));
@@ -91,7 +91,7 @@ final class PlaybackMenus {
     for (Tracks.Group group : host.player.getCurrentTracks().getGroups()) {
       if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
       for (int i = 0; i < group.length; i++) {
-        if (group.isTrackSupported(i))
+        if (group.isTrackSupported(i, true))
           overrides.add(new TrackSelectionOverride(group.getMediaTrackGroup(), i));
       }
     }
@@ -110,7 +110,7 @@ final class PlaybackMenus {
     if (action == 0) {
       boolean next = !PlaybackSettings.isFrameRateMatched(host.prefs());
       host.prefs().edit().putBoolean(FrameRateMatch.PREFERENCE_KEY, next).apply();
-      matchFrameRate();
+      host.playerScreen.matchFrameRate();
     } else if (action == 1) {
       playbackSettings().show();
     }
@@ -243,7 +243,7 @@ final class PlaybackMenus {
   }
 
   PlaybackSettings playbackSettings() {
-    return new PlaybackSettings(host, host.prefs(), host::panel, this::matchFrameRate, () -> {});
+    return new PlaybackSettings(host, host.prefs(), host::panel, host.playerScreen::matchFrameRate, () -> {});
   }
 
   List<Chapters.Chapter> playingChapters() {
@@ -252,9 +252,9 @@ final class PlaybackMenus {
         : Chapters.fromJson(host.playingEntry.facts().optJSONArray("chapters"));
   }
 
-  void matchFrameRate() {
-    if (host.player == null) return;
-    DisplayModeSwitch.apply(
+  /** Asks for the display mode of the playing video; returns it, or 0 for the TV's own. */
+  int requestFrameRate() {
+    return DisplayModeSwitch.apply(
         host.getWindow(),
         PlaybackSettings.isFrameRateMatched(host.prefs()),
         host.playbackTracks == null ? 0 : host.playbackTracks.frameRate(),

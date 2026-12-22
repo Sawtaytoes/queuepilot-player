@@ -2,7 +2,8 @@
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 const output = resolve(process.argv[2] || "__screenshots__/fixtures");
@@ -116,6 +117,10 @@ execFileSync("ffmpeg", [
   "-hide_banner", "-loglevel", "error", "-i", resolve(output, "sample.mp4"),
   "-c:v", "copy", "-c:a", "truehd", "-ar", "48000", "-strict", "-2",
   "-y", resolve(output, "unsupported-audio.mkv"),
+]);
+// Dolby Vision profile 7, which the emulator can only play as the HEVC inside.
+execFileSync("python3", [
+  resolve(dirname(fileURLToPath(import.meta.url)), "dolby_vision_fixture.py"), output,
 ]);
 await mkdir(resolve(output, "conversion"), { recursive: true });
 execFileSync("ffmpeg", [

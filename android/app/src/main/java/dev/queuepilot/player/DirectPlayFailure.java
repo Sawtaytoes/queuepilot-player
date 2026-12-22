@@ -1,25 +1,42 @@
 package dev.queuepilot.player;
 
+import androidx.media3.common.C;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Tracks;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * Why a file could not play directly, in words, and whether converting it on the server could
- * help. A network failure is not the file's fault, so it is never offered for conversion.
+ * help. A network failure is not the file's fault, so it is never offered for conversion. The
+ * TV's sound output isn't the file's fault either, but sound the server converts gets around it.
  */
+@androidx.media3.common.util.UnstableApi
 final class DirectPlayFailure {
   enum Kind {
     CONTAINER,
     VIDEO,
     AUDIO,
-    DECODER
+    DECODER,
+    /** The TV decodes or passes on this audio, and its sound output failed. */
+    SOUND_OUTPUT
   }
 
   /** {@code kind} null means conversion would not help. */
   record Reason(Kind kind, String text) {
     boolean isConvertible() {
       return kind != null;
+    }
+
+    /** Only the audio stands in the way, so the server can leave the video as it is. */
+    boolean isOnlyAudio() {
+      return kind == Kind.AUDIO || kind == Kind.SOUND_OUTPUT;
+    }
+
+    String title() {
+      return kind == Kind.SOUND_OUTPUT
+          ? "The sound didn't start"
+          : "This file can't play directly";
     }
   }
 
@@ -41,15 +58,38 @@ final class DirectPlayFailure {
               PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
               PlaybackException.ERROR_CODE_DECODING_FAILED ->
           new Reason(Kind.DECODER, decoder(videoCodec, audioCodec));
-      case PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
-              PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ->
-          new Reason(
-              Kind.AUDIO,
-              audioCodec.isEmpty()
-                  ? "This TV couldn't play the file's audio."
-                  : "This TV couldn't play the " + name(audioCodec) + " audio.");
       default -> new Reason(null, "The file couldn't be read from the server.");
     };
+  }
+
+  /** The TV's sound output failed twice; see {@link AudioRetry#isOutputFault}. */
+  static Reason fromSoundOutput(String audioCodec) {
+    return new Reason(
+        Kind.SOUND_OUTPUT,
+        (audioCodec.isEmpty() ? "The audio" : "The " + name(audioCodec) + " audio")
+            + " didn't start on this TV's sound output. The file seems fine.");
+  }
+
+  /**
+   * Whether the file has tracks of this type and the TV has no decoder for any. A decoder that
+   * lists less than a track needs is tried all the same: some play more than they list, such as
+   * Dolby Vision profile 7 on a decoder that names only the later profiles. One that then fails
+   * reports it, and {@link #fromError} says so.
+   */
+  static boolean isUndecodable(Tracks tracks, @C.TrackType int type) {
+    boolean hasTrack = false;
+    for (Tracks.Group group : tracks.getGroups()) {
+      if (group.getType() != type) continue;
+      for (int i = 0; i < group.length; i++) {
+        if (isWorthTrying(group.getTrackSupport(i))) return false;
+        hasTrack = true;
+      }
+    }
+    return hasTrack;
+  }
+
+  static boolean isWorthTrying(@C.FormatSupport int support) {
+    return support == C.FORMAT_HANDLED || support == C.FORMAT_EXCEEDS_CAPABILITIES;
   }
 
   /**

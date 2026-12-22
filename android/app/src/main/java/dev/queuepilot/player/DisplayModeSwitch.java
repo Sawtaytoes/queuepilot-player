@@ -23,9 +23,10 @@ final class DisplayModeSwitch {
 
   /**
    * Requests a mode for {@code plexFrameRate}, or for the selected video track's rate when Plex
-   * reports none. With matching off, or no rate, the request is cleared.
+   * reports none. With matching off, or no rate, the request is cleared. Returns the mode that is
+   * requested now, or 0 for the TV's own.
    */
-  static void apply(Window window, boolean isOn, double plexFrameRate, Tracks tracks) {
+  static int apply(Window window, boolean isOn, double plexFrameRate, Tracks tracks) {
     double rate = plexFrameRate > 0 ? plexFrameRate : trackFrameRate(tracks);
     int wanted = 0;
     Display display = window.getDecorView().getDisplay();
@@ -36,6 +37,18 @@ final class DisplayModeSwitch {
     }
     set(window, wanted);
     Log.i(LOG_TAG, "frameRate=" + rate + " on=" + isOn + " preferredMode=" + wanted);
+    return wanted;
+  }
+
+  /** The mode the window asks for, or 0. */
+  static int requested(Window window) {
+    return window.getAttributes().preferredDisplayModeId;
+  }
+
+  /** The mode the TV shows, or 0 when it isn't known. */
+  static int shown(Window window) {
+    Display display = window.getDecorView().getDisplay();
+    return display == null ? 0 : display.getMode().getModeId();
   }
 
   static void clear(Window window) {
