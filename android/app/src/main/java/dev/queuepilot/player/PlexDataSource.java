@@ -15,6 +15,16 @@ import java.util.Map;
 /** Send Plex credentials only to the enrolled origin; authenticated requests never redirect. */
 @androidx.media3.common.util.UnstableApi
 final class PlexDataSource extends BaseDataSource {
+  /** The server answered, but not with the video. */
+  static final class RefusedException extends IOException {
+    final int status;
+
+    RefusedException(int status) {
+      super("Direct stream returned HTTP " + status);
+      this.status = status;
+    }
+  }
+
   private final String origin;
   private final String token;
   private HttpURLConnection connection;
@@ -55,7 +65,7 @@ final class PlexDataSource extends BaseDataSource {
     }
     try {
       int code = connection.getResponseCode();
-      if (code != 200 && code != 206) throw new IOException("Direct stream returned HTTP " + code);
+      if (code != 200 && code != 206) throw new RefusedException(code);
       if (code == 200 && spec.position != 0)
         throw new IOException("Server did not honor seek range");
       input = connection.getInputStream();

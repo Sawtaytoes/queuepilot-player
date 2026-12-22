@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
-import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.LoadEventInfo
@@ -37,6 +36,7 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import java.io.IOException
+import kotlin.math.abs
 
 /** What the player says while the viewer waits for video, by how long and why. */
 internal object WaitingText {
@@ -45,12 +45,39 @@ internal object WaitingText {
     const val NOTE_AFTER_MS = 15_000L
     private const val REFUSALS = 2
 
-    /** [refusals] counts HTTP 503 answers since the video last played. */
+    /** [refusals] counts HTTP 503 answers since the video last came through ([Refusals]). */
     fun note(waitedMs: Long, refusals: Int): String = when {
         waitedMs < MARK_AFTER_MS -> ""
         refusals >= REFUSALS -> "The media server stopped sending this video. Trying again…"
         waitedMs >= NOTE_AFTER_MS -> "Still waiting for the video"
         else -> ""
+    }
+}
+
+/**
+ * Counts how often the server refused the video with none of it arriving in between. The end of
+ * the buffer shows that: a direct file loads as one piece, so no event marks a retry that worked.
+ */
+internal class Refusals {
+    private var count = 0
+    private var bufferedAtMs = 0L
+
+    fun add(error: IOException, bufferedMs: Long) {
+        if ((error as? PlexDataSource.RefusedException)?.status != SERVICE_UNAVAILABLE) return
+        count = count(bufferedMs) + 1
+        bufferedAtMs = bufferedMs
+    }
+
+    fun count(bufferedMs: Long): Int {
+        if (abs(bufferedMs - bufferedAtMs) > SAME_BUFFER_MS) count = 0
+        return count
+    }
+
+    private companion object {
+        const val SERVICE_UNAVAILABLE = 503
+
+        /** The player can learn of the last of its buffer just after the first refusal. */
+        const val SAME_BUFFER_MS = 1_000L
     }
 }
 
@@ -65,17 +92,15 @@ internal class PlayerWaitWatcher(
     private val handler: Handler
 ) : AnalyticsListener {
     private var startedAt = NOT_WAITING
-    private var refusals = 0
+    private val refusals = Refusals()
     private val tick = Runnable { update() }
 
     init {
         player.addAnalyticsListener(this)
     }
 
-    override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
-        if (state == Player.STATE_READY) refusals = 0
+    override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) =
         update()
-    }
 
     override fun onPlayWhenReadyChanged(
         eventTime: AnalyticsListener.EventTime,
@@ -90,34 +115,37 @@ internal class PlayerWaitWatcher(
         error: IOException,
         wasCanceled: Boolean
     ) {
-        val status = (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-        if (status == SERVICE_UNAVAILABLE) refusals++
+        val isSubtitle = player.currentMediaItem?.localConfiguration?.subtitleConfigurations
+            ?.any { it.uri == loadEventInfo.dataSpec.uri } == true
+        if (!wasCanceled && !isSubtitle) refusals.add(error, player.bufferedPosition)
         update()
     }
 
+    /** Also clears the mark: the old player's screen stays up while the next item is asked for. */
     fun close() {
-        handler.removeCallbacks(tick)
         player.removeAnalyticsListener(this)
+        clear()
+    }
+
+    private fun clear() {
+        handler.removeCallbacks(tick)
+        startedAt = NOT_WAITING
+        state.isWaiting = false
     }
 
     private fun update() {
+        if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return clear()
         handler.removeCallbacks(tick)
         val now = SystemClock.elapsedRealtime()
-        if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) {
-            startedAt = NOT_WAITING
-            state.isWaiting = false
-            return
-        }
         if (startedAt == NOT_WAITING) startedAt = now
         val waited = now - startedAt
         state.isWaiting = waited >= WaitingText.MARK_AFTER_MS
-        state.waitingNote = WaitingText.note(waited, refusals)
+        state.waitingNote = WaitingText.note(waited, refusals.count(player.bufferedPosition))
         handler.postDelayed(tick, TICK_MS)
     }
 
     private companion object {
         const val NOT_WAITING = -1L
-        const val SERVICE_UNAVAILABLE = 503
         const val TICK_MS = 500L
     }
 }
