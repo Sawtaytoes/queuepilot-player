@@ -281,23 +281,21 @@ wait(
 s.shot("player-info-panel")
 s.adb("shell", "input", "tap", str((ix1 + ix2) // 2), str((iy1 + iy2) // 2))
 
-# Up focuses the timeline; Right scrubs with BIF preview and Back cancels/hides.
+# Up focuses the timeline; Right scrubs with BIF preview and Back cancels/hides. One tap shows its
+# preview for 0.8 s, which a busy machine can read too late, so each try taps again.
 s.adb("shell", "input", "keyevent", "19")
 time.sleep(0.4)
-s.adb("shell", "input", "keyevent", "22")
-preview2 = wait(
-    lambda: next(
-        (
-            n
-            for n in nodes()
-            if (n.get("content-desc") or "").startswith("Seek preview, ")
-            and "frame" in n.get("content-desc")
-        ),
-        None,
-    ),
-    "timeline seek preview",
-    limit=20,
-)
+tap_direction = {"key": "21"}
+
+
+def tapped_preview():
+    tap_direction["key"] = "22" if tap_direction["key"] == "21" else "21"
+    s.adb("shell", "input", "keyevent", tap_direction["key"])
+    labels = [n.get("content-desc") or "" for n in nodes()]
+    return any(d.startswith("Seek preview, ") and "frame" in d for d in labels)
+
+
+wait(tapped_preview, "timeline seek preview", limit=20)
 s.shot("player-seek-preview")
 s.back()
 time.sleep(0.4)
