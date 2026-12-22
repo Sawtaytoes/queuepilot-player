@@ -262,20 +262,22 @@ final class LibraryScreen {
       host.loadArt(image, entry.posterThumb(), 720);
     }
     host.ui.gap(card, 10);
+    LinearLayout words = host.ui.cardText();
     TextView label = host.ui.title(entry.primary(), 16);
     label.setMaxLines(2);
     label.setEllipsize(TextUtils.TruncateAt.END);
-    card.addView(label);
-    host.ui.gap(card, 5);
+    words.addView(label);
+    host.ui.gap(words, 5);
     TextView detail = host.ui.text(MainActivity.episodeLine(entry, entry.type()), 12, TvUi.MUTED);
     detail.setMaxLines(2);
     detail.setEllipsize(TextUtils.TruncateAt.END);
-    card.addView(detail);
+    words.addView(detail);
     TextView chip = LibraryChip.view(host, host.ui, entry.facts());
     if (chip != null) {
-      host.ui.gap(card, 6);
-      card.addView(chip, new LinearLayout.LayoutParams(-2, -2));
+      host.ui.gap(words, 6);
+      words.addView(chip, new LinearLayout.LayoutParams(-2, -2));
     }
+    card.addView(words);
     host.ui.focusable(
         card,
         () -> {

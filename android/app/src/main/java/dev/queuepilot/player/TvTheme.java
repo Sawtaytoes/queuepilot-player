@@ -107,6 +107,11 @@ final class TvTheme {
   /** The proposed {@code tv} density's {@code focusRing.width}, 3 px, as dp. */
   static final int FOCUS_RING_WIDTH = 3;
   /**
+   * How far a poster card's text sits in from the card's edge. Art fills the card to the 3 dp
+   * focus ring, but text needs room inside it, or the ring draws over the first letters.
+   */
+  static final int CARD_TEXT_INSET = 11;
+  /**
    * {@code elevation.medium} ({@code 0 4px 14px}) as a View elevation for the focused card. The
    * look's 4% lift is not applied: a scaled View is clipped by its row at the screen edge.
    */

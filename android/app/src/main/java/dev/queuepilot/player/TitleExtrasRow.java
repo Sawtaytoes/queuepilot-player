@@ -130,15 +130,17 @@ final class TitleExtrasRow {
     card.addView(image, new LinearLayout.LayoutParams(-1, ui.dp(122)));
     host.loadArt(image, extra.thumb(), 720);
     ui.gap(card, 8);
+    LinearLayout words = ui.cardText();
     TextView label = ui.title(extra.title().isBlank() ? kind.singular() : extra.title(), 15);
     label.setMaxLines(2);
     label.setEllipsize(TextUtils.TruncateAt.END);
-    card.addView(label);
+    words.addView(label);
     String length = DetailFacts.runtime(extra.duration());
     if (!length.isEmpty()) {
-      ui.gap(card, 4);
-      card.addView(ui.text(length, 12, TvUi.MUTED));
+      ui.gap(words, 4);
+      words.addView(ui.text(length, 12, TvUi.MUTED));
     }
+    card.addView(words);
     ui.focusable(card, () -> host.playExtra(extra, card), TvUi.BG, 0);
     card.setContentDescription(TitleExtras.spoken(kind, extra.title()));
     // Two extras may share a spoken name; focus memory tells them apart by key.

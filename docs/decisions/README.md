@@ -5,6 +5,7 @@ the reasons and evidence for one choice. A later record supersedes an earlier on
 is never rewritten to change its meaning. Product decisions that name the household live in
 the private project notes, not here.
 
+- [2026-12-21 A poster card's text sits inside its focus ring](2026-12-21-a-poster-cards-text-sits-inside-its-focus-ring.md)
 - [2026-12-21 Up from the player timeline hides the controls, and a skip numeral is part of its icon](2026-12-21-up-from-the-player-timeline-hides-the-controls-and-a-skip-numeral-is-part-of-its-icon.md)
 - [2026-12-14 Plex-style player controls, darker TV surfaces, and space-filling Who's watching](2026-12-14-plex-style-player-controls-and-tv-ui-polish.md)
 - [2026-12-14 Auto Display size floors at 85%, and text keeps an 11 sp floor without double shrinking](2026-12-14-auto-display-size-floors-at-85-percent-and-text-keeps-an-11-sp-floor.md)

@@ -52,6 +52,18 @@ final class TvUi {
     return v;
   }
 
+  /**
+   * The column for the words under a poster card's art: inset from the card's edge, so the
+   * square focus ring never touches the text.
+   */
+  LinearLayout cardText() {
+    LinearLayout v = column();
+    // The card itself pads the ring's width on every side.
+    int inset = dp(TvTheme.CARD_TEXT_INSET - TvTheme.FOCUS_RING_WIDTH);
+    v.setPadding(inset, 0, inset, 0);
+    return v;
+  }
+
   LinearLayout row() {
     LinearLayout v = new LinearLayout(context);
     v.setOrientation(LinearLayout.HORIZONTAL);

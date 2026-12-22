@@ -126,12 +126,14 @@ final class RecentlyAddedRow {
     card.addView(image, new LinearLayout.LayoutParams(-1, ui.dp(width * 3 / 2)));
     host.loadArt(image, show.thumb(), 720);
     ui.gap(card, 10);
+    LinearLayout words = ui.cardText();
     TextView label = ui.title(show.showTitle(), 16);
     label.setMaxLines(2);
     label.setEllipsize(TextUtils.TruncateAt.END);
-    card.addView(label);
-    ui.gap(card, 5);
-    card.addView(ui.text(show.countLine(), 12, TvUi.MUTED));
+    words.addView(label);
+    ui.gap(words, 5);
+    words.addView(ui.text(show.countLine(), 12, TvUi.MUTED));
+    card.addView(words);
     ui.focusable(
         card,
         () -> host.openLibrary(TitleLinks.childrenPath(show.showKey()), show.showTitle()),

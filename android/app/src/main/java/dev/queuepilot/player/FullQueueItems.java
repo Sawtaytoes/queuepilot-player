@@ -318,7 +318,7 @@ final class FullQueueItems {
       card.addView(progressBar(progress));
     }
     host.ui.gap(card, 10);
-    LinearLayout labels = host.ui.column();
+    LinearLayout labels = host.ui.cardText();
     TextView title = host.ui.title(QueueDetail.rowTitle(item), 16);
     title.setMaxLines(2);
     title.setEllipsize(TextUtils.TruncateAt.END);

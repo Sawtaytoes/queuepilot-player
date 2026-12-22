@@ -54,7 +54,9 @@ final class DemoCatalog {
       poster.setPadding(host.dp(3), host.dp(3), host.dp(3), host.dp(9));
       poster.addView(host.ui.demoArt(i), new LinearLayout.LayoutParams(-1, host.dp(240)));
       host.ui.gap(poster, 10);
-      poster.addView(host.ui.title(titles[i], 16));
+      LinearLayout words = host.ui.cardText();
+      words.addView(host.ui.title(titles[i], 16));
+      poster.addView(words);
       host.ui.focusable(
           poster,
           () -> {
