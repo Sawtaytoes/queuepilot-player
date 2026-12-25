@@ -19,11 +19,12 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
 /** What a queue item's card draws, worded once from what the server sent. */
-internal class QueueItemWords(pick: QueuePick, val picture: String) {
+internal class QueueItemWords(pick: QueuePick, val picture: String, isTruncated: Boolean) {
     private val item = pick.item
     private val state = item.optString("state")
     val number = pick.number.toString()
     val title: String = QueueDetail.rowTitle(item)
+    val collection: String = CollectionLine.of(pick.entry, item, isTruncated)
     val detail: String = QueueDetail.detail(item)
     val badge: String = QueueDetail.state(item)
     val progress: Float = QueueDetail.progress(item)
@@ -36,6 +37,7 @@ internal class QueueItemWords(pick: QueuePick, val picture: String) {
         append(badge)
         val section = QueueDetail.section(item)
         if (section != null && section != badge) append(". ").append(section)
+        if (collection.isNotEmpty()) append(". ").append(collection)
     }
 
     /** The state in words and an icon, so watched, in progress and next need no color. */
@@ -81,6 +83,7 @@ internal fun QueueItemRow(
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).dimmed(words.isWatched, 0.6f)) {
             TitleLine(words.title, 17, maxLines = 1)
+            CollectionName(words.collection, 13, maxLines = 1)
             Spacer(Modifier.height(6.dp))
             ViewText(words.detail, 13, ViewColors.muted, maxLines = 1, isSpoken = false)
             if (words.progress >= 0) {
@@ -136,6 +139,8 @@ internal fun QueueItemTile(
         Spacer(Modifier.height(10.dp))
         CardWords(Modifier.dimmed(words.isWatched, 0.6f)) {
             TitleLine(words.title, 16, maxLines = 2)
+            // A tile is narrow, and the place comes last, so a long name takes a third line.
+            CollectionName(words.collection, 12, maxLines = 3)
             Spacer(Modifier.height(5.dp))
             ViewText(words.detail, 12, ViewColors.muted, maxLines = 2, isSpoken = false)
             Spacer(Modifier.height(8.dp))
@@ -156,6 +161,14 @@ private fun TitleLine(title: String, size: Int, maxLines: Int) {
         maxLines = maxLines,
         isSpoken = false
     )
+}
+
+/** The collection the item comes from, right under its title; nothing for any other item. */
+@Composable
+private fun CollectionName(collection: String, size: Int, maxLines: Int) {
+    if (collection.isEmpty()) return
+    Spacer(Modifier.height(4.dp))
+    ViewText(collection, size, ViewColors.white, maxLines = maxLines, isSpoken = false)
 }
 
 private fun Modifier.dimmed(isDimmed: Boolean, alpha: Float): Modifier =

@@ -188,7 +188,7 @@ def full_queues():
             "entries": [
                 _entry(
                     "friday-films",
-                    "Friday films",
+                    "Collection: Friday Night Films Collection",
                     "collection",
                     "queue",
                     [

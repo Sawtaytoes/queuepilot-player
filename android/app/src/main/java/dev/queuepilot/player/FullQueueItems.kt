@@ -83,10 +83,11 @@ internal class FullQueueItems(private val host: MainActivity) {
         art: CardArt
     ): PageRow.Cards {
         val isGrid = FullQueueRows.isGrid(full)
+        val isTruncated = full.optBoolean("isTruncated")
         val width = host.itemWidth(host.columns(COLUMNS))
         val cards =
             line.picks.map { pick ->
-                val words = QueueItemWords(pick, picture(pick.item))
+                val words = QueueItemWords(pick, picture(pick.item), isTruncated)
                 val open = {
                     page.focusCard(pick.id, isFromTouch = true)
                     host.itemPanel.queueItemPanel(full, pick.entry, pick.item, queue)

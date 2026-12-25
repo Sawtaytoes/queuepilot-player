@@ -70,8 +70,17 @@ def run(h):
             wait_text("Your watching queues")
         s.click("Up next. Movies & Shows · 2. Ada, Grace")
         wait_text("Show whole queue · 11 items")
-        wait_desc("1. Glass City. Next · 38 min left")
-        wait_desc("2. Signal Fire. Not watched")
+        # A film from a collection names it and its place, watched films counted.
+        wait_desc("1. Glass City. Next · 38 min left. Friday Night Films Collection · 3 of 4")
+        wait_desc("2. Signal Fire. Not watched. Friday Night Films Collection · 4 of 4")
+        for title, line in (
+            ("Glass City", "Friday Night Films Collection · 3 of 4"),
+            ("Signal Fire", "Friday Night Films Collection · 4 of 4"),
+        ):
+            name, under = (
+                bounds(next(n for n in nodes() if n.get("text") == text)) for text in (title, line)
+            )
+            assert under[1] >= name[3] and under[0] == name[0], (title, name, under)
         if percent == 100:
             s.shot("queue-up-next-grid")
         assert len(first_row("1. Glass City")) == 2, "Up next is one row of posters"
@@ -80,14 +89,14 @@ def run(h):
             "Paper Moons",
             "The Quiet Orchard",
             "North of Tomorrow",
-            "Friday films",
+            "Collection: Friday Night Films Collection",
             "Watched",
         ):
             assert hidden not in page, ("Up next shows only the lineup", hidden)
         s.click("Show whole queue · 11 items")
         wait_text("Show up next only")
         page = order(
-            "Friday films",
+            "Collection: Friday Night Films Collection",
             "Paper Moons",
             "Glass City",
             "Signal Fire",
